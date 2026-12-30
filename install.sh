@@ -125,7 +125,8 @@ world.execute() {
 }
 if [[ $- == *i* ]]; then
     _world_execute_bash_enter() {
-        if [[ "$READLINE_LINE" =~ ^[[:space:]]*world\.execute\(([^)]*)\)\;?[[:space:]]*(.*)$ ]]; then
+        local _we_re='^[[:space:]]*world\.execute\(([^)]*)\);?[[:space:]]*(.*)$'
+        if [[ "$READLINE_LINE" =~ $_we_re ]]; then
             local arg="${BASH_REMATCH[1]}"
             local rest="${BASH_REMATCH[2]}"
             [[ -z "$arg" ]] && arg="me"
