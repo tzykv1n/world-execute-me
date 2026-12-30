@@ -20,10 +20,13 @@ use crate::song_visuals::{
     draw_trance_mandala, draw_union_orbits, draw_wireframe_globe,
 };
 use crate::sprites::{
-    draw_aperture_iris, draw_bad_apple_apple, draw_floating_window, draw_hal_eye,
-    draw_matrix_skull, draw_nixie_tube, draw_red_blue_pill, draw_rick_astley, DoomFire,
+    draw_aperture_iris, draw_bad_apple_apple, draw_dino_once, draw_floating_window, draw_hal_eye,
+    draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
+    draw_pacman_cars_once, draw_red_blue_pill, draw_rick_astley_large, DoomFire,
 };
-use crate::typography::{draw_exec_multilang_art, draw_styled_banner, BannerStyle};
+use crate::typography::{
+    draw_exec_multilang_art_at, draw_styled_banner_at, BannerStyle,
+};
 
 pub struct SceneEngine {
     pub fluid: FluidWorld,
@@ -57,12 +60,19 @@ fn draw_magic_sparkles(canvas: &mut Canvas, t: f32, count: usize, col_a: Rgb, co
     }
 }
 
-/// Darken a crisp readability plate behind the center ASCII banner so letters ALWAYS pop!
-fn prepare_banner_plate(canvas: &mut Canvas, cy: isize, text_len: usize, height: isize) {
-    let est_w = ((text_len * 6) + 6).min(canvas.cols) as isize;
-    let x0 = (canvas.cols as isize - est_w) / 2;
-    let x1 = x0 + est_w;
-    canvas.dim_rect(x0, cy - 1, x1, cy + height, 0.22);
+/// Pick a non-overlapping horizontal center strictly inside the open stage (`pane_w..cols`).
+fn stage_x_slot(cols: usize, pane_w: usize, slot: usize) -> isize {
+    let left = (pane_w + 6).min(cols.saturating_sub(6)) as isize;
+    let right = cols.saturating_sub(8) as isize;
+    let span = (right - left).max(1);
+    let frac = match slot % 5 {
+        0 => 0.48,
+        1 => 0.66,
+        2 => 0.34,
+        3 => 0.60,
+        _ => 0.40,
+    };
+    left + (span as f32 * frac) as isize
 }
 
 impl SceneEngine {
@@ -192,40 +202,36 @@ impl SceneEngine {
             SceneId::BootPowerOn => {
                 draw_tron_grid(canvas, t, Rgb::CYAN.scale(0.30));
                 if ms < 1_330 {
-                    // "Switch on the power line"
                     draw_power_switch(canvas, pane_w, t, frac(0, 1_330));
                 } else if ms < 3_580 {
-                    // "Remember to put on protection"
                     draw_protection_shield(canvas, pane_w, t, frac(1_330, 3_580));
                 } else if ms < 5_160 {
-                    // "Lay down your pieces"
                     draw_chess_pieces(canvas, pane_w, t, frac(3_580, 5_160));
                 } else if ms < 7_190 {
-                    // "And let's begin object creation"
                     draw_object_creation(canvas, pane_w, t, frac(5_160, 7_190));
                 } else if ms < 9_750 {
-                    // "Fill in my data parameters"
                     draw_parameter_bars(canvas, pane_w, t, frac(7_190, 9_750));
                 } else if ms < 10_900 {
-                    // "Initialization"
                     let r = (canvas.px_h as f32 * 0.24).clamp(10.0, 28.0);
                     let cx = if pane_w > 0 && canvas.cols >= 92 { (pane_w + canvas.cols) as f32 } else { canvas.cols as f32 };
                     draw_aperture_iris(canvas, cx, canvas.px_h as f32 * 0.44, r, t, frac(9_750, 10_900));
                 } else if ms < 12_470 {
-                    // "Set up our new world"
                     draw_wireframe_globe(canvas, pane_w, t, frac(10_900, 12_470), 0.15);
                 } else {
-                    // "And let's begin the simulation"
                     draw_wireframe_globe(canvas, pane_w, t, 1.0, frac(12_470, 14_780));
+                }
+                // Brief single-pass Chrome Dino sprint along bottom floor (plays once & exits!)
+                if ms >= 1_500 && ms < 3_500 {
+                    draw_dino_once(canvas, canvas.rows.saturating_sub(4) as isize, frac(1_500, 3_500));
                 }
                 draw_magic_sparkles(canvas, t, 12, Rgb::CYAN, Rgb::MATRIX_GREEN);
             }
 
             SceneId::WorldExecuteDrop => {
-                // UNMISTAKABLE, CRYSTAL-CLEAR HERO REVEAL OF `world.execute(me);`!
-                self.rain.render(canvas, Rgb::WHITE.scale(0.55), Rgb::MATRIX_GREEN.scale(0.45), 3, frame);
-                draw_3d_torus(canvas, t * 0.85, Rgb::CYAN.scale(0.48), Rgb::CRIMSON.scale(0.48));
-                draw_magic_sparkles(canvas, t, 28, Rgb::CYAN, Rgb::GOLD);
+                // UNMISTAKABLE, TRANSPARENT NEON `world.execute(me);` jumping dynamically around open stage!
+                self.rain.render(canvas, Rgb::WHITE.scale(0.50), Rgb::MATRIX_GREEN.scale(0.42), 3, frame);
+                draw_3d_torus(canvas, t * 0.85, Rgb::CYAN.scale(0.42), Rgb::CRIMSON.scale(0.42));
+                draw_magic_sparkles(canvas, t, 26, Rgb::CYAN, Rgb::GOLD);
                 if ms >= 19_000 && canvas.cols >= 60 {
                     draw_hal_eye(
                         canvas,
@@ -235,30 +241,36 @@ impl SceneEngine {
                         t,
                     );
                 }
-                if ms >= 23_000 {
+                if ms >= 23_000 && ms < 26_500 {
                     draw_red_blue_pill(canvas, (canvas.cols as isize * 3) / 4, canvas.rows.saturating_sub(7) as isize, t);
                 }
-                let cy = ((canvas.rows / 2) as isize - 3).max(min_banner_y);
+                if ms >= 15_200 && ms < 18_200 {
+                    draw_konami_flash(canvas, (pane_w + 4) as isize, canvas.rows.saturating_sub(4) as isize, frac(15_200, 18_200));
+                }
+                let phase = if ms < 18_500 { 0 } else if ms < 22_000 { 1 } else if ms < 25_500 { 2 } else { 3 };
+                let big_word = match phase {
+                    0 => "EXECUTE",
+                    1 => "WORLD",
+                    2 => "EXECUTE(ME)",
+                    _ => "RUNNING",
+                };
+                let cx = stage_x_slot(canvas.cols, pane_w, phase);
+                let cy = match phase {
+                    0 => ((canvas.rows as f32 * 0.38) as isize).max(min_banner_y),
+                    1 => ((canvas.rows as f32 * 0.50) as isize).max(min_banner_y),
+                    2 => ((canvas.rows as f32 * 0.42) as isize).max(min_banner_y),
+                    _ => ((canvas.rows as f32 * 0.56) as isize).max(min_banner_y),
+                };
                 let reveal_frac = ((ms.saturating_sub(14_780)) as f32 / 1_450.0).clamp(0.0, 1.0);
                 let full_sig = "world.execute(me);";
                 let typed = (reveal_frac * full_sig.len() as f32).ceil() as usize;
                 let cur_sig = &full_sig[..typed.min(full_sig.len())];
-                let big_word = if ms < 18_500 {
-                    "EXECUTE"
-                } else if ms < 22_000 {
-                    "WORLD"
-                } else if ms < 25_500 {
-                    "EXECUTE(ME)"
-                } else {
-                    "RUNNING"
-                };
-                prepare_banner_plate(canvas, cy - 1, big_word.len(), 9);
                 let style = if beat_pulse > 0.65 { BannerStyle::HalfBlock3D } else { BannerStyle::BlockNeon };
-                draw_styled_banner(canvas, cy - 1, big_word, style, Rgb::CYAN.lerp(Rgb::WHITE, beat_pulse * 0.5), Rgb::CRIMSON, if beat_pulse > 0.78 { 1 } else { 0 });
+                draw_styled_banner_at(canvas, cx, cy - 1, big_word, style, Rgb::CYAN.lerp(Rgb::WHITE, beat_pulse * 0.5), Rgb::CRIMSON, if beat_pulse > 0.78 { 1 } else { 0 });
                 let cursor = if (ms / 240) % 2 == 0 { "█" } else { " " };
                 let sig_line = format!("> {}{}", cur_sig, cursor);
-                canvas.draw_text_centered(cy + 6, &sig_line, Rgb::GOLD, Some(Rgb::new(4, 7, 15)), true);
-                glitch = if ms < 15_600 { 0.7 } else { beat_pulse * 0.2 };
+                canvas.draw_text((cx - sig_line.len() as isize / 2).max(pane_w as isize + 2), cy + 5, &sig_line, Rgb::GOLD, None, true);
+                glitch = if ms < 15_600 { 0.65 } else { beat_pulse * 0.18 };
             }
 
             SceneId::GeometryDim => {
@@ -306,18 +318,21 @@ impl SceneEngine {
                     draw_blinded_eye(canvas, pane_w, t, frac(47_270, 49_110));
                     glitch = 0.25;
                 } else if ms < 50_950 {
-                    // "So dizzy, so dizzy"
+                    // "So dizzy, so dizzy" + brief single-pass Nyan Cat streak (once & exits!)
                     draw_dizzy_spiral(canvas, pane_w, t);
-                    glitch = 0.35;
+                    if ms < 50_750 {
+                        draw_nyan_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(49_110, 50_750));
+                    }
+                    glitch = 0.32;
                 } else if ms < 54_740 {
-                    // "Oh, we can travel / To AD, to BC"
+                    // "Oh, we can travel / To AD, to BC" (transparent moving neon banner!)
                     let is_bc = ms >= 53_770 || (ms < 52_990 && (ms / 340) % 2 == 1);
                     let era_str = if is_bc { "3691 BC" } else { "0617 AD" };
                     let div = if is_bc { "1.048596" } else { "0.571024" };
-                    let era_y = ((canvas.rows / 2) as isize - 5).max(min_banner_y);
-                    prepare_banner_plate(canvas, era_y, era_str.len(), 6);
-                    draw_styled_banner(canvas, era_y, era_str, BannerStyle::HalfBlock3D, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
-                    draw_nixie_tube(canvas, (canvas.cols / 2) as isize, era_y + 7, div);
+                    let era_x = stage_x_slot(canvas.cols, pane_w, if is_bc { 1 } else { 2 });
+                    let era_y = ((canvas.rows / 2) as isize - 4).max(min_banner_y);
+                    draw_styled_banner_at(canvas, era_x, era_y, era_str, BannerStyle::HalfBlock3D, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
+                    draw_nixie_tube(canvas, era_x, era_y + 7, div);
                 } else if ms < 56_790 {
                     // "And we can unite"
                     draw_union_orbits(canvas, pane_w, t, frac(54_740, 56_790), false);
@@ -332,7 +347,7 @@ impl SceneEngine {
                     // "I will run the execution" -> hard cut to Bad Apple!!
                     draw_bad_apple_apple(canvas, t);
                 } else if ms < 62_410 {
-                    // "If I can give you all the stimulations"
+                    // "If I can give you all the stimulations" + PLAY-ONCE Pac-Man chased by cars -> chases BLUE cars!
                     self.gol.render(canvas, Rgb::MATRIX_GREEN.scale(0.32));
                     draw_synapse_gauge(canvas, pane_w, t, frac(58_650, 62_410), false);
                     draw_danmaku(canvas, t, 10, Rgb::CRIMSON.scale(0.55), Rgb::CYAN.scale(0.55));
@@ -346,6 +361,10 @@ impl SceneEngine {
                     // "Though we are trapped in this strange, strange simulation"
                     draw_red_room_floor(canvas, t);
                     draw_simulation_cage(canvas, pane_w, t, frac(70_020, 73_530));
+                }
+                // Play-once Pac-Man running from ghost-CARS -> eats power pellet -> chases BLUE cars back!
+                if !bad_apple_now && ms >= 58_900 && ms < 65_200 {
+                    draw_pacman_cars_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(58_900, 65_200));
                 }
                 glitch = beat_pulse * 0.24;
             }
@@ -368,23 +387,20 @@ impl SceneEngine {
 
             SceneId::SoloRhythmShred => {
                 if rick_1 {
-                    // "And then do whatever" — cheeky unlabeled cameo!
-                    draw_red_room_floor(canvas, t * 0.8);
-                    draw_osu_gameplay(canvas, ms, t, BPM);
-                    draw_rick_astley(canvas, (canvas.cols as isize - 16) / 2, ((canvas.rows as isize / 4) - 2).max(2), ms);
+                    // Clean, full-stage unmistakable 2x Rick Astley dance (zero osu!/text/popup clutter!)
+                    draw_rick_astley_large(canvas, ms);
                 } else if ms < 91_440 {
-                    // "Switch my gender / To F, to M"
                     draw_osu_gameplay(canvas, ms, t, BPM);
                     draw_gender_glyph(canvas, pane_w, t, ms >= 90_650);
                 } else if ms < 95_280 {
-                    // "From AM to PM"
                     draw_am_pm_arc(canvas, pane_w, t, ms >= 94_340);
                 } else if ms < 98_930 {
-                    // "Oh, my switch role / To S, to M"
                     draw_osu_gameplay(canvas, ms, t, BPM);
                     draw_role_swap(canvas, pane_w, t, ms >= 98_080);
+                    if ms < 97_600 {
+                        draw_invader_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(95_280, 97_600), Rgb::MATRIX_GREEN);
+                    }
                 } else {
-                    // "So we can enter / The trance, the trance"
                     draw_trance_mandala(canvas, pane_w, t);
                     draw_osu_gameplay(canvas, ms, t, BPM);
                 }
@@ -427,11 +443,11 @@ impl SceneEngine {
                     // "Challenging your God / You have made some illegal arguments"
                     let illegal = ms >= 128_420;
                     draw_boss_deity_vs_illegal(canvas, pane_w, t, illegal);
-                    if illegal && canvas.cols >= 84 {
+                    if illegal && canvas.cols >= 120 {
                         draw_floating_window(
                             canvas,
-                            (canvas.cols as isize - 38).max(pane_w as isize + 4),
-                            (canvas.rows / 2) as isize + 4,
+                            canvas.cols as isize - 38,
+                            canvas.rows as isize - 9,
                             35,
                             "IllegalArgumentException",
                             &["at GodDrinksJava.java:154", "EINVAL: invalid argument"],
@@ -470,8 +486,8 @@ impl SceneEngine {
                     draw_ghost_reach(canvas, pane_w, t, frac(169_610, 173_110));
                     if ms >= 171_770 {
                         let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
-                        prepare_banner_plate(canvas, cy - 2, 9, 7);
-                        draw_exec_multilang_art(canvas, cy, (ms / 923) as usize, ms);
+                        let cx = stage_x_slot(canvas.cols, pane_w, (ms / 923) as usize);
+                        draw_exec_multilang_art_at(canvas, Some(cx), cy, (ms / 923) as usize, ms);
                     }
                     glitch = if ms >= 171_770 { 0.65 } else { 0.18 };
                 } else if ms >= 173_110 {
@@ -492,29 +508,31 @@ impl SceneEngine {
                         canvas.draw_line(x0, 0.0, canvas.px_w as f32 - x0, canvas.px_h as f32, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.5));
                     }
 
-                    let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
+                    let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
+                    let cx = stage_x_slot(canvas.cols, pane_w, v_idx);
+                    let row_band = (canvas.rows.saturating_sub(min_banner_y as usize + 8)).max(1);
+                    let cy = min_banner_y + ((v_idx * 5) % row_band) as isize;
                     if ms >= 158_790 && ms < 162_230 {
-                        let (txt, style) = if ms < 159_230 {
-                            ("1  EIN", BannerStyle::BlockNeon)
+                        let (txt, style, step_i) = if ms < 159_230 {
+                            ("1 EIN", BannerStyle::BlockNeon, 0usize)
                         } else if ms < 159_660 {
-                            ("2  DOS", BannerStyle::CyberSlant)
+                            ("2 DOS", BannerStyle::CyberSlant, 1)
                         } else if ms < 160_080 {
-                            ("3  TROIS", BannerStyle::HalfBlock3D)
+                            ("3 TROIS", BannerStyle::HalfBlock3D, 2)
                         } else if ms < 160_450 {
-                            ("4  NE", BannerStyle::DoubleStroke)
+                            ("4 NE", BannerStyle::DoubleStroke, 3)
                         } else if ms < 160_910 {
-                            ("5  FEM", BannerStyle::SparkleStars)
+                            ("5 FEM", BannerStyle::SparkleStars, 4)
                         } else if ms < 161_510 {
-                            ("6  LIU", BannerStyle::CircuitBoard)
+                            ("6 LIU", BannerStyle::CircuitBoard, 5)
                         } else {
-                            ("EXECUTION", BannerStyle::GlitchSlice)
+                            ("EXECUTION", BannerStyle::GlitchSlice, 3)
                         };
-                        prepare_banner_plate(canvas, cy - 1, txt.len(), 7);
-                        draw_styled_banner(canvas, cy - 1, txt, style, Rgb::WHITE, Rgb::CRIMSON, 1);
+                        let sx = stage_x_slot(canvas.cols, pane_w, step_i);
+                        let sy = min_banner_y + ((step_i * 3) % row_band) as isize;
+                        draw_styled_banner_at(canvas, sx, sy, txt, style, Rgb::WHITE, Rgb::CRIMSON, 1);
                     } else {
-                        prepare_banner_plate(canvas, cy - 2, 11, 9);
-                        let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
-                        draw_exec_multilang_art(canvas, cy, v_idx, ms);
+                        draw_exec_multilang_art_at(canvas, Some(cx), cy, v_idx, ms);
                     }
                 }
             }
@@ -537,8 +555,8 @@ impl SceneEngine {
                 } else if ms < 206_850 {
                     draw_danmaku(canvas, t * 2.0, 20, Rgb::WHITE, Rgb::CRIMSON);
                     let end_y = ((canvas.rows / 2) as isize - 3).max(min_banner_y);
-                    prepare_banner_plate(canvas, end_y, 9, 7);
-                    draw_styled_banner(canvas, end_y, "EXECUTION", BannerStyle::GlitchSlice, Rgb::WHITE, Rgb::CRIMSON, 2);
+                    let end_x = stage_x_slot(canvas.cols, pane_w, 0);
+                    draw_styled_banner_at(canvas, end_x, end_y, "EXECUTION", BannerStyle::GlitchSlice, Rgb::WHITE, Rgb::CRIMSON, 2);
                     glitch = 0.85;
                 } else if ms < 208_100 {
                     draw_crt_collapse(canvas, (ms - 206_850) as f32 / 1_250.0);

@@ -44,105 +44,95 @@ struct PopupCue {
     seed: u64,
 }
 
-/// Dense choreographed recursive floating terminal timeline (fast `kitty -1`, zero focus steal!)
-/// Leads by ~120ms for visual snap right on the 130 BPM beat.
+/// Strict safe-zone perimeter popup timeline (fast `kitty -1`, zero focus steal!)
+/// NEVER overlaps the top-left code-lyric pane (x<0.28, y<0.34) OR center stage (0.26..0.77, 0.14..0.78)!
 const POPUP_CUES: &[PopupCue] = &[
-    // Boot & initialization
-    PopupCue { id: 1, open_ms: 1_200, close_ms: 7_000, kind: "dmesg", fx: 0.74, fy: 0.02, w: 460, h: 200, seed: 1 },
-    PopupCue { id: 2, open_ms: 5_050, close_ms: 14_200, kind: "magi", fx: 0.02, fy: 0.02, w: 300, h: 195, seed: 2 },
-    PopupCue { id: 3, open_ms: 9_650, close_ms: 14_400, kind: "htop", fx: 0.74, fy: 0.74, w: 440, h: 200, seed: 3 },
+    // Boot & initialization (outer right edge + bottom-left only!)
+    PopupCue { id: 1, open_ms: 1_200, close_ms: 6_500, kind: "dmesg", fx: 0.79, fy: 0.02, w: 380, h: 185, seed: 1 },
+    PopupCue { id: 2, open_ms: 5_050, close_ms: 12_800, kind: "magi", fx: 0.01, fy: 0.74, w: 285, h: 185, seed: 2 },
+    PopupCue { id: 3, open_ms: 9_650, close_ms: 14_400, kind: "htop", fx: 0.79, fy: 0.74, w: 380, h: 190, seed: 3 },
     // world.execute(me); drop!
-    PopupCue { id: 4, open_ms: 14_660, close_ms: 28_900, kind: "hal", fx: 0.79, fy: 0.02, w: 300, h: 220, seed: 4 },
-    PopupCue { id: 5, open_ms: 16_500, close_ms: 28_900, kind: "pill", fx: 0.02, fy: 0.02, w: 300, h: 160, seed: 5 },
-    PopupCue { id: 6, open_ms: 19_000, close_ms: 28_900, kind: "magi", fx: 0.02, fy: 0.76, w: 300, h: 195, seed: 6 },
-    PopupCue { id: 7, open_ms: 21_500, close_ms: 28_900, kind: "hexdump", fx: 0.75, fy: 0.74, w: 420, h: 205, seed: 7 },
-    // Geometry & Fourier Wave Synthesis
-    PopupCue { id: 8, open_ms: 29_180, close_ms: 36_400, kind: "tesseract", fx: 0.02, fy: 0.30, w: 310, h: 240, seed: 8 },
-    PopupCue { id: 9, open_ms: 31_300, close_ms: 36_600, kind: "klein", fx: 0.79, fy: 0.04, w: 300, h: 230, seed: 9 },
-    PopupCue { id: 10, open_ms: 32_900, close_ms: 36_600, kind: "fourier", fx: 0.72, fy: 0.68, w: 460, h: 225, seed: 10 },
-    PopupCue { id: 11, open_ms: 34_400, close_ms: 36_600, kind: "cardioid", fx: 0.02, fy: 0.68, w: 300, h: 230, seed: 11 },
-    // Calculus & Fractals
-    PopupCue { id: 12, open_ms: 36_680, close_ms: 43_800, kind: "mandelbrot", fx: 0.79, fy: 0.30, w: 320, h: 230, seed: 12 },
-    PopupCue { id: 13, open_ms: 38_400, close_ms: 43_800, kind: "hilbert", fx: 0.02, fy: 0.30, w: 310, h: 230, seed: 13 },
-    PopupCue { id: 14, open_ms: 40_300, close_ms: 43_900, kind: "hopf", fx: 0.02, fy: 0.70, w: 300, h: 225, seed: 14 },
-    // Polarity / AC-DC / Time Travel
-    PopupCue { id: 15, open_ms: 43_940, close_ms: 50_600, kind: "emwave", fx: 0.02, fy: 0.04, w: 380, h: 190, seed: 15 },
-    PopupCue { id: 16, open_ms: 47_200, close_ms: 50_800, kind: "nyan", fx: 0.72, fy: 0.04, w: 400, h: 170, seed: 16 },
-    PopupCue { id: 17, open_ms: 50_850, close_ms: 55_000, kind: "div_ad", fx: 0.02, fy: 0.36, w: 330, h: 155, seed: 17 },
-    PopupCue { id: 18, open_ms: 51_250, close_ms: 55_000, kind: "div_bc", fx: 0.78, fy: 0.36, w: 330, h: 155, seed: 18 },
-    PopupCue { id: 19, open_ms: 54_950, close_ms: 58_500, kind: "trefoil", fx: 0.79, fy: 0.30, w: 300, h: 240, seed: 19 },
+    PopupCue { id: 4, open_ms: 14_660, close_ms: 28_600, kind: "hal", fx: 0.80, fy: 0.02, w: 290, h: 205, seed: 4 },
+    PopupCue { id: 5, open_ms: 16_500, close_ms: 27_900, kind: "pill", fx: 0.01, fy: 0.76, w: 280, h: 155, seed: 5 },
+    PopupCue { id: 6, open_ms: 21_500, close_ms: 28_600, kind: "hexdump", fx: 0.79, fy: 0.74, w: 375, h: 190, seed: 6 },
+    // Geometry & Calculus (perimeter rail only)
+    PopupCue { id: 7, open_ms: 29_180, close_ms: 36_400, kind: "tesseract", fx: 0.80, fy: 0.04, w: 290, h: 215, seed: 7 },
+    PopupCue { id: 8, open_ms: 31_300, close_ms: 36_400, kind: "klein", fx: 0.01, fy: 0.70, w: 285, h: 205, seed: 8 },
+    PopupCue { id: 9, open_ms: 33_000, close_ms: 36_600, kind: "fourier", fx: 0.79, fy: 0.74, w: 370, h: 185, seed: 9 },
+    PopupCue { id: 10, open_ms: 36_680, close_ms: 43_600, kind: "mandelbrot", fx: 0.80, fy: 0.34, w: 295, h: 210, seed: 10 },
+    PopupCue { id: 11, open_ms: 38_400, close_ms: 43_600, kind: "hilbert", fx: 0.01, fy: 0.70, w: 285, h: 205, seed: 11 },
+    PopupCue { id: 12, open_ms: 40_300, close_ms: 43_900, kind: "hopf", fx: 0.80, fy: 0.02, w: 285, h: 205, seed: 12 },
+    // Polarity / Time Travel
+    PopupCue { id: 13, open_ms: 43_940, close_ms: 49_800, kind: "emwave", fx: 0.79, fy: 0.02, w: 350, h: 175, seed: 13 },
+    PopupCue { id: 14, open_ms: 47_200, close_ms: 50_600, kind: "nyan", fx: 0.79, fy: 0.76, w: 360, h: 155, seed: 14 },
+    PopupCue { id: 15, open_ms: 50_850, close_ms: 54_700, kind: "div_ad", fx: 0.01, fy: 0.76, w: 310, h: 145, seed: 15 },
+    PopupCue { id: 16, open_ms: 51_250, close_ms: 54_700, kind: "div_bc", fx: 0.80, fy: 0.76, w: 310, h: 145, seed: 16 },
+    PopupCue { id: 17, open_ms: 54_950, close_ms: 58_400, kind: "trefoil", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 17 },
     // Chorus 1 + Bad Apple!!
-    PopupCue { id: 20, open_ms: 58_700, close_ms: 65_900, kind: "pacman", fx: 0.02, fy: 0.72, w: 390, h: 165, seed: 20 },
-    PopupCue { id: 21, open_ms: 60_500, close_ms: 65_900, kind: "clifford", fx: 0.79, fy: 0.04, w: 300, h: 225, seed: 21 },
-    PopupCue { id: 22, open_ms: 66_050, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.02, w: 340, h: 250, seed: 22 },
-    PopupCue { id: 23, open_ms: 66_200, close_ms: 70_020, kind: "badapple", fx: 0.78, fy: 0.70, w: 340, h: 250, seed: 23 },
-    PopupCue { id: 24, open_ms: 66_350, close_ms: 70_020, kind: "badapple", fx: 0.78, fy: 0.02, w: 280, h: 205, seed: 24 },
-    PopupCue { id: 25, open_ms: 66_500, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.72, w: 280, h: 205, seed: 25 },
+    PopupCue { id: 18, open_ms: 58_700, close_ms: 65_600, kind: "pacman", fx: 0.01, fy: 0.76, w: 350, h: 150, seed: 18 },
+    PopupCue { id: 19, open_ms: 60_500, close_ms: 65_600, kind: "clifford", fx: 0.80, fy: 0.04, w: 285, h: 205, seed: 19 },
+    PopupCue { id: 20, open_ms: 67_900, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.02, w: 290, h: 210, seed: 20 },
+    PopupCue { id: 21, open_ms: 67_960, close_ms: 70_020, kind: "badapple", fx: 0.81, fy: 0.72, w: 290, h: 210, seed: 21 },
+    PopupCue { id: 22, open_ms: 68_020, close_ms: 70_020, kind: "badapple", fx: 0.81, fy: 0.02, w: 270, h: 190, seed: 22 },
+    PopupCue { id: 23, open_ms: 68_080, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.72, w: 270, h: 190, seed: 23 },
     // Taxonomy
-    PopupCue { id: 26, open_ms: 73_430, close_ms: 80_500, kind: "fern", fx: 0.02, fy: 0.66, w: 285, h: 255, seed: 26 },
-    PopupCue { id: 27, open_ms: 80_830, close_ms: 84_600, kind: "maxwell", fx: 0.79, fy: 0.68, w: 290, h: 210, seed: 27 },
-    PopupCue { id: 28, open_ms: 81_200, close_ms: 84_600, kind: "cat", fx: 0.02, fy: 0.68, w: 290, h: 205, seed: 28 },
-    PopupCue { id: 29, open_ms: 84_500, close_ms: 88_200, kind: "poincare", fx: 0.02, fy: 0.30, w: 300, h: 240, seed: 29 },
-    // Solo / Rickroll (pure dance, zero lyrics!) + Bongo + Amiga + Tetris
-    PopupCue { id: 30, open_ms: 88_240, close_ms: 91_350, kind: "tetris", fx: 0.02, fy: 0.56, w: 270, h: 280, seed: 30 },
-    PopupCue { id: 31, open_ms: 88_500, close_ms: 91_350, kind: "bongo", fx: 0.79, fy: 0.64, w: 290, h: 200, seed: 31 },
-    PopupCue { id: 32, open_ms: 91_320, close_ms: 95_280, kind: "rick", fx: 0.79, fy: 0.54, w: 310, h: 280, seed: 32 },
-    PopupCue { id: 33, open_ms: 95_900, close_ms: 102_800, kind: "amiga", fx: 0.02, fy: 0.62, w: 310, h: 235, seed: 33 },
-    PopupCue { id: 34, open_ms: 96_200, close_ms: 102_800, kind: "bongo", fx: 0.79, fy: 0.66, w: 280, h: 195, seed: 34 },
+    PopupCue { id: 24, open_ms: 73_430, close_ms: 80_400, kind: "fern", fx: 0.80, fy: 0.70, w: 275, h: 220, seed: 24 },
+    PopupCue { id: 25, open_ms: 80_830, close_ms: 84_500, kind: "maxwell", fx: 0.80, fy: 0.72, w: 280, h: 190, seed: 25 },
+    PopupCue { id: 26, open_ms: 81_200, close_ms: 84_500, kind: "cat", fx: 0.01, fy: 0.72, w: 280, h: 190, seed: 26 },
+    PopupCue { id: 27, open_ms: 84_500, close_ms: 88_100, kind: "poincare", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 27 },
+    // Solo (Rick Astley stage at 91_440..93_520 stays 100% popup-free!)
+    PopupCue { id: 28, open_ms: 88_240, close_ms: 91_200, kind: "tetris", fx: 0.01, fy: 0.64, w: 260, h: 250, seed: 28 },
+    PopupCue { id: 29, open_ms: 88_500, close_ms: 91_200, kind: "bongo", fx: 0.80, fy: 0.70, w: 280, h: 185, seed: 29 },
+    PopupCue { id: 30, open_ms: 95_300, close_ms: 102_500, kind: "amiga", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 30 },
+    PopupCue { id: 31, open_ms: 96_000, close_ms: 102_500, kind: "bongo", fx: 0.80, fy: 0.72, w: 270, h: 180, seed: 31 },
     // Vibration
-    PopupCue { id: 35, open_ms: 102_930, close_ms: 110_100, kind: "phyllotaxis", fx: 0.79, fy: 0.32, w: 300, h: 240, seed: 35 },
-    PopupCue { id: 36, open_ms: 103_400, close_ms: 110_100, kind: "harmonograph", fx: 0.02, fy: 0.32, w: 300, h: 240, seed: 36 },
+    PopupCue { id: 32, open_ms: 102_930, close_ms: 110_000, kind: "phyllotaxis", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 32 },
+    PopupCue { id: 33, open_ms: 103_400, close_ms: 110_000, kind: "harmonograph", fx: 0.01, fy: 0.68, w: 285, h: 215, seed: 33 },
     // You have left
-    PopupCue { id: 37, open_ms: 110_300, close_ms: 117_800, kind: "void", fx: 0.79, fy: 0.62, w: 300, h: 230, seed: 37 },
-    PopupCue { id: 38, open_ms: 111_500, close_ms: 117_800, kind: "amongus", fx: 0.02, fy: 0.62, w: 270, h: 220, seed: 38 },
-    // Recursive System Teardown #1: Illegal Arguments / BSOD / Fork Bomb / dmesg / lsblk!
-    PopupCue { id: 39, open_ms: 125_200, close_ms: 133_900, kind: "bsod", fx: 0.03, fy: 0.06, w: 420, h: 220, seed: 39 },
-    PopupCue { id: 40, open_ms: 125_950, close_ms: 133_600, kind: "lsblk", fx: 0.72, fy: 0.05, w: 420, h: 210, seed: 40 },
-    PopupCue { id: 41, open_ms: 126_700, close_ms: 133_200, kind: "forkbomb", fx: 0.12, fy: 0.16, w: 390, h: 205, seed: 41 },
-    PopupCue { id: 42, open_ms: 127_450, close_ms: 132_800, kind: "guru", fx: 0.22, fy: 0.26, w: 360, h: 190, seed: 42 },
-    PopupCue { id: 43, open_ms: 128_200, close_ms: 132_400, kind: "hexdump", fx: 0.64, fy: 0.18, w: 380, h: 195, seed: 43 },
-    PopupCue { id: 44, open_ms: 128_950, close_ms: 132_000, kind: "dmesg", fx: 0.66, fy: 0.66, w: 430, h: 205, seed: 44 },
-    PopupCue { id: 45, open_ms: 129_700, close_ms: 131_600, kind: "bsod", fx: 0.05, fy: 0.68, w: 340, h: 185, seed: 45 },
-    // Guitar / Synth Solo quartet of chaos math!
-    PopupCue { id: 46, open_ms: 133_800, close_ms: 147_200, kind: "pendulum", fx: 0.02, fy: 0.04, w: 310, h: 250, seed: 46 },
-    PopupCue { id: 47, open_ms: 135_100, close_ms: 147_200, kind: "aizawa", fx: 0.79, fy: 0.04, w: 310, h: 250, seed: 47 },
-    PopupCue { id: 48, open_ms: 136_600, close_ms: 147_200, kind: "halvorsen", fx: 0.02, fy: 0.68, w: 310, h: 235, seed: 48 },
-    PopupCue { id: 49, open_ms: 138_200, close_ms: 147_200, kind: "rossler", fx: 0.79, fy: 0.68, w: 310, h: 235, seed: 49 },
-    // PER-"EXECUTION" SYNCHRONIZED MULTI-WINDOW OPEN/CLOSE STORM (each hit opens a different script & closes previous!)
-    PopupCue { id: 50, open_ms: 147_420, close_ms: 158_700, kind: "rmrf", fx: 0.73, fy: 0.02, w: 420, h: 220, seed: 50 },
-    PopupCue { id: 51, open_ms: 147_420, close_ms: 149_450, kind: "exec", fx: 0.02, fy: 0.04, w: 330, h: 195, seed: 0 },
-    PopupCue { id: 52, open_ms: 148_340, close_ms: 150_400, kind: "exec", fx: 0.02, fy: 0.68, w: 330, h: 195, seed: 1 },
-    PopupCue { id: 53, open_ms: 149_260, close_ms: 151_350, kind: "exec", fx: 0.76, fy: 0.68, w: 330, h: 195, seed: 2 },
-    PopupCue { id: 54, open_ms: 150_180, close_ms: 152_300, kind: "exec", fx: 0.36, fy: 0.04, w: 330, h: 195, seed: 3 },
-    PopupCue { id: 55, open_ms: 150_600, close_ms: 158_700, kind: "htop", fx: 0.02, fy: 0.34, w: 360, h: 195, seed: 55 },
-    PopupCue { id: 56, open_ms: 151_180, close_ms: 153_200, kind: "exec", fx: 0.62, fy: 0.32, w: 330, h: 195, seed: 4 },
-    PopupCue { id: 57, open_ms: 152_320, close_ms: 154_200, kind: "exec", fx: 0.14, fy: 0.16, w: 320, h: 190, seed: 5 },
-    PopupCue { id: 58, open_ms: 153_200, close_ms: 155_100, kind: "exec", fx: 0.54, fy: 0.60, w: 320, h: 190, seed: 6 },
-    PopupCue { id: 59, open_ms: 154_200, close_ms: 156_080, kind: "doomfire", fx: 0.74, fy: 0.68, w: 360, h: 220, seed: 59 },
-    PopupCue { id: 60, open_ms: 155_080, close_ms: 157_020, kind: "exec", fx: 0.04, fy: 0.64, w: 310, h: 185, seed: 7 },
-    PopupCue { id: 61, open_ms: 156_060, close_ms: 158_000, kind: "skull", fx: 0.78, fy: 0.32, w: 300, h: 235, seed: 61 },
-    PopupCue { id: 62, open_ms: 157_000, close_ms: 158_700, kind: "exec", fx: 0.24, fy: 0.58, w: 320, h: 190, seed: 8 },
-    PopupCue { id: 63, open_ms: 157_900, close_ms: 158_700, kind: "exec", fx: 0.48, fy: 0.22, w: 320, h: 190, seed: 9 },
-    // 6-beat Ein / Dos / Trois / Ne / Fem / Liu grid burst!
-    PopupCue { id: 64, open_ms: 158_690, close_ms: 162_230, kind: "count", fx: 0.02, fy: 0.04, w: 290, h: 195, seed: 1 },
-    PopupCue { id: 65, open_ms: 159_130, close_ms: 162_230, kind: "count", fx: 0.38, fy: 0.04, w: 290, h: 195, seed: 2 },
-    PopupCue { id: 66, open_ms: 159_560, close_ms: 162_230, kind: "count", fx: 0.76, fy: 0.04, w: 290, h: 195, seed: 3 },
-    PopupCue { id: 67, open_ms: 159_980, close_ms: 162_230, kind: "count", fx: 0.02, fy: 0.68, w: 290, h: 195, seed: 4 },
-    PopupCue { id: 68, open_ms: 160_350, close_ms: 162_230, kind: "count", fx: 0.38, fy: 0.68, w: 290, h: 195, seed: 5 },
-    PopupCue { id: 69, open_ms: 160_810, close_ms: 162_230, kind: "count", fx: 0.76, fy: 0.68, w: 290, h: 195, seed: 6 },
-    // Rick Astley corner reprise (pure dance!) + poweroff countdown
-    PopupCue { id: 70, open_ms: 169_500, close_ms: 173_110, kind: "rick", fx: 0.02, fy: 0.54, w: 310, h: 280, seed: 70 },
-    PopupCue { id: 71, open_ms: 173_200, close_ms: 176_800, kind: "poweroff", fx: 0.73, fy: 0.04, w: 420, h: 205, seed: 71 },
-    // Algebraic Love serene heart + 3-body figure-8 choreography!
-    PopupCue { id: 72, open_ms: 177_400, close_ms: 205_400, kind: "heart", fx: 0.79, fy: 0.32, w: 310, h: 245, seed: 72 },
-    PopupCue { id: 73, open_ms: 180_700, close_ms: 205_400, kind: "threebody", fx: 0.02, fy: 0.32, w: 310, h: 245, seed: 73 },
-    // Final 6-window goodbye self-destruct burst -> slam shut to Operating System Not Found
-    PopupCue { id: 74, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.01, fy: 0.02, w: 310, h: 195, seed: 0 },
-    PopupCue { id: 75, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.78, fy: 0.02, w: 310, h: 195, seed: 1 },
-    PopupCue { id: 76, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.01, fy: 0.72, w: 310, h: 195, seed: 2 },
-    PopupCue { id: 77, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.78, fy: 0.72, w: 310, h: 195, seed: 3 },
-    PopupCue { id: 78, open_ms: 205_560, close_ms: 206_850, kind: "poweroff", fx: 0.36, fy: 0.04, w: 380, h: 180, seed: 78 },
-    PopupCue { id: 79, open_ms: 205_560, close_ms: 206_850, kind: "rmrf", fx: 0.36, fy: 0.74, w: 380, h: 180, seed: 79 },
+    PopupCue { id: 34, open_ms: 110_300, close_ms: 117_600, kind: "void", fx: 0.80, fy: 0.70, w: 285, h: 205, seed: 34 },
+    // Illegal Arguments / BSOD perimeter swarm (NO overlap on center crown or top-left code!)
+    PopupCue { id: 35, open_ms: 125_200, close_ms: 133_600, kind: "bsod", fx: 0.79, fy: 0.02, w: 380, h: 190, seed: 35 },
+    PopupCue { id: 36, open_ms: 126_200, close_ms: 133_200, kind: "lsblk", fx: 0.79, fy: 0.34, w: 370, h: 180, seed: 36 },
+    PopupCue { id: 37, open_ms: 127_100, close_ms: 132_800, kind: "forkbomb", fx: 0.01, fy: 0.70, w: 350, h: 180, seed: 37 },
+    PopupCue { id: 38, open_ms: 128_000, close_ms: 132_400, kind: "guru", fx: 0.79, fy: 0.70, w: 355, h: 180, seed: 38 },
+    PopupCue { id: 39, open_ms: 128_900, close_ms: 132_000, kind: "dmesg", fx: 0.36, fy: 0.82, w: 380, h: 150, seed: 39 },
+    // Guitar / Synth Solo quartet on outer edges!
+    PopupCue { id: 40, open_ms: 133_800, close_ms: 147_000, kind: "pendulum", fx: 0.80, fy: 0.02, w: 290, h: 215, seed: 40 },
+    PopupCue { id: 41, open_ms: 135_100, close_ms: 147_000, kind: "aizawa", fx: 0.80, fy: 0.36, w: 290, h: 215, seed: 41 },
+    PopupCue { id: 42, open_ms: 136_600, close_ms: 147_000, kind: "halvorsen", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 42 },
+    PopupCue { id: 43, open_ms: 138_000, close_ms: 147_000, kind: "rossler", fx: 0.80, fy: 0.70, w: 290, h: 215, seed: 43 },
+    // PER-"EXECUTION" rapid perimeter open/close bursts!
+    PopupCue { id: 44, open_ms: 147_420, close_ms: 158_700, kind: "rmrf", fx: 0.79, fy: 0.02, w: 380, h: 190, seed: 44 },
+    PopupCue { id: 45, open_ms: 147_420, close_ms: 149_450, kind: "exec", fx: 0.01, fy: 0.72, w: 310, h: 175, seed: 0 },
+    PopupCue { id: 46, open_ms: 148_340, close_ms: 150_400, kind: "exec", fx: 0.79, fy: 0.72, w: 310, h: 175, seed: 1 },
+    PopupCue { id: 47, open_ms: 149_260, close_ms: 151_350, kind: "exec", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 2 },
+    PopupCue { id: 48, open_ms: 150_180, close_ms: 152_300, kind: "exec", fx: 0.38, fy: 0.82, w: 320, h: 150, seed: 3 },
+    PopupCue { id: 49, open_ms: 150_600, close_ms: 158_700, kind: "htop", fx: 0.01, fy: 0.68, w: 330, h: 185, seed: 49 },
+    PopupCue { id: 50, open_ms: 151_180, close_ms: 153_200, kind: "exec", fx: 0.80, fy: 0.70, w: 310, h: 175, seed: 4 },
+    PopupCue { id: 51, open_ms: 152_320, close_ms: 154_200, kind: "exec", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 5 },
+    PopupCue { id: 52, open_ms: 153_200, close_ms: 155_100, kind: "exec", fx: 0.38, fy: 0.82, w: 310, h: 150, seed: 6 },
+    PopupCue { id: 53, open_ms: 154_200, close_ms: 156_080, kind: "doomfire", fx: 0.79, fy: 0.70, w: 340, h: 190, seed: 53 },
+    PopupCue { id: 54, open_ms: 155_080, close_ms: 157_020, kind: "exec", fx: 0.01, fy: 0.70, w: 300, h: 175, seed: 7 },
+    PopupCue { id: 55, open_ms: 156_060, close_ms: 158_000, kind: "skull", fx: 0.80, fy: 0.36, w: 285, h: 215, seed: 55 },
+    PopupCue { id: 56, open_ms: 157_000, close_ms: 158_700, kind: "exec", fx: 0.79, fy: 0.70, w: 310, h: 175, seed: 8 },
+    // 6-beat Ein / Dos / Trois / Ne / Fem / Liu outer strip!
+    PopupCue { id: 57, open_ms: 158_690, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.02, w: 270, h: 170, seed: 1 },
+    PopupCue { id: 58, open_ms: 159_130, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.28, w: 270, h: 170, seed: 2 },
+    PopupCue { id: 59, open_ms: 159_560, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.54, w: 270, h: 170, seed: 3 },
+    PopupCue { id: 60, open_ms: 159_980, close_ms: 162_230, kind: "count", fx: 0.01, fy: 0.68, w: 270, h: 170, seed: 4 },
+    PopupCue { id: 61, open_ms: 160_350, close_ms: 162_230, kind: "count", fx: 0.28, fy: 0.80, w: 270, h: 160, seed: 5 },
+    PopupCue { id: 62, open_ms: 160_810, close_ms: 162_230, kind: "count", fx: 0.54, fy: 0.80, w: 270, h: 160, seed: 6 },
+    // Poweroff countdown on outer edge
+    PopupCue { id: 63, open_ms: 173_200, close_ms: 176_800, kind: "poweroff", fx: 0.79, fy: 0.04, w: 380, h: 185, seed: 63 },
+    // Algebraic Love serene outer frame
+    PopupCue { id: 64, open_ms: 177_400, close_ms: 205_400, kind: "heart", fx: 0.80, fy: 0.34, w: 290, h: 215, seed: 64 },
+    PopupCue { id: 65, open_ms: 180_700, close_ms: 205_400, kind: "threebody", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 65 },
+    // Final perimeter burst -> slam shut to OS Not Found
+    PopupCue { id: 66, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.80, fy: 0.02, w: 300, h: 175, seed: 0 },
+    PopupCue { id: 67, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.80, fy: 0.72, w: 300, h: 175, seed: 1 },
+    PopupCue { id: 68, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.01, fy: 0.72, w: 300, h: 175, seed: 2 },
+    PopupCue { id: 69, open_ms: 205_560, close_ms: 206_850, kind: "poweroff", fx: 0.38, fy: 0.82, w: 350, h: 150, seed: 69 },
+    PopupCue { id: 70, open_ms: 205_560, close_ms: 206_850, kind: "rmrf", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 70 },
 ];
 
 struct ActivePopup {

@@ -444,7 +444,7 @@ impl ThemeDirector {
         if !self.has_hyprland {
             return;
         }
-        if ms.saturating_sub(self.last_hypr_ms) < 210 {
+        if ms.saturating_sub(self.last_hypr_ms) < 130 {
             return;
         }
 
@@ -526,25 +526,32 @@ impl ThemeDirector {
         // 1. Desktop Theme + Wallpaper + Nightlight Choreography
         let bad_apple_ch1 = scene == SceneId::ChorusOne && ms >= 66_170 && ms < 70_020;
         let desktop_light_now = bad_apple_ch1
-            || (scene == SceneId::ChallengeIllegal && ms >= 128_420 && ms < 133_900)
-            || (scene == SceneId::ExecutionCount && ms >= 158_790 && ms < 162_230);
+            || (scene == SceneId::ChallengeIllegal && ms >= 128_420 && ms < 133_900 && (ms / 460) % 2 == 0)
+            || (scene == SceneId::ExecutionCount && ms >= 158_790 && ms < 162_230 && (ms / 460) % 2 == 0);
         self.set_desktop_light(desktop_light_now);
 
         let wp_name = if bad_apple_ch1 {
             if (ms / 460) % 2 == 0 { "white.ppm" } else { "black.ppm" }
         } else {
             match scene {
-                SceneId::BootPowerOn => "matrix.ppm",
-                SceneId::PolarityTimeTravel if ms >= 50_950 && ms < 54_740 => "amber.ppm",
-                SceneId::ChallengeIllegal if ms >= 125_330 => "bsod.ppm",
-                SceneId::ToggleTrance => "violet.ppm",
-                SceneId::ExecutionCount => {
-                    if ms >= 158_790 && ms < 162_230 && (ms / 460) % 2 == 0 {
-                        "white.ppm"
-                    } else {
-                        "crimson.ppm"
-                    }
-                }
+                SceneId::BootPowerOn => if (ms / 1800) % 2 == 0 { "matrix.ppm" } else { "black.ppm" },
+                SceneId::WorldExecuteDrop => if (ms / 920) % 2 == 0 { "black.ppm" } else { "violet.ppm" },
+                SceneId::GeometryDim | SceneId::SineAndLimits => if (ms / 2400) % 2 == 0 { "black.ppm" } else { "violet.ppm" },
+                SceneId::PolarityTimeTravel => if ms >= 50_950 && ms < 54_740 {
+                    if (ms / 460) % 2 == 0 { "amber.ppm" } else { "black.ppm" }
+                } else {
+                    "black.ppm"
+                },
+                SceneId::ChorusOne => if (ms / 920) % 2 == 0 { "crimson.ppm" } else { "violet.ppm" },
+                SceneId::SoloRhythmShred => if (ms / 460) % 2 == 0 { "violet.ppm" } else { "black.ppm" },
+                SceneId::ChallengeIllegal if ms >= 125_330 => if (ms / 460) % 2 == 0 { "bsod.ppm" } else { "crimson.ppm" },
+                SceneId::ToggleTrance => if (ms / 600) % 2 == 0 { "violet.ppm" } else { "matrix.ppm" },
+                SceneId::ExecutionCount => match (ms / 340) % 4 {
+                    0 => "crimson.ppm",
+                    1 => "white.ppm",
+                    2 => "black.ppm",
+                    _ => "amber.ppm",
+                },
                 _ => "black.ppm",
             }
         };

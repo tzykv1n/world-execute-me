@@ -143,6 +143,351 @@ pub fn draw_rick_astley(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
     });
 }
 
+/// BIG crisp 2x-scaled Rick Astley on a clean spotlight stage (zero text, zero clutter, unmistakable!)
+pub fn draw_rick_astley_large(canvas: &mut Canvas, ms: u64) {
+    // Clean spotlight warm stage backdrop (brick/curtain bars reminiscent of the iconic video!)
+    let cols = canvas.cols;
+    let rows = canvas.rows;
+    let cx_f = cols as f32 * 0.5;
+    for y in 0..rows {
+        let fy = y as f32 / rows.max(1) as f32;
+        for x in 0..cols {
+            let fx = (x as f32 - cx_f) / (cols.max(1) as f32 * 0.45);
+            let spot = (1.0 - (fx * fx * 0.9 + (fy - 0.52) * (fy - 0.52) * 0.7)).clamp(0.0, 1.0);
+            let curtain = if (x % 6) < 2 { 0.85 } else { 1.0 };
+            let r = (20.0 + spot * 62.0 * curtain) as u8;
+            let g = (14.0 + spot * 44.0 * curtain) as u8;
+            let b = (18.0 + spot * 36.0 * curtain) as u8;
+            canvas.set_bg(x, y, Rgb::new(r, g, b));
+        }
+    }
+
+    const BIG_RICK: &[&[&str]] = &[
+        &[
+            ".....OOOOOO.....",
+            "....OOOOOOOO....",
+            "....OSSSSSSO....",
+            "....OSESESSO....",
+            ".....SSMMSS.....",
+            "...BBBBBBBBBB...",
+            ".BB.BWWWWWBB.BB.",
+            "S...BWWWRWWB...S",
+            "....BBBBBBBB....",
+            "....BBBBBBBB....",
+            ".....DDDDDD.....",
+            ".....DD..DD.....",
+            "....DD....DD....",
+            "....DD....DD....",
+            "...KK......KK...",
+            "................",
+        ],
+        &[
+            "................",
+            ".....OOOOOO.....",
+            "....OOOOOOOO....",
+            "....OSSSSSSO....",
+            "....OSESESSO....",
+            ".....SSMMSS.....",
+            "..BBBBBBBBBBBB..",
+            ".S.BBWWWWWWBB.S.",
+            "...BBWWWRWWBB...",
+            "....BBBBBBBB....",
+            "....DDDDDDDD....",
+            ".....DD..DD.....",
+            ".....DD..DD.....",
+            ".....DD..DD.....",
+            "....KKK..KKK....",
+            "................",
+        ],
+        &[
+            "......OOOOOO....",
+            ".....OOOOOOOO...",
+            ".....OSSSSSSO...",
+            ".....OSESESSO...",
+            "......SSMMSS....",
+            "...BBBBBBBBBB...",
+            ".BB.BBWWWWW.BB..",
+            ".S..BWWWRWWB...S",
+            "....BBBBBBBB....",
+            "....BBBBBBBB....",
+            "....DDDDDD......",
+            "....DD..DD......",
+            "...DD....DD.....",
+            "...DD....DD.....",
+            "..KK......KK....",
+            "................",
+        ],
+        &[
+            "................",
+            "....OOOOOO..M...",
+            "...OOOOOOOO.G...",
+            "...OSSSSSSO.G...",
+            "...OSESESSO.G...",
+            "....SSMMSS..G...",
+            "..BBBBBBBBBSG...",
+            ".S.BBWWWWWWBG...",
+            "...BBWWWRWWBG...",
+            "....BBBBBBBBG...",
+            "....DDDDDDDDG...",
+            ".....DD..DD.G...",
+            ".....DD..DD.G...",
+            "....DD...DD.G...",
+            "...KKK...KKKG...",
+            "................",
+        ],
+    ];
+    let frame = BIG_RICK[((ms / 180) as usize) % BIG_RICK.len()];
+    let pal = |c: char| -> Option<Rgb> {
+        match c {
+            'O' => Some(Rgb::new(242, 126, 40)),
+            'S' => Some(Rgb::new(252, 212, 178)),
+            'E' => Some(Rgb::new(28, 22, 34)),
+            'M' => Some(Rgb::new(218, 92, 90)),
+            'B' => Some(Rgb::new(42, 54, 88)),
+            'W' => Some(Rgb::new(244, 248, 255)),
+            'R' => Some(Rgb::new(210, 38, 62)),
+            'D' => Some(Rgb::new(48, 58, 92)),
+            'K' => Some(Rgb::new(16, 16, 22)),
+            'G' => Some(Rgb::new(192, 202, 224)),
+            _ => None,
+        }
+    };
+    let scale = if rows >= 38 && cols >= 76 { 2isize } else { 1isize };
+    let sw = 16 * scale * 2;
+    let sh = 16 * scale;
+    let ox = ((cols as isize - sw) / 2).max(1);
+    let oy = ((rows as isize - sh) / 2).max(1);
+
+    for (ry, row) in frame.iter().enumerate() {
+        for (rx, ch) in row.chars().enumerate() {
+            if let Some(col) = pal(ch) {
+                for dy in 0..scale {
+                    let cy = oy + ry as isize * scale + dy;
+                    if cy < 0 || cy as usize >= rows {
+                        continue;
+                    }
+                    for dx in 0..(scale * 2) {
+                        let cx = ox + rx as isize * (scale * 2) + dx;
+                        if cx >= 0 && (cx as usize) < cols {
+                            canvas.put_char(cx as usize, cy as usize, '█', col, None, false);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// PLAY-ONCE Pac-Man running from ghost-CARS -> eats power pellet -> chases frightened BLUE cars back!
+pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
+    if !(0.0..=1.0).contains(&prog) || canvas.cols < 36 || oy < 0 || (oy + 5) as usize >= canvas.rows {
+        return;
+    }
+    const PAC_R: &[&str] = &[
+        "..YYYYY..",
+        ".YYYYYYY.",
+        "YYYYY....",
+        "YYYY.....",
+        "YYYYY....",
+        ".YYYYYYY.",
+        "..YYYYY..",
+        ".........",
+    ];
+    const PAC_L: &[&str] = &[
+        "..YYYYY..",
+        ".YYYYYYY.",
+        "....YYYYY",
+        ".....YYYY",
+        "....YYYYY",
+        ".YYYYYYY.",
+        "..YYYYY..",
+        ".........",
+    ];
+    const PAC_SHUT: &[&str] = &[
+        "..YYYYY..",
+        ".YYYYYYY.",
+        "YYYYYYYYY",
+        "YYYYYYYYY",
+        "YYYYYYYYY",
+        ".YYYYYYY.",
+        "..YYYYY..",
+        ".........",
+    ];
+    const CAR_R: &[&str] = &[
+        "...CCCCC...",
+        "..CWWCWWC..",
+        ".CCCCCCCCC.",
+        "CCCCCCCCCCY",
+        "CCCCCCCCCCC",
+        ".KK.....KK.",
+        ".KK.....KK.",
+        "...........",
+    ];
+    const CAR_L: &[&str] = &[
+        "...CCCCC...",
+        "..CWWCWWC..",
+        ".CCCCCCCCC.",
+        "YCCCCCCCCCC",
+        "CCCCCCCCCCC",
+        ".KK.....KK.",
+        ".KK.....KK.",
+        "...........",
+    ];
+    let mouth = ((prog * 22.0) as usize) % 2 == 0;
+    let right_x = canvas.cols as f32 - 14.0;
+    let pellet_x = (right_x - 3.0) as isize;
+
+    if prog < 0.48 {
+        // Phase 1: Pac-Man runs LEFT -> RIGHT fleeing two chasing ghost-cars!
+        let u = prog / 0.48;
+        let px = (-10.0 + u * (right_x + 10.0)) as isize;
+        // Pellets + giant flashing power pellet on right
+        for tx in (4..canvas.cols.saturating_sub(14)).step_by(5) {
+            if (tx as isize) > px + 8 && oy + 2 >= 0 {
+                canvas.put_char(tx, (oy + 2) as usize, '•', Rgb::GOLD, None, true);
+            }
+        }
+        let big_col = if ((prog * 18.0) as usize) % 2 == 0 { Rgb::WHITE } else { Rgb::GOLD };
+        canvas.draw_text(pellet_x, oy + 2, "◉", big_col, None, true);
+
+        draw_halfblock_sprite(canvas, px, oy, if mouth { PAC_R } else { PAC_SHUT }, |c| match c {
+            'Y' => Some(Rgb::GOLD),
+            _ => None,
+        });
+        draw_halfblock_sprite(canvas, px - 14, oy, CAR_R, |c| match c {
+            'C' => Some(Rgb::CRIMSON),
+            'W' => Some(Rgb::WHITE),
+            'Y' => Some(Rgb::GOLD),
+            'K' => Some(Rgb::new(35, 38, 48)),
+            _ => None,
+        });
+        draw_halfblock_sprite(canvas, px - 28, oy, CAR_R, |c| match c {
+            'C' => Some(Rgb::new(255, 130, 200)),
+            'W' => Some(Rgb::WHITE),
+            'Y' => Some(Rgb::GOLD),
+            'K' => Some(Rgb::new(35, 38, 48)),
+            _ => None,
+        });
+    } else {
+        // Phase 2: Roles REVERSE! Both cars turn frightened flashing BLUE fleeing LEFT as Pac-Man chases!
+        let u = (prog - 0.48) / 0.52;
+        let cx = (right_x - u * (right_x + 36.0)) as isize;
+        let flash_white = ((prog * 24.0) as usize) % 2 == 0 && u > 0.65;
+        let blue_body = if flash_white { Rgb::WHITE } else { Rgb::new(40, 105, 255) };
+        let eye_col = if flash_white { Rgb::CRIMSON } else { Rgb::WHITE };
+
+        draw_halfblock_sprite(canvas, cx - 14, oy, CAR_L, |c| match c {
+            'C' => Some(blue_body),
+            'W' => Some(eye_col),
+            'Y' => Some(Rgb::CYAN),
+            'K' => Some(Rgb::new(20, 24, 42)),
+            _ => None,
+        });
+        draw_halfblock_sprite(canvas, cx, oy, CAR_L, |c| match c {
+            'C' => Some(blue_body),
+            'W' => Some(eye_col),
+            'Y' => Some(Rgb::CYAN),
+            'K' => Some(Rgb::new(20, 24, 42)),
+            _ => None,
+        });
+        draw_halfblock_sprite(canvas, cx + 15, oy, if mouth { PAC_L } else { PAC_SHUT }, |c| match c {
+            'Y' => Some(Rgb::GOLD),
+            _ => None,
+        });
+    }
+}
+
+/// PLAY-ONCE Nyan Cat streaking across once and exiting cleanly (never loops!)
+pub fn draw_nyan_once(canvas: &mut Canvas, oy: isize, prog: f32) {
+    if !(0.0..1.0).contains(&prog) || canvas.cols < 24 || oy < 0 || (oy + 4) as usize >= canvas.rows {
+        return;
+    }
+    let rainbow = [
+        Rgb::new(255, 45, 65),
+        Rgb::new(255, 155, 20),
+        Rgb::new(255, 235, 50),
+        Rgb::new(50, 240, 85),
+        Rgb::new(40, 175, 255),
+        Rgb::new(150, 80, 255),
+    ];
+    let x_head = (-12.0 + prog * (canvas.cols as f32 + 44.0)) as isize;
+    let tail_start = (x_head - 26).max(0);
+    for x in tail_start..x_head.min(canvas.cols as isize) {
+        let wave = (((x as f32 * 0.45) + prog * 28.0).sin() > 0.0) as isize;
+        for r in 0..3isize {
+            let ry = oy + r + wave;
+            if ry >= 0 && (ry as usize) < canvas.rows {
+                let top_c = rainbow[(r as usize * 2) % 6];
+                let bot_c = rainbow[(r as usize * 2 + 1) % 6];
+                canvas.put_char(x as usize, ry as usize, '▀', top_c, Some(bot_c), false);
+            }
+        }
+    }
+    const CAT: &[&str] = &[
+        ".PPPPPPPPP.",
+        "PPTTTTTTTPP",
+        "PTSTPTSTTPP",
+        "PPTTTTTTGGA",
+        "PTSTTSTGGGA",
+        "PPTTTTTTGWA",
+        ".PPPPPPP.GG",
+        "..G..G..G..",
+    ];
+    draw_halfblock_sprite(canvas, x_head, oy, CAT, |c| match c {
+        'P' => Some(Rgb::new(240, 205, 145)),
+        'T' => Some(Rgb::new(255, 130, 195)),
+        'S' => Some(Rgb::CRIMSON),
+        'G' => Some(Rgb::new(165, 172, 185)),
+        'W' => Some(Rgb::new(25, 25, 35)),
+        'A' => Some(Rgb::new(245, 248, 255)),
+        _ => None,
+    });
+}
+
+/// PLAY-ONCE Chrome Dino cactus-hop sprint!
+pub fn draw_dino_once(canvas: &mut Canvas, oy: isize, prog: f32) {
+    if !(0.0..1.0).contains(&prog) || canvas.cols < 30 || oy < 4 || oy as usize >= canvas.rows {
+        return;
+    }
+    const DINO: &[&str] = &[
+        "...GGGG",
+        "...G.GG",
+        "...GGGG",
+        "...GG..",
+        "G.GGG..",
+        ".GGGG..",
+        "..G.G..",
+        ".......",
+    ];
+    let cactus_x = (canvas.cols as f32 * 0.62) as isize;
+    let dx = (-8.0 + prog * (canvas.cols as f32 + 16.0)) as isize;
+    let jump = if (dx - cactus_x).abs() < 8 { 3isize } else { 0isize };
+    draw_halfblock_sprite(canvas, dx, oy - 3 - jump, DINO, |c| if c == 'G' { Some(Rgb::MATRIX_GREEN) } else { None });
+    canvas.draw_text(cactus_x, oy - 1, "┼", Rgb::MATRIX_GREEN, None, true);
+    canvas.draw_text(cactus_x, oy, "│", Rgb::MATRIX_GREEN, None, true);
+}
+
+/// PLAY-ONCE Space Invader formation march!
+pub fn draw_invader_once(canvas: &mut Canvas, oy: isize, prog: f32, col: Rgb) {
+    if !(0.0..1.0).contains(&prog) {
+        return;
+    }
+    let frame_bit = ((prog * 14.0) as usize) % 2 == 0;
+    let x = (-12.0 + prog * (canvas.cols as f32 + 24.0)) as isize;
+    draw_space_invader(canvas, x, oy, frame_bit, col);
+}
+
+/// PLAY-ONCE Konami code symbol flash!
+pub fn draw_konami_flash(canvas: &mut Canvas, x: isize, y: isize, prog: f32) {
+    if !(0.0..1.0).contains(&prog) {
+        return;
+    }
+    let seq = ["↑", "↑", "↓", "↓", "←", "→", "←", "→", "B", "A"];
+    let shown = ((prog * 14.0).ceil() as usize).min(seq.len());
+    let s = seq[..shown].join(" ");
+    canvas.draw_text(x, y, &s, Rgb::GOLD, None, true);
+}
+
 /// Bad Apple!! Multi-phase stark B/W silhouette cinema (Apple -> Split -> Crescent -> Umbrella!) — zero text
 pub fn draw_bad_apple_apple(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols.max(1) as f32;

@@ -507,12 +507,12 @@ pub fn draw_styled_banner(
                         let c_bot = fg.lerp(shadow, 0.55);
                         match (top_on, bot_on) {
                             (true, true) => canvas.put_char(x as usize, y as usize, '▀', c_top, Some(c_bot), true),
-                            (true, false) => canvas.put_char(x as usize, y as usize, '▀', c_top, Some(shadow.scale(0.35)), true),
+                            (true, false) => canvas.put_char(x as usize, y as usize, '▀', c_top, None, true),
                             (false, true) => canvas.put_char(x as usize, y as usize, '▄', c_bot, None, true),
                             (false, false) => {}
                         }
                         if (top_on || bot_on) && x + 1 < canvas.cols as isize && y + 1 < canvas.rows as isize {
-                            canvas.put_char((x + 1) as usize, (y + 1) as usize, '▀', shadow.scale(0.45), None, false);
+                            canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', Rgb::new(10, 8, 16), None, false);
                         }
                     }
                 }
@@ -638,10 +638,75 @@ pub fn draw_styled_banner(
                         BannerStyle::PlasmaBraille | BannerStyle::HalfBlock3D => '█',
                     };
                     if x + 1 >= 0 && (x + 1) < canvas.cols as isize && y + 1 < canvas.rows as isize {
-                        canvas.put_char((x + 1) as usize, (y + 1) as usize, '▒', shadow.scale(0.55), None, false);
+                        canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', Rgb::new(8, 6, 14), None, false);
                     }
                     if x >= 0 && x < canvas.cols as isize {
-                        canvas.put_char(x as usize, y as usize, ch_art, row_fg, Some(Rgb::new(6, 4, 12)), true);
+                        canvas.put_char(x as usize, y as usize, ch_art, row_fg, None, true);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Transparent-background positioned banner (no black plate!). Moves freely around open stage!
+pub fn draw_styled_banner_at(
+    canvas: &mut Canvas,
+    center_x: isize,
+    cy: isize,
+    text: &str,
+    style: BannerStyle,
+    fg: Rgb,
+    shadow: Rgb,
+    glitch_shift: isize,
+) {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.is_empty() {
+        return;
+    }
+    let stride = if chars.len() as isize * 6 <= canvas.cols as isize - 4 { 6isize } else { 5isize };
+    let total_w = chars.len() as isize * stride - 1;
+    let start_x = (center_x - total_w / 2).clamp(1, (canvas.cols as isize - total_w - 1).max(1));
+    let shade_ramp = ['█', '▓', '▒', '░', '▒'];
+
+    for (ci, ch) in chars.iter().enumerate() {
+        let g = glyph_5x5(*ch);
+        let gx = start_x + ci as isize * stride;
+        let wave_off = if style == BannerStyle::WaveSine {
+            (((ci as f32 * 0.85) + (glitch_shift as f32 * 0.9)).sin() * 1.3).round() as isize
+        } else {
+            0
+        };
+        for (ry, row) in g.iter().enumerate() {
+            let y = cy + ry as isize + wave_off;
+            if y < 0 || y >= canvas.rows as isize {
+                continue;
+            }
+            let slant = if style == BannerStyle::CyberSlant { (4 - ry as isize) / 2 } else { 0 };
+            let slice_off = if style == BannerStyle::GlitchSlice {
+                match ry { 1 => glitch_shift * 2, 3 => -glitch_shift * 2, _ => 0 }
+            } else {
+                0
+            };
+            let row_fg = fg.lerp(shadow, (ry as f32 / 4.0) * 0.52);
+            for (rx, px) in row.chars().enumerate() {
+                if px == '█' {
+                    let x = gx + rx as isize + slant + slice_off;
+                    let ch_art = match style {
+                        BannerStyle::SparkleStars => if (rx + ry + ci) % 3 == 0 { '✦' } else { '█' },
+                        BannerStyle::ShadeGradient => shade_ramp[ry % shade_ramp.len()],
+                        BannerStyle::BinaryFill => if (rx + ry + ci + glitch_shift as usize) & 1 == 0 { '1' } else { '0' },
+                        BannerStyle::DiagonalHatch => if (rx + ry + ci) % 2 == 0 { '╱' } else { '╲' },
+                        BannerStyle::DotMatrix => if (rx + ry) % 2 == 0 { '●' } else { '◆' },
+                        BannerStyle::HatchMatrix => if ry % 2 == 0 { '▓' } else { '▒' },
+                        BannerStyle::CircuitBoard => if rx == 2 { '╬' } else { '═' },
+                        _ => '█',
+                    };
+                    if x + 1 >= 0 && x + 1 < canvas.cols as isize && y + 1 < canvas.rows as isize {
+                        canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', Rgb::new(8, 6, 14), None, false);
+                    }
+                    if x >= 0 && x < canvas.cols as isize {
+                        canvas.put_char(x as usize, y as usize, ch_art, row_fg, None, true);
                     }
                 }
             }
@@ -651,6 +716,17 @@ pub fn draw_styled_banner(
 
 /// 28+ languages/scripts for EXECUTION — ZERO language captions/labels!
 pub fn draw_exec_multilang_art(canvas: &mut Canvas, cy: isize, variant_idx: usize, ms: u64) {
+    draw_exec_multilang_art_at(canvas, None, cy, variant_idx, ms);
+}
+
+/// Positioned multilingual EXECUTION banner moving dynamically around open stage (no black bar!)
+pub fn draw_exec_multilang_art_at(
+    canvas: &mut Canvas,
+    center_x: Option<isize>,
+    cy: isize,
+    variant_idx: usize,
+    ms: u64,
+) {
     let variants: &[(&str, BannerStyle)] = &[
         ("EXECUTION", BannerStyle::BlockNeon),
         ("処刑", BannerStyle::HalfBlock3D),
@@ -688,5 +764,11 @@ pub fn draw_exec_multilang_art(canvas: &mut Canvas, cy: isize, variant_idx: usiz
     let fg = Rgb::hsv(((variant_idx as f32 * 0.11) + (ms as f32 / 2600.0)) % 1.0, 0.74, 1.0);
     let sh = Rgb::CRIMSON;
     let shift = if (ms / 420) % 2 == 0 { 1 } else { 0 };
+    if let Some(cx) = center_x {
+        if word.is_ascii() {
+            draw_styled_banner_at(canvas, cx, cy - 1, word, style, fg, sh, shift);
+            return;
+        }
+    }
     draw_styled_banner(canvas, cy - 1, word, style, fg, sh, shift);
 }

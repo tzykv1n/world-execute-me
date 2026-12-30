@@ -637,12 +637,12 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     let cur_beat = beat_f.floor() as i64;
     let beat_frac = beat_f.fract();
 
-    // Smooth artistic jump pattern keeping the center piano-tile lane open
+    // Keep circles strictly clear of the top-left code-lyric pane AND open center stage!
     let pos_for = |idx: i64| -> (f32, f32) {
         let f = idx as f32;
-        let side = if idx % 2 == 0 { -1.0 } else { 1.0 };
-        let nx = 0.5 + side * (0.24 + 0.14 * (f * 1.13).sin().abs());
-        let ny = 0.36 + 0.20 * (f * 1.67).cos() + 0.06 * (f * 0.7).sin();
+        let side = if idx % 2 == 0 { 0.38 } else { 0.86 };
+        let nx = (side + 0.05 * (f * 1.13).sin()).clamp(0.32, 0.91);
+        let ny = (0.36 + 0.22 * (f * 1.67).cos()).clamp(0.18, 0.72);
         (nx * pw, ny * ph)
     };
 
@@ -1422,7 +1422,7 @@ pub fn draw_edge_spectrum(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb,
         return;
     }
     let t = ms as f32 / 1000.0;
-    let top = 8usize;
+    let top = 13usize.min(canvas.rows.saturating_sub(4));
     let bot = canvas.rows.saturating_sub(2);
     let levels = [' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'];
     for y in top..bot {

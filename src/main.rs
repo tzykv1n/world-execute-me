@@ -221,22 +221,25 @@ fn story_progress(ms: u64) -> f32 {
     // Boot(slow), Drop(surge), Geom/Calc(steady), TimeTravel(drift), Chorus(fast),
     // Taxonomy(playful), Solo(sprint), Vibration(ease), YouHaveLeft(crawl!),
     // Illegal(surge), Trance(sprint), Execution(violent surge), LoveEnd(slow->100%)
+    // Wildly non-linear narrative curve: creeps in boot, SLAMS forward on drop,
+    // stalls in isolation, EXPLODES through Illegal Arguments & EXECUTION x12!
     const KNOTS: &[(f32, f32)] = &[
         (0.000, 0.000), // 00:00 boot
-        (0.070, 0.035), // 00:14.8 slow atmospheric power-on
-        (0.138, 0.135), // 00:29.3 world.execute(me) surge!
-        (0.208, 0.195), // 00:44.0 geometry/calculus
-        (0.277, 0.235), // 00:58.6 AC/DC & time drift
-        (0.347, 0.335), // 01:13.5 chorus 1 rush
-        (0.417, 0.380), // 01:28.3 taxonomy steady
-        (0.486, 0.485), // 01:43.0 osu! overdrive sprint
-        (0.521, 0.505), // 01:50.4 vibration gentle
-        (0.556, 0.514), // 01:57.9 you have left — near freeze crawl!
-        (0.632, 0.625), // 02:13.9 illegal args / BSOD surge
-        (0.696, 0.720), // 02:27.5 solo overclock sprint
-        (0.835, 0.905), // 02:57.0 EXECUTION violent rush!
-        (0.969, 0.962), // 03:25.5 algebraic love slow deceleration
-        (0.976, 0.992), // 03:26.8 final execution snap
+        (0.070, 0.025), // 00:14.8 suspenseful slow power-on crawl
+        (0.138, 0.210), // 00:29.3 world.execute(me) EXPLOSIVE surge!
+        (0.208, 0.255), // 00:44.0 geometry/calculus drift
+        (0.277, 0.395), // 00:58.6 AC/DC & time-travel warp jump!
+        (0.330, 0.495), // 01:10.0 chorus 1 rush
+        (0.347, 0.502), // 01:13.5 trapped — micro stall!
+        (0.417, 0.575), // 01:28.3 taxonomy climb
+        (0.486, 0.695), // 01:43.0 rhythm overdrive sprint!
+        (0.521, 0.704), // 01:50.4 vibration gentle float
+        (0.556, 0.712), // 01:57.9 you have left x5 — agonizing freeze crawl!
+        (0.632, 0.825), // 02:13.9 illegal args / BSOD violent jump!
+        (0.696, 0.865), // 02:27.5 solo overclock flutter
+        (0.835, 0.972), // 02:57.0 EXECUTION x12 supersonic rush!
+        (0.969, 0.988), // 03:25.5 algebraic love whisper fade
+        (0.976, 0.996), // 03:26.8 final execution snap
         (1.000, 1.000), // 03:32.0 exact 100%!
     ];
     for w in KNOTS.windows(2) {
@@ -258,9 +261,8 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
         return;
     }
     // Keep pure visual moments (Bad Apple!!, Rick Astley dance, halted CRT) completely spotless!
-    if (ms >= 66_170 && ms < 70_020)
-        || (ms >= 91_440 && ms < 95_280)
-        || (ms >= 169_610 && ms < 173_110)
+    if (ms >= 67_990 && ms < 70_020)
+        || (ms >= 91_440 && ms < 93_520)
         || ms >= 206_850
     {
         return;
@@ -329,48 +331,169 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
     );
 }
 
-/// Fast atmospheric system initialization screen run right before the song begins
+/// Detect real OS name & id from `/etc/os-release`
+fn detect_os() -> (String, bool) {
+    if let Ok(txt) = std::fs::read_to_string("/etc/os-release") {
+        let mut pretty = None;
+        let mut is_fedora = false;
+        for line in txt.lines() {
+            if let Some(rest) = line.strip_prefix("PRETTY_NAME=") {
+                pretty = Some(rest.trim_matches('"').to_string());
+            } else if let Some(rest) = line.strip_prefix("ID=") {
+                if rest.trim_matches('"').eq_ignore_ascii_case("fedora") {
+                    is_fedora = true;
+                }
+            }
+        }
+        if let Some(p) = pretty {
+            return (p, is_fedora);
+        }
+    }
+    ("Linux Workstation".to_string(), false)
+}
+
+/// Lush, slightly longer initialization with OS detection + animated tipping-fedora ASCII art!
 fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recording: bool) -> io::Result<()> {
-    let steps: &[(&str, u64)] = &[
-        ("noctalia bar-hide / widgets-hide", 160),
-        ("hyprctl gaps=0 blur=0 opacity=1.0", 180),
-        ("navier-stokes 64x36 + glyph coupling", 170),
-        ("fourier epicycles + 30+ shaders", 160),
-        ("kitty -1 recursive popup pool", 160),
-        if recording {
-            ("recorder armed (1920x1080 h264)", 220)
-        } else {
-            ("recorder skipped (--no-record)", 120)
-        },
-        ("audio clock locked @ 130.0 BPM", 220),
+    let (os_name, is_fedora) = detect_os();
+    let os_line = format!("OS DETECTED: {}", os_name);
+    let steps: Vec<(String, u64)> = vec![
+        (os_line, 520),
+        ("polyglot code engine: 102 langs (bf..dfy)".to_string(), 380),
+        ("noctalia bar-hide / widgets-hide / dnd=off".to_string(), 360),
+        ("hyprctl gaps=0 blur=0 opacity=1.0".to_string(), 380),
+        ("navier-stokes 64x36 + falling glyph splash".to_string(), 360),
+        ("fourier epicycles + chaos attractors armed".to_string(), 340),
+        ("kitty -1 perimeter popup pool (no overlap)".to_string(), 360),
+        (
+            if recording {
+                "recorder armed (1920x1080 h264)".to_string()
+            } else {
+                "recorder skipped (--no-record)".to_string()
+            },
+            340,
+        ),
+        ("audio clock locked @ 130.0 BPM // GO!".to_string(), 520),
     ];
+
+    // Tipping-fedora ASCII art frames (hat gently tilts down & tips back with sparkle!)
+    const HAT_IDLE: &[&str] = &[
+        "          .-''''-.          ",
+        "        .'  _  _  '.        ",
+        "       /   (f)(o)   \\       ",
+        "    __.|____________|.__    ",
+        "  .'______[fedora]______'.  ",
+        "    '--..__________..--'    ",
+        "        \\  ^    ^  /        ",
+        "         |  ----  |         ",
+        "          \\______/          ",
+    ];
+    const HAT_TIP: &[&str] = &[
+        "             .-''''-.    ✦  ",
+        "           .'  _  _  '.     ",
+        "          /   (f)(o)   \\    ",
+        "       __.|____________|.__ ",
+        "     .'______[fedora]_____'.",
+        "       '--..__________..--' ",
+        "        \\  ^    ~  /  *tip* ",
+        "         |  ----  |         ",
+        "          \\______/          ",
+    ];
+    const HAT_TIP2: &[&str] = &[
+        "                .-''''-. ✧  ",
+        "              .'  _  _  '.  ",
+        "             /   (f)(o)   \\ ",
+        "          __.|____________|.",
+        "        .'______[fedora]___'",
+        "       / '--..________..--' ",
+        "      | \\  ^    v  /        ",
+        "         |  ----  |   m'OS  ",
+        "          \\______/          ",
+    ];
+    const SPINNER: &[char] = &['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
     let mut canvas = Canvas::new(cols, rows);
-    let mut buf = String::with_capacity(16_384);
+    let mut buf = String::with_capacity(24_576);
+    let fedora_blue = Rgb::new(81, 162, 218);
+    let left_x = if cols >= 96 && is_fedora { 6isize } else { (cols as isize / 2 - 24).max(2) };
+    let art_x = (cols as isize - 32).max(left_x + 48);
     let cy = (rows / 2) as isize - (steps.len() as isize / 2) - 1;
     let total = steps.len();
-    for (idx, &(_, wait_ms)) in steps.iter().enumerate() {
-        canvas.clear(Rgb::new(2, 3, 8));
-        canvas.draw_text_centered(cy - 2, "INITIALIZING", Rgb::CYAN, None, true);
-        for (j, &(label, _)) in steps.iter().enumerate().take(idx + 1) {
-            let done = j < idx;
-            let prefix = if done { "[OK]" } else { "[..]" };
-            let col = if done { Rgb::MATRIX_GREEN } else { Rgb::GOLD };
-            canvas.draw_text_centered(cy + j as isize, &format!("{} {}", prefix, label), col, None, !done);
-        }
-        let bar_w = (cols / 2).clamp(16, 48);
-        let fill = ((idx + 1) * bar_w) / total;
-        let bar = format!("{}{}", "█".repeat(fill), "─".repeat(bar_w.saturating_sub(fill)));
-        canvas.draw_text_centered(cy + total as isize + 2, &bar, Rgb::CYAN, None, true);
 
-        buf.clear();
-        buf.push_str("\x1b[?2026h");
-        canvas.render_into(&mut buf, 0, 0);
-        buf.push_str("\x1b[?2026l");
-        stdout.write_all(buf.as_bytes())?;
-        stdout.flush()?;
-        std::thread::sleep(Duration::from_millis(wait_ms));
+    for (idx, &(_, wait_ms)) in steps.iter().enumerate() {
+        let sub_ticks = (wait_ms / 80).max(2);
+        for sub in 0..sub_ticks {
+            let tick = idx * 6 + sub as usize;
+            canvas.clear(Rgb::new(2, 4, 11));
+
+            // Soft diagonal shimmer starfield
+            for s in 0..24 {
+                let sx = ((s * 37 + tick * 2) % cols.max(1)) as usize;
+                let sy = ((s * 17 + tick / 2) % rows.max(1)) as usize;
+                canvas.put_char(sx, sy, if s % 3 == 0 { '·' } else { '˙' }, fedora_blue.scale(0.35), None, false);
+            }
+
+            // Sleek frame header
+            let title = "╔═══ world.execute(me); ═══╗";
+            canvas.draw_text(left_x, cy - 3, title, fedora_blue, None, true);
+
+            for (j, (label, _)) in steps.iter().enumerate().take(idx + 1) {
+                let done = j < idx;
+                let prefix = if done {
+                    "✔ ".to_string()
+                } else {
+                    format!("{} ", SPINNER[tick % SPINNER.len()])
+                };
+                let col = if done {
+                    if j == 0 { fedora_blue } else { Rgb::MATRIX_GREEN }
+                } else {
+                    Rgb::GOLD
+                };
+                canvas.draw_text(left_x, cy + j as isize, &prefix, col, None, true);
+                canvas.draw_text(left_x + 2, cy + j as isize, label, if done { Rgb::WHITE.scale(0.85) } else { Rgb::GOLD }, None, !done);
+            }
+
+            // Tipping-fedora ASCII art on the right side (shown when Fedora detected!)
+            if is_fedora && cols >= 88 && rows >= 18 {
+                let hat = match (idx + (sub as usize / 2)) % 4 {
+                    0 => HAT_IDLE,
+                    1 => HAT_TIP,
+                    2 => HAT_TIP2,
+                    _ => HAT_TIP,
+                };
+                let hy = (rows / 2) as isize - 4;
+                for (li, ln) in hat.iter().enumerate() {
+                    let c = if li <= 5 { fedora_blue.lerp(Rgb::CYAN, li as f32 / 6.0) } else { Rgb::WHITE };
+                    canvas.draw_text(art_x, hy + li as isize, ln, c, None, li == 4);
+                }
+            }
+
+            // Smooth TrueColor gradient progress bar
+            let bar_w = (cols.saturating_sub(14)).clamp(20, 56);
+            let frac_all = ((idx as f32) + (sub as f32 / sub_ticks as f32)) / total as f32;
+            let fill = (frac_all * bar_w as f32).round() as usize;
+            let bar_y = cy + total as isize + 2;
+            for i in 0..bar_w {
+                let fx = i as f32 / bar_w.max(1) as f32;
+                let (ch, col) = if i < fill {
+                    ('█', fedora_blue.lerp(Rgb::CYAN, fx))
+                } else {
+                    ('─', Rgb::new(34, 48, 72))
+                };
+                canvas.put_char((left_x as usize + i).min(cols - 1), bar_y as usize, ch, col, None, i < fill);
+            }
+            let pct_txt = format!(" {:3}%", (frac_all * 100.0).round() as u32);
+            canvas.draw_text(left_x + bar_w as isize, bar_y, &pct_txt, Rgb::CYAN, None, true);
+
+            buf.clear();
+            buf.push_str("\x1b[?2026h");
+            canvas.render_into(&mut buf, 0, 0);
+            buf.push_str("\x1b[?2026l");
+            stdout.write_all(buf.as_bytes())?;
+            stdout.flush()?;
+            std::thread::sleep(Duration::from_millis(80));
+        }
     }
-    std::thread::sleep(Duration::from_millis(240));
+    std::thread::sleep(Duration::from_millis(260));
     Ok(())
 }
 
