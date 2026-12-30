@@ -8,6 +8,7 @@ mod scenes;
 mod shell_fs;
 mod typography;
 mod vocaloid;
+mod vocoder;
 
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -66,6 +67,10 @@ struct Cli {
     #[arg(long)]
     list_scenes: bool,
 
+    /// Download & pre-render female neural singing vocals (Piper + 24-band ERB Vocoder)
+    #[arg(long)]
+    setup_voice: bool,
+
     /// Run N frames headless to verify physics/rendering and exit
     #[arg(long, hide = true)]
     smoke_frames: Option<u64>,
@@ -100,6 +105,10 @@ impl Drop for TerminalGuard {
     }
 }
 
+fn is_nonempty_audio(path: &PathBuf) -> bool {
+    path.metadata().map(|m| m.len() > 4096).unwrap_or(false)
+}
+
 fn auto_discover_audio() -> Option<PathBuf> {
     let candidates = [
         "world.execute(me).mp3",
@@ -112,7 +121,7 @@ fn auto_discover_audio() -> Option<PathBuf> {
     ];
     for name in candidates {
         let p = PathBuf::from(name);
-        if p.exists() {
+        if is_nonempty_audio(&p) {
             return Some(p);
         }
     }
@@ -121,15 +130,18 @@ fn auto_discover_audio() -> Option<PathBuf> {
         let share_dir = home_p.join(".local/share/world-execute-me");
         for name in candidates {
             let p = share_dir.join(name);
-            if p.exists() {
+            if is_nonempty_audio(&p) {
                 return Some(p);
             }
         }
-        // Scan ~/.local/share/world-execute-me, ~/Music, and ~/Downloads for any *world*execute* audio
+        // Scan ~/.local/share/world-execute-me, ~/Music, and ~/Downloads for any non-empty *world*execute* audio
         for dir in [share_dir, home_p.join("Music"), home_p.join("Downloads")] {
             if let Ok(entries) = std::fs::read_dir(dir) {
                 for entry in entries.flatten() {
                     let path = entry.path();
+                    if !is_nonempty_audio(&path) {
+                        continue;
+                    }
                     if let (Some(name), Some(ext)) = (
                         path.file_name().and_then(|s| s.to_str()),
                         path.extension().and_then(|s| s.to_str()),
@@ -224,6 +236,25 @@ fn main() -> io::Result<()> {
             if let Some(sc) = SceneId::from_index(idx) {
                 let ms = scene_start_ms(sc);
                 println!("  {:>2}. [{:02}:{:02}] {}", idx, (ms / 1000) / 60, (ms / 1000) % 60, sc.name());
+            }
+        }
+        return Ok(());
+    }
+
+    if cli.setup_voice {
+        if let Err(e) = vocoder::setup_piper_voice() {
+            eprintln!("error: {}", e);
+            std::process::exit(1);
+        }
+        if let Some(p) = vocoder::cache_path() {
+            let _ = std::fs::remove_file(&p);
+        }
+        println!("[world.execute(me);] Rendering 24-band ERB singing vocoder vocals...");
+        match vocoder::build_vocoder_cache_if_needed() {
+            Some(p) => println!("✔ Singing vocals ready: {}", p.display()),
+            None => {
+                eprintln!("error: vocoder rendering failed");
+                std::process::exit(1);
             }
         }
         return Ok(());

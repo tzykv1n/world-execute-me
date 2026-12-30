@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use crate::lyrics::{cue_at, SceneId, BPM};
 use crate::vocaloid::{cue_phoneme_plan, Phoneme, TimedPhoneme};
+use crate::vocoder::load_vocoder_samples;
 
 const SAMPLE_RATE: u32 = 44_100;
 
@@ -301,9 +302,10 @@ fn spawn_pcm_pipe_synth(
 ) -> Option<thread::JoinHandle<()>> {
     let mut child = spawn_pcm_player()?;
     let mut stdin = child.stdin.take()?;
+    let vocoder_track = load_vocoder_samples();
 
     let handle = thread::spawn(move || {
-        let mut engine = SynthDsp::new(start_ms as f64 / 1000.0);
+        let mut engine = SynthDsp::new(start_ms as f64 / 1000.0, vocoder_track);
         const FRAMES_PER_CHUNK: usize = 1024;
         let mut pcm_bytes = vec![0u8; FRAMES_PER_CHUNK * 4];
 
@@ -360,11 +362,14 @@ struct SynthDsp {
     phonemes: Vec<TimedPhoneme>,
     fricative_lp1: f32,
     fricative_lp2: f32,
+    vocoder_track: Option<Vec<f32>>,
+    reverb_buf: Vec<f32>,
+    reverb_idx: usize,
     rng: u32,
 }
 
 impl SynthDsp {
-    fn new(start_t: f64) -> Self {
+    fn new(start_t: f64, vocoder_track: Option<Vec<f32>>) -> Self {
         Self {
             song_t: start_t,
             phase_mod: 0.0,
@@ -381,6 +386,9 @@ impl SynthDsp {
             phonemes: Vec::new(),
             fricative_lp1: 0.0,
             fricative_lp2: 0.0,
+            vocoder_track,
+            reverb_buf: vec![0.0; 3528], // 80ms plate echo
+            reverb_idx: 0,
             rng: 0xCAFE_BABE,
         }
     }
@@ -545,20 +553,36 @@ impl SynthDsp {
         self.phase_mod = (self.phase_mod + arp_freq * 2.0 * dt) % 1.0;
         self.phase_bass = (self.phase_bass + bass_freq * dt) % 1.0;
 
-        // 1. Phoneme-articulated Vocaloid Singing Lead
-        let vox_sig = self.render_phoneme_vocal(t, dt) * 0.56;
+        // 1. Singing Lead: prefer pre-vocoded Piper Neural Female Vocals if cached, else phoneme Vocaloid
+        let (vox_l, vox_r) = if let Some(ref track) = self.vocoder_track {
+            let idx = (t * SAMPLE_RATE as f64) as usize;
+            let dry = if idx < track.len() { track[idx] } else { 0.0 };
+            let r_len = self.reverb_buf.len();
+            let delayed = self.reverb_buf[self.reverb_idx];
+            let chor_idx = (self.reverb_idx + r_len - 520) % r_len; // ~11.8ms stereo chorus
+            let chor = self.reverb_buf[chor_idx];
+            self.reverb_buf[self.reverb_idx] = dry + delayed * 0.28;
+            self.reverb_idx = (self.reverb_idx + 1) % r_len;
+            (
+                (dry * 0.72 + delayed * 0.16),
+                (dry * 0.68 + chor * 0.22 + delayed * 0.14),
+            )
+        } else {
+            let v = self.render_phoneme_vocal(t, dt) * 0.56;
+            (v, v)
+        };
 
         // 2. Supporting FM piano arpeggio
         let env_arp = (-step16_phase * 5.2).exp();
         let fm = (self.phase_mod * std::f64::consts::TAU).sin() as f32 * 1.15 * env_arp;
-        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.12;
+        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.11;
 
         // 3. Supporting 8th-note sub-bass
         let env_bass = (-eighth_phase * 3.0).exp();
         let bass_sig = if ms >= 5_490 {
             let b_raw = (self.phase_bass * std::f64::consts::TAU).sin() as f32
                 + (self.phase_bass * 2.0 * std::f64::consts::TAU).sin() as f32 * 0.25;
-            b_raw * env_bass * 0.16
+            b_raw * env_bass * 0.14
         } else {
             0.0
         };
@@ -571,16 +595,16 @@ impl SynthDsp {
             self.phase_kick = (self.phase_kick + k_freq * dt) % 1.0;
             kick = (self.phase_kick * std::f64::consts::TAU).sin() as f32
                 * (-beat_phase * 9.5).exp()
-                * 0.24
+                * 0.21
                 * cue.energy;
 
             let hat_env = (-eighth_phase * 28.0).exp();
             let n = self.noise();
-            perc += n * hat_env * 0.05 * cue.energy;
+            perc += n * hat_env * 0.04 * cue.energy;
 
             if (beat.floor() as usize) % 2 == 1 {
                 let sn_env = (-beat_phase * 15.0).exp();
-                perc += n * sn_env * 0.11 * cue.energy;
+                perc += n * sn_env * 0.10 * cue.energy;
             }
         }
 
@@ -591,9 +615,9 @@ impl SynthDsp {
         }
 
         let pan = ((t * 1.4).sin() as f32) * 0.18;
-        let left = (vox_sig + arp_sig * (1.0 - pan) + bass_sig + kick + perc + glitch)
+        let left = (vox_l + arp_sig * (1.0 - pan) + bass_sig + kick + perc + glitch)
             .clamp(-0.92, 0.92);
-        let right = (vox_sig + arp_sig * (1.0 + pan) + bass_sig + kick + perc - glitch)
+        let right = (vox_r + arp_sig * (1.0 + pan) + bass_sig + kick + perc - glitch)
             .clamp(-0.92, 0.92);
         (left, right)
     }
@@ -613,7 +637,7 @@ struct RodioSynthSource {
 impl RodioSynthSource {
     fn new(dsp_ms: Arc<AtomicU64>, muted: Arc<AtomicBool>, start_ms: u64) -> Self {
         Self {
-            dsp: SynthDsp::new(start_ms as f64 / 1000.0),
+            dsp: SynthDsp::new(start_ms as f64 / 1000.0, load_vocoder_samples()),
             dsp_ms,
             muted,
             toggle: false,
@@ -675,7 +699,7 @@ mod tests {
 
     #[test]
     fn synth_produces_audible_stereo_signal() {
-        let mut dsp = SynthDsp::new(20.0);
+        let mut dsp = SynthDsp::new(20.0, None);
         let mut energy = 0.0f64;
         for _ in 0..4410 {
             let (l, r) = dsp.next_stereo();
@@ -686,7 +710,7 @@ mod tests {
         assert!(rms > 0.05, "synth RMS too quiet: {}", rms);
 
         // Verify phoneme-articulated Vocaloid singing lead produces strong, intelligible output
-        let mut vox_dsp = SynthDsp::new(0.1);
+        let mut vox_dsp = SynthDsp::new(0.1, None);
         let cue0 = cue_at(100);
         vox_dsp.phonemes = cue_phoneme_plan(cue0);
         assert!(!vox_dsp.phonemes.is_empty());

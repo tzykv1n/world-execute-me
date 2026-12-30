@@ -35,6 +35,9 @@ world.execute(me)
 # Or sync with your own local audio file (MP3, FLAC, OGG, WAV):
 world.execute(me) --audio ~/Music/world.execute.mp3
 
+# Download & pre-render neural female singing vocals (Piper TTS + 24-band ERB Vocoder):
+world.execute(me) --setup-voice
+
 # Jump to a specific scene (1..14) or loop infinitely:
 world.execute(me) --scene 11 --loop
 
