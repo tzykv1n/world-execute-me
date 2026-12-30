@@ -61,7 +61,7 @@ fi
 
 if [ "$DOWNLOADED" -eq 0 ]; then
     if command -v cargo >/dev/null 2>&1; then
-        echo "[world.execute(me);] Prebuilt release unavailable; building from source via cargo..."
+        echo "[world.execute(me);] Building from source via cargo..."
         cargo install --git "https://github.com/$REPO" --force
         CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin/$BIN_NAME"
         if [ -f "$CARGO_BIN" ] && [ "$INSTALL_DIR" != "${CARGO_HOME:-$HOME/.cargo}/bin" ]; then
@@ -76,18 +76,63 @@ fi
 
 ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/world.execute"
 ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/GodDrinksJava"
+ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/world.execute(me)"
+
+# Configure interactive zsh/bash so unquoted `world.execute(me)` works directly!
+ZSHRC="$HOME/.zshrc"
+if [ -f "$ZSHRC" ] && ! grep -q '# >>> world.execute(me) >>>' "$ZSHRC"; then
+    cat >> "$ZSHRC" <<'EOF'
+
+# >>> world.execute(me) >>>
+_world_execute_accept_line() {
+    if [[ "$BUFFER" =~ '^[[:space:]]*world\.execute\(([^)]*)\)[[:space:]]*(.*)$' ]]; then
+        local arg="${match[1]}"
+        local rest="${match[2]}"
+        if [[ -z "$arg" || "$arg" == "me" ]]; then
+            BUFFER="world-execute-me ${rest}"
+        else
+            BUFFER="world-execute-me ${arg} ${rest}"
+        fi
+    fi
+    zle .accept-line
+}
+zle -N accept-line _world_execute_accept_line
+# <<< world.execute(me) <<<
+EOF
+    echo "✔ Added unquoted \`world.execute(me)\` hook to $ZSHRC"
+fi
+
+BASHRC="$HOME/.bashrc"
+if [ -f "$BASHRC" ] && ! grep -q '# >>> world.execute(me) >>>' "$BASHRC"; then
+    cat >> "$BASHRC" <<'EOF'
+
+# >>> world.execute(me) >>>
+if [[ $- == *i* ]]; then
+    _world_execute_bash_enter() {
+        if [[ "$READLINE_LINE" =~ ^[[:space:]]*world\.execute\(([^)]*)\)[[:space:]]*(.*)$ ]]; then
+            local arg="${BASH_REMATCH[1]}"
+            local rest="${BASH_REMATCH[2]}"
+            if [[ -z "$arg" || "$arg" == "me" ]]; then
+                READLINE_LINE="world-execute-me ${rest}"
+            else
+                READLINE_LINE="world-execute-me ${arg} ${rest}"
+            fi
+            READLINE_POINT=${#READLINE_LINE}
+        fi
+    }
+    bind -x '"\C-x\C-w": _world_execute_bash_enter'
+    bind '"\C-m": "\C-x\C-w\C-j"'
+fi
+# <<< world.execute(me) <<<
+EOF
+    echo "✔ Added unquoted \`world.execute(me)\` hook to $BASHRC"
+fi
 
 echo ""
 echo "✔ Installed:"
-echo "  - $INSTALL_DIR/$BIN_NAME"
+echo "  - $INSTALL_DIR/world.execute(me)"
 echo "  - $INSTALL_DIR/world.execute"
+echo "  - $INSTALL_DIR/world-execute-me"
 echo "  - $INSTALL_DIR/GodDrinksJava"
 echo ""
-case ":$PATH:" in
-    *":$INSTALL_DIR:"*) ;;
-    *)
-        echo "Note: add $INSTALL_DIR to your PATH:"
-        echo "  export PATH=\"$INSTALL_DIR:\$PATH\""
-        ;;
-esac
-echo "Run now:  world.execute   (or world-execute-me)"
+echo "Restart your shell (or run: source ~/.zshrc) and type:  world.execute(me)"

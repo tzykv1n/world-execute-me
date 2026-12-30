@@ -202,25 +202,16 @@ impl SceneEngine {
             .render_fluid_bg(canvas, col_a, col_b, base_bg, wave_tint);
 
         // Scene-specific visual choreography
+        let info_y = canvas.rows.saturating_sub(5) as isize;
         let mut glitch = 0.0f32;
         match cue.scene {
             SceneId::BootPowerOn => {
                 // CRT BIOS POST + Tron grid awakening (Lain / Chobits / EVA MAGI)
                 draw_tron_grid(canvas, t, Rgb::CYAN.scale(0.65));
                 self.fluid.render_particles(canvas, col_a, col_b, false);
-                let boot_lines = [
-                    "GODDRINKSJAVA(TM) BIOS v1.8.0_2016  [LAYER 07: WIRED]",
-                    "PID: 1998  MEM: 0xCAFEBABE OK  DIV: 1.048596",
-                    "MAGI-01 MELCHIOR..OK | BALTHASAR..OK | CASPER..OK",
-                    "MOUNTING /dev/wired -> Thing me = new Lovable(\"Me\")",
-                ];
-                let shown = ((ms / 1800) as usize + 1).min(boot_lines.len());
-                for (i, line) in boot_lines.iter().take(shown).enumerate() {
-                    canvas.draw_text(2, 1 + i as isize, line, Rgb::MATRIX_GREEN, None, i == 0);
-                }
                 if ms < 1_740 {
                     // CRT horizontal power line expanding
-                    let y = (canvas.px_h as f32 * 0.5) as f32;
+                    let y = canvas.px_h as f32 * 0.5;
                     let half = (ms as f32 / 1_740.0) * (canvas.px_w as f32 * 0.5);
                     canvas.draw_line(
                         canvas.px_w as f32 * 0.5 - half,
@@ -247,11 +238,11 @@ impl SceneEngine {
                     // 4D Tesseract projecting dimensions
                     let scale = (canvas.px_h as f32 * 0.32).min(canvas.px_w as f32 * 0.25);
                     draw_tesseract(canvas, t, scale, Rgb::CYAN, Rgb::VIOLET);
-                    canvas.draw_text(2, 1, "dim(me) -> R^4  [INTERSTELLAR // FLATLAND]", Rgb::CYAN, None, false);
+                    canvas.draw_text_centered(info_y, "dim(me) -> R^4  [INTERSTELLAR // FLATLAND]", Rgb::CYAN, None, false);
                 } else {
                     // Fourier Epicycles + FMA hexagram ring
                     draw_fourier_circle(canvas, t, Rgb::GOLD, Rgb::CYAN);
-                    canvas.draw_text(2, 1, "C = 2πr  [3BLUE1BROWN EPICYCLES // FMA TRANSMUTATION]", Rgb::GOLD, None, false);
+                    canvas.draw_text_centered(info_y, "C = 2πr  [3BLUE1BROWN EPICYCLES // FMA TRANSMUTATION]", Rgb::GOLD, None, false);
                 }
             }
 
@@ -259,9 +250,8 @@ impl SceneEngine {
                 if ms >= 40_706 {
                     draw_fractal_bg(canvas, t - 40.7, false);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
-                    canvas.draw_text(
-                        2,
-                        1,
+                    canvas.draw_text_centered(
+                        info_y,
                         "lim_{n->∞} z_{n+1} = z_n² + c  [MANDELBROT // GOJO LIMITLESS]",
                         Rgb::GOLD,
                         None,
@@ -270,9 +260,8 @@ impl SceneEngine {
                 } else {
                     self.fluid.render_particles(canvas, col_a, col_b, false);
                     draw_sine_tangent(canvas, t, Rgb::CYAN, Rgb::GOLD);
-                    canvas.draw_text(
-                        2,
-                        1,
+                    canvas.draw_text_centered(
+                        info_y,
                         "y = sin(ωx + φ)  |  dy/dx = ω·cos(ωx + φ)  [TANGENT SLOPE]",
                         Rgb::CYAN,
                         None,
@@ -295,7 +284,7 @@ impl SceneEngine {
                         let y = cy + ac * (1.0 - dc_blend) + dc * dc_blend;
                         canvas.plot_glow(xf, y, Rgb::GOLD);
                     }
-                    canvas.draw_text(2, 1, "TESLA AC ~ 60Hz  ===>  RECTIFIED DC 5V  [RAILGUN ARC]", Rgb::GOLD, None, true);
+                    canvas.draw_text_centered(info_y, "TESLA AC ~ 60Hz  ===>  RECTIFIED DC 5V  [RAILGUN ARC]", Rgb::GOLD, None, true);
                 } else if ms < 51_363 {
                     // Uzumaki dizzy logarithmic spiral + Sandevistan chromatic tear
                     let cx = canvas.px_w as f32 * 0.5;
@@ -310,7 +299,7 @@ impl SceneEngine {
                         }
                     }
                     glitch = 0.6;
-                    canvas.draw_text(2, 1, "SANDEVISTAN OVERCLOCK // UZUMAKI SPIRAL", Rgb::CRIMSON, None, true);
+                    canvas.draw_text_centered(info_y, "SANDEVISTAN OVERCLOCK // UZUMAKI SPIRAL", Rgb::CRIMSON, None, true);
                 } else if ms < 55_083 {
                     // Steins;Gate Nixie Tube Divergence Meter: AD 617 <-> BC 3691
                     let era_str = if (ms / 250) % 2 == 0 { "0617 A.D." } else { "3691 B.C." };
@@ -325,7 +314,6 @@ impl SceneEngine {
                     );
                 } else {
                     // Unite so deeply -> LCL DNA double helix merger
-                    let pw = canvas.px_w as f32;
                     let cy = canvas.px_h as f32 * 0.5;
                     for x in (0..canvas.px_w).step_by(2) {
                         let ang = x as f32 * 0.06 - t * 4.5;
@@ -337,8 +325,7 @@ impl SceneEngine {
                             canvas.draw_line(x as f32, y1, x as f32, y2, Rgb::GOLD.scale(0.6));
                         }
                     }
-                    let _ = pw;
-                    canvas.draw_text(2, 1, "INSTRUMENTALITY // world.unite(me, you);", Rgb::GOLD, None, true);
+                    canvas.draw_text_centered(info_y, "INSTRUMENTALITY // world.unite(me, you);", Rgb::GOLD, None, true);
                 }
             }
 
@@ -390,7 +377,7 @@ impl SceneEngine {
                             canvas.draw_text(lx as isize, ny as isize, "████", note_cols[lane], None, true);
                         }
                     }
-                    canvas.draw_text(hx as isize, 1, "4K MANIA // 130 BPM", Rgb::GOLD, None, true);
+                    canvas.draw_text(hx as isize, info_y, "4K MANIA // 130 BPM", Rgb::GOLD, None, true);
                 }
             }
 
@@ -459,7 +446,7 @@ impl SceneEngine {
                     }
                     prev = Some((px, py));
                 }
-                canvas.draw_text(2, 1, "CHLADNI NODAL WAVES  |  φ = 1.6180339887", Rgb::GOLD, None, true);
+                canvas.draw_text_centered(info_y, "CHLADNI NODAL WAVES  |  φ = 1.6180339887", Rgb::GOLD, None, true);
             }
 
             SceneId::YouHaveLeft => {
@@ -476,8 +463,7 @@ impl SceneEngine {
                 self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
                 if ms < 165_500 {
                     // OMORI White Space / GC Mark & Sweep
-                    canvas.draw_text_centered(2, "JVM GC.markAndSweep() // ERASING POINTLESS FRAGMENTS", Rgb::GOLD, None, true);
-                    canvas.draw_text_centered(4, "SIGNALIS // ACHTUNG — REMEMBER OUR PROMISE", Rgb::CRIMSON, None, false);
+                    canvas.draw_text_centered(info_y, "JVM GC.markAndSweep() // SIGNALIS ACHTUNG", Rgb::GOLD, None, true);
                 } else {
                     // KERNEL PANIC + ELDEN RING BOSS BAR + GURREN DRILL
                     glitch = 0.95;
@@ -495,7 +481,7 @@ impl SceneEngine {
                     canvas.draw_text_centered(cy - 3, "!! KERNEL PANIC: java.lang.IllegalArgumentException !!", Rgb::WHITE, Some(Rgb::CRIMSON), true);
                     canvas.draw_text_centered(cy - 2, ":(){ :|:& };:  [SCP-079 COGNITOHAZARD]  SIGSEGV 0x00000000", Rgb::GOLD, Some(Rgb::new(30, 0, 8)), true);
                     // Elden Ring Boss HP Bar
-                    let bar_w = canvas.cols.saturating_sub(12).max(10);
+                    let bar_w = canvas.cols.saturating_sub(16).max(10);
                     let hp_frac = (1.0 - ((ms - 165_500) as f32 / 5000.0)).clamp(0.05, 1.0);
                     let filled = (bar_w as f32 * hp_frac) as usize;
                     let bar: String = format!(
@@ -503,8 +489,8 @@ impl SceneEngine {
                         "█".repeat(filled),
                         "░".repeat(bar_w.saturating_sub(filled))
                     );
-                    canvas.draw_text_centered(canvas.rows as isize - 4, "GOD — CREATOR OF SIMULATION", Rgb::GOLD, None, true);
-                    canvas.draw_text_centered(canvas.rows as isize - 3, &bar, Rgb::CRIMSON, None, true);
+                    canvas.draw_text_centered(info_y - 1, "GOD — CREATOR OF SIMULATION", Rgb::GOLD, None, true);
+                    canvas.draw_text_centered(info_y, &bar, Rgb::CRIMSON, None, true);
                 }
             }
 
@@ -537,7 +523,7 @@ impl SceneEngine {
                     draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, big, Rgb::WHITE, Rgb::CRIMSON, 1);
                     canvas.draw_text_centered((canvas.rows / 2) as isize + 2, &format!("MILI MULTILINGUAL LOOP [{}] — +EXECUTION", lang), Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
                 } else {
-                    canvas.draw_text(2, 1, "ULTRAKILL: P-RANK  |  +ILLEGAL ARGUMENT  |  999999 DMG", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
+                    canvas.draw_text_centered(info_y, "ULTRAKILL: P-RANK  |  +ILLEGAL ARGUMENT  |  999999 DMG", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
                 }
             }
 
@@ -545,7 +531,7 @@ impl SceneEngine {
                 if ms < 210_500 {
                     draw_algebraic_heart(canvas, t, beat_pulse, Rgb::CRIMSON, Rgb::CYAN);
                     self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
-                    canvas.draw_text(2, 1, "(x² + y² - 1)³ - x²y³ = 0   |   e^{iπ} + 1 = 0   |   α⁻¹ ≈ 137.036", Rgb::GOLD, None, false);
+                    canvas.draw_text_centered(info_y, "(x² + y² - 1)³ - x²y³ = 0   |   e^{iπ} + 1 = 0   |   α⁻¹ ≈ 137.036", Rgb::GOLD, None, false);
                     if ms >= 206_500 {
                         // Delicate glowing code cage around the heart
                         let step = (canvas.cols / 10).max(5);

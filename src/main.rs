@@ -1,12 +1,11 @@
 mod audio;
 mod canvas;
-mod code_pane;
-mod hud;
 mod lyrics;
 mod math_art;
 mod physics;
 mod references;
 mod scenes;
+mod shell_fs;
 mod typography;
 
 use std::io::{self, Write};
@@ -25,32 +24,26 @@ use crossterm::{
 };
 
 use crate::audio::AudioController;
-use crate::canvas::Canvas;
-use crate::hud::{
-    render_bottom_bar, render_code_pane, render_ref_overlay, render_top_bar, Layout,
-};
-use crate::lyrics::{cue_at, scene_start_ms, SceneId, TRACK_DURATION_MS};
-use crate::references::print_codex;
+use crate::canvas::{Canvas, Rgb};
+use crate::lyrics::{cue_at, scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS};
+use crate::references::{print_codex, REFERENCES};
 use crate::scenes::SceneEngine;
+use crate::shell_fs::ShellSandbox;
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "world.execute(me);",
+    name = "world.execute(me)",
     version,
-    about = "world.execute(me); — Peak ASCII/Braille fluid physics, math art & hyper-referenced terminal visualizer for Mili's GodDrinksJava"
+    about = "world.execute(me); — Free-shell ASCII/Braille Navier-Stokes fluid physics, live filesystem lyrics, and hyper-referenced terminal experience"
 )]
 struct Cli {
     /// Optional local audio file (MP3, FLAC, OGG, WAV) to sync with visuals
     #[arg(short, long, value_name = "FILE")]
     audio: Option<PathBuf>,
 
-    /// Mute built-in procedural 130 BPM synthesizer
+    /// Mute built-in procedural 130 BPM D-minor synthesizer
     #[arg(short, long)]
     mute: bool,
-
-    /// Start in Zen fullscreen mode (hide GodDrinksJava IDE & telemetry)
-    #[arg(short, long)]
-    zen: bool,
 
     /// Target frame rate (default: 60)
     #[arg(long, default_value_t = 60)]
@@ -64,7 +57,7 @@ struct Cli {
     #[arg(short = 'L', long = "loop")]
     loop_forever: bool,
 
-    /// Print the full Reference Codex (80+ mainstream & niche references) and exit
+    /// Print the full Reference Codex and exit
     #[arg(long)]
     list_refs: bool,
 
@@ -72,7 +65,7 @@ struct Cli {
     #[arg(long)]
     list_scenes: bool,
 
-    /// Run N frames headless to verify physics/rendering and exit (for diagnostics)
+    /// Run N frames headless to verify physics/rendering and exit
     #[arg(long, hide = true)]
     smoke_frames: Option<u64>,
 }
@@ -87,7 +80,7 @@ impl TerminalGuard {
             stdout,
             EnterAlternateScreen,
             Hide,
-            SetTitle("world.execute(me); // GodDrinksJava [0xCAFEBABE]")
+            SetTitle("world.execute(me);")
         )?;
         Ok(Self)
     }
@@ -127,6 +120,64 @@ fn auto_discover_audio() -> Option<PathBuf> {
     None
 }
 
+/// Draw floating borderless karaoke lyrics + hairline progress + active reference whisper
+fn overlay_floating_lyrics(canvas: &mut Canvas, ms: u64, cue: &LyricCue) {
+    if canvas.rows < 6 {
+        return;
+    }
+    let cols = canvas.cols;
+    let lyric_y = canvas.rows.saturating_sub(3) as isize;
+    let ref_y = canvas.rows.saturating_sub(2) as isize;
+    let prog_y = canvas.rows.saturating_sub(1);
+
+    // Progressive word-by-word glow without any UI box
+    let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
+    let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
+    let words: Vec<&str> = cue.text.split_whitespace().collect();
+    let lit_words = ((words.len() as f32 * (prog * 1.15 + 0.1)).ceil() as usize).min(words.len());
+    let total_chars = cue.text.chars().count();
+    let mut x = (cols as isize - total_chars as isize) / 2;
+
+    for (idx, word) in words.iter().enumerate() {
+        let fg = if idx < lit_words {
+            Rgb::WHITE
+        } else {
+            Rgb::new(125, 145, 180)
+        };
+        canvas.draw_text(x, lyric_y, word, fg, Some(Rgb::new(6, 8, 16)), idx < lit_words);
+        x += word.chars().count() as isize + 1;
+    }
+
+    // Subtle single-line reference whisper
+    let mut names = Vec::new();
+    for &id in cue.refs {
+        if let Some(r) = REFERENCES.iter().find(|r| r.id == id) {
+            names.push(r.title);
+        }
+    }
+    if !names.is_empty() {
+        let whisper = format!("{}  //  {}", cue.scene.name(), names.join(" · "));
+        canvas.draw_text_centered(
+            ref_y,
+            &whisper,
+            Rgb::new(135, 155, 190),
+            Some(Rgb::new(6, 8, 16)),
+            false,
+        );
+    }
+
+    // Razor-thin bottom progress hairline
+    let frac = (ms as f32 / TRACK_DURATION_MS as f32).clamp(0.0, 1.0);
+    let filled = (cols as f32 * frac) as usize;
+    for cx in 0..cols {
+        if cx < filled {
+            canvas.put_char(cx, prog_y, '─', Rgb::CYAN, None, false);
+        } else if cx == filled {
+            canvas.put_char(cx, prog_y, '◈', Rgb::CRIMSON, None, true);
+        }
+    }
+}
+
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
 
@@ -148,11 +199,15 @@ fn main() -> io::Result<()> {
     if let Some(n) = cli.smoke_frames {
         let mut canvas = Canvas::new(100, 32);
         let mut engine = SceneEngine::new(100);
+        let mut sandbox = ShellSandbox::new();
         let mut out = String::with_capacity(16384);
         for f in 0..n {
             let ms = (f * 3500) % TRACK_DURATION_MS;
             let cue = cue_at(ms);
+            sandbox.update_to(ms);
             engine.update_and_render(&mut canvas, ms, 0.016, f, cue);
+            sandbox.render_overlay(&mut canvas, ms);
+            overlay_floating_lyrics(&mut canvas, ms, cue);
             out.clear();
             canvas.render_into(&mut out, 0, 0);
         }
@@ -161,146 +216,88 @@ fn main() -> io::Result<()> {
     }
 
     let audio_path = cli.audio.or_else(auto_discover_audio);
-    let mut audio = AudioController::init(audio_path.as_deref(), cli.mute);
+    let audio = AudioController::init(audio_path.as_deref(), cli.mute);
+    let mut sandbox = ShellSandbox::new();
 
-    let _guard = TerminalGuard::enter()?;
-    let mut stdout = io::stdout();
+    {
+        let _guard = TerminalGuard::enter()?;
+        let mut stdout = io::stdout();
 
-    let (tw, th) = size()?;
-    let mut zen_mode = cli.zen;
-    let mut show_refs = false;
-    let mut paused = false;
+        let (tw, th) = size()?;
+        let mut song_ms: u64 = cli
+            .scene
+            .and_then(SceneId::from_index)
+            .map(scene_start_ms)
+            .unwrap_or(0);
 
-    let mut song_ms: u64 = cli
-        .scene
-        .and_then(SceneId::from_index)
-        .map(scene_start_ms)
-        .unwrap_or(0);
-    if song_ms > 0 {
-        audio.seek(song_ms);
-    }
+        let mut canvas = Canvas::new(tw as usize, th as usize);
+        let mut engine = SceneEngine::new(tw as usize);
 
-    let mut layout = Layout::compute(tw as usize, th as usize, zen_mode);
-    let mut canvas = Canvas::new(layout.canvas_w, layout.canvas_h);
-    let mut engine = SceneEngine::new(layout.canvas_w);
+        let fps = cli.fps.clamp(15, 120);
+        let frame_dur = Duration::from_secs_f64(1.0 / fps as f64);
+        let mut last_tick = Instant::now();
+        let mut frame_idx: u64 = 0;
+        let mut frame_buf = String::with_capacity(65_536);
 
-    let fps = cli.fps.clamp(15, 120);
-    let frame_dur = Duration::from_secs_f64(1.0 / fps as f64);
-    let mut last_tick = Instant::now();
-    let mut frame_idx: u64 = 0;
-    let mut frame_buf = String::with_capacity(65_536);
+        loop {
+            let now = Instant::now();
+            let dt_dur = now.saturating_duration_since(last_tick);
+            last_tick = now;
+            let dt = dt_dur.as_secs_f32().clamp(0.001, 0.05);
 
-    loop {
-        let now = Instant::now();
-        let dt_dur = now.saturating_duration_since(last_tick);
-        last_tick = now;
-        let dt = dt_dur.as_secs_f32().clamp(0.001, 0.05);
-
-        // Input polling
-        while event::poll(Duration::from_millis(0))? {
-            match event::read()? {
-                Event::Resize(nw, nh) => {
-                    layout = Layout::compute(nw as usize, nh as usize, zen_mode);
-                    canvas.resize(layout.canvas_w, layout.canvas_h);
-                }
-                Event::Key(k) if k.kind == KeyEventKind::Press => {
-                    match k.code {
+            // Silent exit keys only (no control menu!)
+            while event::poll(Duration::from_millis(0))? {
+                match event::read()? {
+                    Event::Resize(nw, nh) => {
+                        canvas.resize(nw as usize, nh as usize);
+                    }
+                    Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {
                         KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
                         KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             return Ok(());
                         }
-                        KeyCode::Char(' ') => {
-                            paused = !paused;
-                            audio.set_paused(paused);
-                        }
-                        KeyCode::Char('m') => {
-                            audio.toggle_mute();
-                        }
-                        KeyCode::Char('r') => {
-                            show_refs = !show_refs;
-                        }
-                        KeyCode::Char('f') => {
-                            zen_mode = !zen_mode;
-                            let (cw, ch) = size()?;
-                            layout = Layout::compute(cw as usize, ch as usize, zen_mode);
-                            canvas.resize(layout.canvas_w, layout.canvas_h);
-                        }
-                        KeyCode::Right => {
-                            song_ms = (song_ms + 5_000).min(TRACK_DURATION_MS - 500);
-                            audio.seek(song_ms);
-                        }
-                        KeyCode::Left => {
-                            song_ms = song_ms.saturating_sub(5_000);
-                            audio.seek(song_ms);
-                        }
-                        KeyCode::Char(']') => {
-                            let cur = cue_at(song_ms).scene.index();
-                            let next = (cur % 14) + 1;
-                            if let Some(sc) = SceneId::from_index(next) {
-                                song_ms = scene_start_ms(sc);
-                                audio.seek(song_ms);
-                            }
-                        }
-                        KeyCode::Char('[') => {
-                            let cur = cue_at(song_ms).scene.index();
-                            let prev = if cur <= 1 { 14 } else { cur - 1 };
-                            if let Some(sc) = SceneId::from_index(prev) {
-                                song_ms = scene_start_ms(sc);
-                                audio.seek(song_ms);
-                            }
-                        }
-                        KeyCode::Char(d @ '1'..='9') => {
-                            let idx = (d as u8 - b'0') as usize;
-                            if let Some(sc) = SceneId::from_index(idx) {
-                                song_ms = scene_start_ms(sc);
-                                audio.seek(song_ms);
-                            }
-                        }
                         _ => {}
-                    }
+                    },
+                    _ => {}
                 }
-                _ => {}
             }
-        }
 
-        if !paused {
             song_ms += dt_dur.as_millis() as u64;
             if song_ms >= TRACK_DURATION_MS {
                 if cli.loop_forever {
                     song_ms = 0;
-                    audio.seek(0);
+                    sandbox = ShellSandbox::new();
                 } else {
                     break;
                 }
             }
-        }
-        audio.sync_clock(song_ms);
+            audio.sync_clock(song_ms);
+            sandbox.update_to(song_ms);
 
-        let cue = cue_at(song_ms);
-        engine.update_and_render(&mut canvas, song_ms, if paused { 0.0 } else { dt }, frame_idx, cue);
+            let cue = cue_at(song_ms);
+            engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
+            sandbox.render_overlay(&mut canvas, song_ms);
+            overlay_floating_lyrics(&mut canvas, song_ms, cue);
 
-        // Synchronized buffered output (zero terminal flicker!)
-        frame_buf.clear();
-        frame_buf.push_str("\x1b[?2026h");
-        render_top_bar(&mut frame_buf, &layout, song_ms, cue, paused, &audio.label);
-        render_code_pane(&mut frame_buf, &layout, song_ms, cue);
-        canvas.render_into(&mut frame_buf, layout.canvas_x, layout.canvas_y);
-        if show_refs {
-            render_ref_overlay(&mut frame_buf, &layout, song_ms);
-        }
-        render_bottom_bar(&mut frame_buf, &layout, song_ms, cue, zen_mode);
-        frame_buf.push_str("\x1b[?2026l");
+            frame_buf.clear();
+            frame_buf.push_str("\x1b[?2026h");
+            canvas.render_into(&mut frame_buf, 0, 0);
+            frame_buf.push_str("\x1b[?2026l");
 
-        stdout.write_all(frame_buf.as_bytes())?;
-        stdout.flush()?;
+            stdout.write_all(frame_buf.as_bytes())?;
+            stdout.flush()?;
 
-        frame_idx = frame_idx.wrapping_add(1);
-        let elapsed = now.elapsed();
-        if elapsed < frame_dur {
-            std::thread::sleep(frame_dur - elapsed);
+            frame_idx = frame_idx.wrapping_add(1);
+            let elapsed = now.elapsed();
+            if elapsed < frame_dur {
+                std::thread::sleep(frame_dur - elapsed);
+            }
         }
     }
 
+    // Back in the free shell after execution completes
+    println!("// ...");
+    println!("me.");
     Ok(())
 }
 
@@ -308,7 +305,6 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::lyrics::CUES;
-    use crate::references::REFERENCES;
     use std::collections::HashSet;
 
     #[test]
@@ -335,15 +331,19 @@ mod tests {
     }
 
     #[test]
-    fn all_14_scenes_render_cleanly() {
+    fn all_14_scenes_render_and_sandbox_works() {
         let mut canvas = Canvas::new(110, 34);
         let mut engine = SceneEngine::new(110);
+        let mut sandbox = ShellSandbox::new();
         let mut out = String::new();
         for idx in 1..=14 {
             let sc = SceneId::from_index(idx).expect("valid scene");
             let ms = scene_start_ms(sc) + 500;
             let cue = cue_at(ms);
+            sandbox.update_to(ms);
             engine.update_and_render(&mut canvas, ms, 0.016, idx as u64, cue);
+            sandbox.render_overlay(&mut canvas, ms);
+            overlay_floating_lyrics(&mut canvas, ms, cue);
             out.clear();
             canvas.render_into(&mut out, 0, 0);
             assert!(!out.is_empty());

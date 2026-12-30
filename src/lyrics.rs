@@ -16,6 +16,7 @@ pub enum SceneId {
     AlgebraicLoveEnd,  // 03:12 - 03:33 | Cardioid Heart + Euler/Schrödinger Formulas + Cage + Final `me.`
 }
 
+#[allow(dead_code)]
 impl SceneId {
     pub fn name(self) -> &'static str {
         match self {
@@ -77,6 +78,7 @@ impl SceneId {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
 pub struct LyricCue {
     pub start_ms: u64,
     pub end_ms: u64,
