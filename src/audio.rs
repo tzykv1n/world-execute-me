@@ -267,97 +267,67 @@ fn spawn_pcm_pipe_synth(
     Some(handle)
 }
 
-/// Second-order bandpass resonator for Vocaloid-style vowel formant filtering
-#[derive(Clone, Copy)]
-struct FormantBandpass {
-    a1: f32,
-    a2: f32,
-    b0: f32,
-    z1: f32,
-    z2: f32,
+/// Additive Gaussian-Formant Vocaloid Synthesizer (guaranteed loud, bright, vowel-articulated singing!)
+fn vowel_formants(v: u8) -> (f32, f32, f32) {
+    match v % 5 {
+        0 => (730.0, 1090.0, 2440.0), // /a/
+        1 => (530.0, 1840.0, 2480.0), // /e/
+        2 => (310.0, 2250.0, 2950.0), // /i/
+        3 => (570.0, 860.0, 2410.0),  // /o/
+        _ => (340.0, 920.0, 2240.0),  // /u/
+    }
 }
 
-impl FormantBandpass {
-    fn new() -> Self {
-        Self {
-            a1: 0.0,
-            a2: 0.0,
-            b0: 0.0,
-            z1: 0.0,
-            z2: 0.0,
+fn lyric_vowel_at(text: &str, step: usize) -> u8 {
+    let mut vowels = [0u8; 32];
+    let mut count = 0usize;
+    for b in text.bytes() {
+        let v = match b.to_ascii_lowercase() {
+            b'a' => Some(0),
+            b'e' => Some(1),
+            b'i' | b'y' => Some(2),
+            b'o' => Some(3),
+            b'u' => Some(4),
+            _ => None,
+        };
+        if let Some(code) = v {
+            if count < vowels.len() {
+                vowels[count] = code;
+                count += 1;
+            }
         }
     }
-
-    fn tune(&mut self, freq_hz: f32, bw_hz: f32) {
-        let r = (-std::f32::consts::PI * bw_hz / SAMPLE_RATE as f32).exp();
-        let w = std::f32::consts::TAU * freq_hz / SAMPLE_RATE as f32;
-        self.a1 = -2.0 * r * w.cos();
-        self.a2 = r * r;
-        self.b0 = (1.0 - r * r) * 0.5;
-    }
-
-    #[inline]
-    fn process(&mut self, x: f32) -> f32 {
-        let y = self.b0 * x - self.a1 * self.z1 - self.a2 * self.z2;
-        self.z2 = self.z1;
-        self.z1 = y;
-        y
+    if count == 0 {
+        0
+    } else {
+        vowels[step % count]
     }
 }
 
 /// Phase-continuous stereo 130 BPM D-minor Vocaloid-Formant + FM Piano + Sub-Bass + Drum Synthesizer
 struct SynthDsp {
     song_t: f64,
-    phase_lead: f64,
     phase_mod: f64,
     phase_arp: f64,
     phase_bass: f64,
     phase_kick: f64,
     phase_vox: f64,
     vox_freq_smooth: f64,
-    f1: FormantBandpass,
-    f2: FormantBandpass,
-    f3: FormantBandpass,
-    last_vowel: u8,
     rng: u32,
 }
 
 impl SynthDsp {
     fn new(start_t: f64) -> Self {
-        let mut s = Self {
+        Self {
             song_t: start_t,
-            phase_lead: 0.0,
             phase_mod: 0.0,
             phase_arp: 0.0,
             phase_bass: 0.0,
             phase_kick: 0.0,
             phase_vox: 0.0,
             vox_freq_smooth: 587.33,
-            f1: FormantBandpass::new(),
-            f2: FormantBandpass::new(),
-            f3: FormantBandpass::new(),
-            last_vowel: 255,
             rng: 0xCAFE_BABE,
-        };
-        s.set_vowel(0);
-        s
-    }
-
-    fn set_vowel(&mut self, v: u8) {
-        if self.last_vowel == v {
-            return;
         }
-        self.last_vowel = v;
-        let (f1, f2, f3) = match v % 5 {
-            0 => (730.0, 1090.0, 2440.0), // /a/
-            1 => (530.0, 1840.0, 2480.0), // /e/
-            2 => (290.0, 2290.0, 3010.0), // /i/
-            3 => (570.0, 840.0, 2410.0),  // /o/
-            _ => (330.0, 920.0, 2240.0),  // /u/
-        };
-        self.f1.tune(f1, 75.0);
-        self.f2.tune(f2, 100.0);
-        self.f3.tune(f3, 140.0);
     }
 
     #[inline]
@@ -371,6 +341,37 @@ impl SynthDsp {
     #[inline]
     fn advance_silent(&mut self) {
         self.song_t += 1.0 / SAMPLE_RATE as f64;
+    }
+
+    #[inline]
+    fn vocaloid_sample(&mut self, f0: f32, vowel: u8, syll_phase: f32) -> f32 {
+        let (f1, f2, f3) = vowel_formants(vowel);
+        let p = (self.phase_vox as f32) * std::f32::consts::TAU;
+        let mut sum = p.sin() * 0.65;
+        let mut norm = 0.65f32;
+        for k in 2..=9 {
+            let kf = f0 * k as f32;
+            if kf > 9000.0 {
+                break;
+            }
+            let d1 = (kf - f1) / 220.0;
+            let d2 = (kf - f2) / 300.0;
+            let d3 = (kf - f3) / 420.0;
+            let w = (-d1 * d1).exp() * 0.85
+                + (-d2 * d2).exp() * 0.70
+                + (-d3 * d3).exp() * 0.35
+                + 0.08 / (k as f32);
+            sum += (p * k as f32).sin() * w;
+            norm += w;
+        }
+        // Soft consonant breath attack on syllable onset
+        let breath = if syll_phase < 0.06 {
+            self.noise() * (1.0 - syll_phase / 0.06) * 0.16
+        } else {
+            0.0
+        };
+        let env = (1.0 - (-syll_phase * 28.0).exp()) * (0.45 + 0.55 * (-syll_phase * 1.4).exp());
+        ((sum / norm.max(1.0)) + breath) * env
     }
 
     fn next_stereo(&mut self) -> (f32, f32) {
@@ -414,55 +415,46 @@ impl SynthDsp {
         let bar = (beat / 4.0).floor() as usize % 4;
         let arp_freq = ARP[bar][step16 % 8];
         let vox_target = if cue.scene == SceneId::ExecutionCount {
-            880.0 // screaming high A5 during EXECUTION!
+            880.0
         } else {
             VOX_MELODY[step8 % 32]
         };
         let bass_freq = BASS[bar];
 
         // Smooth portamento glide for singing voice + 5.5 Hz vibrato
-        self.vox_freq_smooth += (vox_target - self.vox_freq_smooth) * 0.008;
-        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.5).sin() * 0.0065;
+        self.vox_freq_smooth += (vox_target - self.vox_freq_smooth) * 0.012;
+        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.5).sin() * 0.007;
         let vox_freq = self.vox_freq_smooth * vibrato;
 
         self.phase_arp = (self.phase_arp + arp_freq * dt) % 1.0;
         self.phase_mod = (self.phase_mod + arp_freq * 2.0 * dt) % 1.0;
-        self.phase_lead = (self.phase_lead + vox_target * dt) % 1.0;
         self.phase_bass = (self.phase_bass + bass_freq * dt) % 1.0;
         self.phase_vox = (self.phase_vox + vox_freq * dt) % 1.0;
 
-        // 1. Singing Vocaloid Formant Voice (synchronized to lyric syllables!)
-        let mut vox_sig = 0.0f32;
-        if cue.scene != SceneId::SoloRhythmShred {
-            // Cycle vowels smoothly with syllable rhythm
-            let vowel_idx = ((step8 + (cue.text.len() % 5)) % 5) as u8;
-            self.set_vowel(vowel_idx);
-
-            // Sawtooth glottal excitation + subtle breath aspiration
-            let saw = (self.phase_vox as f32 * 2.0 - 1.0) * 0.85 + self.noise() * 0.04;
-            let formants = self.f1.process(saw) * 1.1
-                + self.f2.process(saw) * 0.85
-                + self.f3.process(saw) * 0.45;
-            let syll_env = (1.0 - (-eighth_phase * 22.0).exp()) * (-eighth_phase * 1.8).exp();
-            vox_sig = formants * syll_env * (0.28 + cue.energy * 0.12);
-        }
-
-        // 2. Classical-electronic FM bell / piano arpeggio
-        let env_arp = (-step16_phase * 4.8).exp();
-        let fm = (self.phase_mod * std::f64::consts::TAU).sin() as f32 * 1.25 * env_arp;
-        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.18;
-
-        // 3. Driving 8th-note sub-bass
-        let env_bass = (-eighth_phase * 2.8).exp();
-        let bass_sig = if ms >= 5_490 {
-            let b_raw = (self.phase_bass * std::f64::consts::TAU).sin() as f32
-                + (self.phase_bass * 2.0 * std::f64::consts::TAU).sin() as f32 * 0.3;
-            b_raw * env_bass * 0.24
+        // 1. Bright, front-and-center Vocaloid Singing Lead
+        let vox_sig = if cue.scene != SceneId::SoloRhythmShred {
+            let vowel = lyric_vowel_at(cue.text, step8);
+            self.vocaloid_sample(vox_freq as f32, vowel, eighth_phase) * 0.44
         } else {
             0.0
         };
 
-        // 4. 130 BPM Drums (kick in hard after 16s!)
+        // 2. Supporting FM piano arpeggio (tucked cleanly behind vocals)
+        let env_arp = (-step16_phase * 5.2).exp();
+        let fm = (self.phase_mod * std::f64::consts::TAU).sin() as f32 * 1.15 * env_arp;
+        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.13;
+
+        // 3. Supporting 8th-note sub-bass
+        let env_bass = (-eighth_phase * 3.0).exp();
+        let bass_sig = if ms >= 5_490 {
+            let b_raw = (self.phase_bass * std::f64::consts::TAU).sin() as f32
+                + (self.phase_bass * 2.0 * std::f64::consts::TAU).sin() as f32 * 0.25;
+            b_raw * env_bass * 0.17
+        } else {
+            0.0
+        };
+
+        // 4. 130 BPM Drums
         let mut kick = 0.0f32;
         let mut perc = 0.0f32;
         if ms >= 16_000 && cue.scene != SceneId::YouHaveLeft {
@@ -470,26 +462,26 @@ impl SynthDsp {
             self.phase_kick = (self.phase_kick + k_freq * dt) % 1.0;
             kick = (self.phase_kick * std::f64::consts::TAU).sin() as f32
                 * (-beat_phase * 9.5).exp()
-                * 0.36
+                * 0.26
                 * cue.energy;
 
             let hat_env = (-eighth_phase * 28.0).exp();
             let n = self.noise();
-            perc += n * hat_env * 0.07 * cue.energy;
+            perc += n * hat_env * 0.05 * cue.energy;
 
             if (beat.floor() as usize) % 2 == 1 {
                 let sn_env = (-beat_phase * 15.0).exp();
-                perc += n * sn_env * 0.16 * cue.energy;
+                perc += n * sn_env * 0.12 * cue.energy;
             }
         }
 
-        // 5. Glitch / Execution stabs
+        // 5. Glitch stabs
         let mut glitch = 0.0f32;
         if matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount) && beat_phase < 0.14 {
-            glitch = ((t * std::f64::consts::TAU * 440.0).sin().signum() as f32) * 0.08;
+            glitch = ((t * std::f64::consts::TAU * 440.0).sin().signum() as f32) * 0.06;
         }
 
-        let pan = ((t * 1.4).sin() as f32) * 0.20;
+        let pan = ((t * 1.4).sin() as f32) * 0.18;
         let left = (vox_sig + arp_sig * (1.0 - pan) + bass_sig + kick + perc + glitch)
             .clamp(-0.92, 0.92);
         let right = (vox_sig + arp_sig * (1.0 + pan) + bass_sig + kick + perc - glitch)
@@ -583,5 +575,15 @@ mod tests {
         }
         let rms = (energy / 8820.0).sqrt();
         assert!(rms > 0.05, "synth RMS too quiet: {}", rms);
+
+        // Verify Vocaloid singing lead alone is strong & clear
+        let mut vox_energy = 0.0f64;
+        for i in 0..2205 {
+            dsp.phase_vox = (dsp.phase_vox + 587.33 / SAMPLE_RATE as f64) % 1.0;
+            let v = dsp.vocaloid_sample(587.33, 0, (i as f32) / 4410.0);
+            vox_energy += (v * v) as f64;
+        }
+        let vox_rms = (vox_energy / 2205.0).sqrt();
+        assert!(vox_rms > 0.15, "vocaloid RMS too quiet: {}", vox_rms);
     }
 }
