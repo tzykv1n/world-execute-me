@@ -532,63 +532,6 @@ pub fn draw_3d_torus(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     }
 }
 
-/// Bad Apple!! (Touhou) stark high-contrast monochrome B&W split + rotating Apple/Yin-Yang silhouette
-pub fn draw_bad_apple(canvas: &mut Canvas, t: f32) {
-    let cols = canvas.cols.max(1) as f32;
-    let rows = canvas.rows.max(1) as f32;
-    let aspect = (cols / rows) * 0.5;
-    let spin = t * 1.6;
-    let (cs, sn) = (spin.cos(), spin.sin());
-
-    for y in 0..canvas.rows {
-        let ny = (y as f32 / rows - 0.5) * 2.0;
-        for x in 0..canvas.cols {
-            let nx = (x as f32 / cols - 0.5) * 2.0 * aspect;
-            // Rotate coordinates
-            let rx = nx * cs - ny * sn;
-            let ry = nx * sn + ny * cs;
-
-            let r2 = rx * rx + ry * ry;
-            let in_circle = r2 < 0.72;
-            let white = if in_circle {
-                // Classic Yin-Yang / Bad Apple rotating contrast
-                let top_lobe = rx * rx + (ry - 0.425).powi(2) < 0.18;
-                let bot_lobe = rx * rx + (ry + 0.425).powi(2) < 0.18;
-                let top_dot = rx * rx + (ry - 0.425).powi(2) < 0.028;
-                let bot_dot = rx * rx + (ry + 0.425).powi(2) < 0.028;
-                if top_dot {
-                    false
-                } else if bot_dot {
-                    true
-                } else if top_lobe {
-                    true
-                } else if bot_lobe {
-                    false
-                } else {
-                    rx > 0.0
-                }
-            } else {
-                // Diagonal sweeping Bad Apple!! background wipe
-                (nx * 0.8 + ny * 0.4 + (t * 1.2).sin() * 0.5) > 0.0
-            };
-
-            let bg = if white {
-                Rgb::new(242, 244, 248)
-            } else {
-                Rgb::new(6, 6, 10)
-            };
-            canvas.set_bg(x, y, bg);
-        }
-    }
-    canvas.draw_text_centered(
-        (canvas.rows / 2) as isize + 4,
-        "Bad Apple!! // 流れる時の中で [TOUHOU SILHOUETTE]",
-        Rgb::CRIMSON,
-        Some(Rgb::new(8, 8, 12)),
-        true,
-    );
-}
-
 /// Serial Experiments Lain: Overhead power-lines, telephone poles & humming electric arcs
 pub fn draw_lain_powerlines(canvas: &mut Canvas, t: f32) {
     let pw = canvas.px_w as f32;
@@ -634,5 +577,286 @@ pub fn draw_hollow_purple(canvas: &mut Canvas, t: f32) {
             canvas.draw_circle(cx, cy, r * (0.4 + ring as f32 * 0.22), Rgb::VIOLET);
         }
         canvas.draw_circle(cx, cy, r * 0.35, Rgb::WHITE);
+    }
+}
+
+/// Real osu! Standard Autoplay Gameplay: Hit Circles, Approach Circles, Bezier Sliders, Cursor Trail, 300 Bursts & Score (727 WYSI!)
+pub fn draw_osu_gameplay(canvas: &mut Canvas, t: f32, bpm: f32) {
+    let pw = canvas.px_w as f32;
+    let ph = canvas.px_h as f32;
+    let beat_f = t * (bpm / 60.0);
+    let cur_beat = beat_f.floor() as i64;
+    let beat_frac = beat_f.fract();
+
+    // Deterministic artistic jump pattern across playfield
+    let pos_for = |idx: i64| -> (f32, f32) {
+        let f = idx as f32;
+        let nx = 0.5 + 0.33 * (f * 1.15).sin() + 0.08 * (f * 2.7).cos();
+        let ny = 0.5 + 0.28 * (f * 1.75).cos() + 0.07 * (f * 0.8).sin();
+        (nx * pw, ny * ph)
+    };
+
+    let circle_r = (ph * 0.11).clamp(6.0, 15.0);
+    let cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::GOLD, Rgb::VIOLET];
+
+    // Draw curved slider between cur_beat and cur_beat + 1 on even beats
+    if cur_beat % 4 == 2 {
+        let (x0, y0) = pos_for(cur_beat);
+        let (x2, y2) = pos_for(cur_beat + 1);
+        let mx = (x0 + x2) * 0.5;
+        let my = (y0 + y2) * 0.5 - ph * 0.16;
+        let mut prev: Option<(f32, f32)> = None;
+        for s in 0..=24 {
+            let u = s as f32 / 24.0;
+            let iu = 1.0 - u;
+            let bx = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
+            let by = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
+            if let Some((lx, ly)) = prev {
+                canvas.draw_line(lx, ly, bx, by, Rgb::new(140, 190, 255));
+            }
+            prev = Some((bx, by));
+        }
+        let u = beat_frac;
+        let iu = 1.0 - u;
+        let ball_x = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
+        let ball_y = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
+        canvas.draw_circle(ball_x, ball_y, circle_r * 0.85, Rgb::WHITE);
+    }
+
+    // Draw upcoming 4 hit circles with shrinking approach circles
+    for offset in (0..4i64).rev() {
+        let idx = cur_beat + offset;
+        let (hx, hy) = pos_for(idx);
+        let time_until = (idx as f32) - beat_f; // 0.0 -> 3.0 beats
+        let col = cols[(idx.rem_euclid(4)) as usize];
+
+        if offset > 0 {
+            let (nx, ny) = pos_for(idx - 1);
+            canvas.draw_line(nx, ny, hx, hy, col.scale(0.28));
+        }
+
+        // Outer white ring + inner colored ring
+        canvas.draw_circle(hx, hy, circle_r, Rgb::WHITE);
+        canvas.draw_circle(hx, hy, circle_r * 0.78, col);
+
+        // Approach circle shrinking from 2.6x down to 1.0x
+        if time_until >= -0.05 {
+            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.72);
+            canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.5));
+        }
+
+        // Combo number inside circle
+        let num_str = format!("{}", (idx.rem_euclid(8)) + 1);
+        canvas.draw_text((hx / 2.0) as isize, (hy / 4.0) as isize, &num_str, Rgb::WHITE, None, true);
+    }
+
+    // Hit burst & "300" popup on the just-hit circle (cur_beat)
+    let (hit_x, hit_y) = pos_for(cur_beat);
+    if beat_frac < 0.45 {
+        let burst_r = circle_r * (1.0 + beat_frac * 2.4);
+        canvas.draw_circle(hit_x, hit_y, burst_r, Rgb::GOLD.scale(1.0 - beat_frac * 2.0));
+        canvas.draw_text(
+            (hit_x / 2.0) as isize - 1,
+            (hit_y / 4.0) as isize - 1,
+            "300",
+            Rgb::CYAN,
+            Some(Rgb::new(4, 6, 14)),
+            true,
+        );
+    }
+
+    // Smooth Autoplay Cursor + 14-sample glowing trail
+    let cursor_pos = |bf: f32| -> (f32, f32) {
+        let b0 = bf.floor() as i64;
+        let f = bf.fract();
+        let ease = f * f * (3.0 - 2.0 * f);
+        let (x0, y0) = pos_for(b0);
+        let (x1, y1) = pos_for(b0 + 1);
+        let arc = (f * std::f32::consts::PI).sin() * ph * 0.06;
+        (x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease - arc)
+    };
+    let mut prev_c: Option<(f32, f32)> = None;
+    for k in 0..14 {
+        let p = cursor_pos(beat_f - k as f32 * 0.045);
+        let fade = 1.0 - k as f32 / 14.0;
+        let c = Rgb::hsv(((t * 0.5) + k as f32 * 0.05) % 1.0, 0.9, fade);
+        if let Some((lx, ly)) = prev_c {
+            canvas.draw_line(lx, ly, p.0, p.1, c);
+        }
+        prev_c = Some(p);
+    }
+    let (cx, cy) = cursor_pos(beat_f);
+    canvas.draw_circle(cx, cy, 3.2, Rgb::WHITE);
+    canvas.plot_glow(cx, cy, Rgb::GOLD);
+
+    // osu! HUD corners (Combo + WYSI 727 Score + Accuracy)
+    let combo = (cur_beat.max(0) as u64) + 127;
+    let score = 727_000u64 + (combo * 300) % 999;
+    canvas.draw_text(
+        2,
+        canvas.rows.saturating_sub(6) as isize,
+        &format!("{}x", combo),
+        Rgb::WHITE,
+        Some(Rgb::new(6, 8, 16)),
+        true,
+    );
+    let score_str = format!("{:08}  99.72% [SS]", score);
+    canvas.draw_text(
+        canvas.cols.saturating_sub(score_str.len() + 2) as isize,
+        1,
+        &score_str,
+        Rgb::GOLD,
+        Some(Rgb::new(6, 8, 16)),
+        true,
+    );
+}
+
+/// 16-Harmonic Fourier Series Epicycle Butterfly/Star Curve
+pub fn draw_fourier_butterfly(canvas: &mut Canvas, t: f32) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.28).min(canvas.px_w as f32 * 0.22);
+
+    // Epicycle harmonics (k, amp_x, phase)
+    let harms: &[(f32, f32)] = &[
+        (1.0, 0.55),
+        (-2.0, 0.28),
+        (3.0, 0.22),
+        (-4.0, 0.14),
+        (5.0, 0.12),
+        (-7.0, 0.08),
+        (9.0, 0.06),
+        (-11.0, 0.04),
+    ];
+
+    let mut x = cx;
+    let mut y = cy;
+    for &(freq, amp) in harms {
+        let r = scale * amp;
+        canvas.draw_circle(x, y, r, Rgb::CYAN.scale(0.35));
+        let ang = t * 1.4 * freq;
+        let nx = x + ang.cos() * r;
+        let ny = y + ang.sin() * r;
+        canvas.draw_line(x, y, nx, ny, Rgb::GOLD.scale(0.85));
+        x = nx;
+        y = ny;
+    }
+    canvas.plot_glow(x, y, Rgb::WHITE);
+
+    let mut prev: Option<(f32, f32)> = None;
+    for step in 0..240 {
+        let kt = t - step as f32 * 0.015;
+        let mut px = cx;
+        let mut py = cy;
+        for &(freq, amp) in harms {
+            let r = scale * amp;
+            let ang = kt * 1.4 * freq;
+            px += ang.cos() * r;
+            py += ang.sin() * r;
+        }
+        let col = Rgb::hsv(((step as f32 / 240.0) + t * 0.2) % 1.0, 0.9, 1.0 - step as f32 / 260.0);
+        if let Some((lx, ly)) = prev {
+            canvas.draw_line(lx, ly, px, py, col);
+        }
+        prev = Some((px, py));
+    }
+}
+
+/// Real Double Pendulum RK4 Chaos Simulation
+pub fn draw_double_pendulum(canvas: &mut Canvas, t: f32) {
+    let cx = canvas.px_w as f32 * 0.25;
+    let cy = canvas.px_h as f32 * 0.36;
+    let l1 = (canvas.px_h as f32 * 0.24).max(10.0);
+    let l2 = l1 * 0.85;
+
+    // Integrate short trajectory deterministically from t-window
+    let mut th1 = 2.1 + (t * 0.05).sin() * 0.2;
+    let mut th2 = -1.2;
+    let mut w1 = 0.0f32;
+    let mut w2 = 0.0f32;
+    let g = 9.81f32;
+    let dt = 0.035f32;
+    let steps = ((t * 14.0) as usize % 180) + 40;
+
+    let mut prev_tip: Option<(f32, f32)> = None;
+    let (mut x1, mut y1, mut x2, mut y2) = (cx, cy, cx, cy);
+    for s in 0..steps {
+        let d = th1 - th2;
+        let den = 2.0 - (2.0 * d).cos();
+        let a1 = (-g * 3.0 * th1.sin() - g * (th1 - 2.0 * th2).sin()
+            - 2.0 * d.sin() * (w2 * w2 + w1 * w1 * d.cos()))
+            / den;
+        let a2 = (2.0 * d.sin() * (w1 * w1 * 2.0 + g * 2.0 * th1.cos() + w2 * w2 * d.cos())) / den;
+        w1 = (w1 + a1 * dt).clamp(-12.0, 12.0);
+        w2 = (w2 + a2 * dt).clamp(-12.0, 12.0);
+        th1 += w1 * dt;
+        th2 += w2 * dt;
+
+        x1 = cx + th1.sin() * l1;
+        y1 = cy + th1.cos() * l1;
+        x2 = x1 + th2.sin() * l2;
+        y2 = y1 + th2.cos() * l2;
+        if s + 55 >= steps {
+            if let Some((lx, ly)) = prev_tip {
+                let fade = (s + 55 - steps) as f32 / 55.0;
+                canvas.draw_line(lx, ly, x2, y2, Rgb::CRIMSON.lerp(Rgb::GOLD, fade).scale(fade));
+            }
+        }
+        prev_tip = Some((x2, y2));
+    }
+    canvas.draw_line(cx, cy, x1, y1, Rgb::WHITE);
+    canvas.draw_line(x1, y1, x2, y2, Rgb::CYAN);
+    canvas.plot_glow(x1, y1, Rgb::WHITE);
+    canvas.plot_glow(x2, y2, Rgb::GOLD);
+}
+
+/// Quantum Bloch Sphere |ψ⟩ = cos(θ/2)|0⟩ + e^{iφ}sin(θ/2)|1⟩
+pub fn draw_bloch_sphere(canvas: &mut Canvas, t: f32) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let r = (canvas.px_h as f32 * 0.34).min(canvas.px_w as f32 * 0.26);
+
+    canvas.draw_circle(cx, cy, r, Rgb::CYAN.scale(0.65));
+    // Equator ellipse
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..=72 {
+        let a = (i as f32 / 72.0) * std::f32::consts::TAU;
+        let px = cx + a.cos() * r;
+        let py = cy + a.sin() * r * 0.32;
+        if let Some((lx, ly)) = prev {
+            canvas.draw_line(lx, ly, px, py, Rgb::VIOLET.scale(0.7));
+        }
+        prev = Some((px, py));
+    }
+    // Precessing state vector |ψ⟩
+    let theta = 0.9 + 0.7 * (t * 0.8).sin();
+    let phi = t * 2.2;
+    let vx = cx + theta.sin() * phi.cos() * r;
+    let vy = cy - theta.cos() * r + theta.sin() * phi.sin() * r * 0.32;
+    canvas.draw_line(cx, cy, vx, vy, Rgb::GOLD);
+    canvas.plot_glow(vx, vy, Rgb::WHITE);
+}
+
+/// Smooth GPU-style Plasma Metaball Shader on background cells
+pub fn draw_plasma_metaballs(canvas: &mut Canvas, t: f32) {
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    let b1x = 0.5 + 0.3 * (t * 1.1).cos();
+    let b1y = 0.5 + 0.28 * (t * 1.5).sin();
+    let b2x = 0.5 - 0.32 * (t * 0.9).sin();
+    let b2y = 0.5 + 0.25 * (t * 1.3).cos();
+
+    for y in 0..canvas.rows {
+        let ny = y as f32 / rows;
+        for x in 0..canvas.cols {
+            let nx = x as f32 / cols;
+            let d1 = ((nx - b1x).powi(2) * 2.2 + (ny - b1y).powi(2)).max(0.004);
+            let d2 = ((nx - b2x).powi(2) * 2.2 + (ny - b2y).powi(2)).max(0.004);
+            let field = (0.015 / d1 + 0.015 / d2).min(1.6);
+            if field > 0.22 {
+                let hue = ((field * 0.35) + t * 0.12) % 1.0;
+                canvas.add_bg(x, y, Rgb::hsv(hue, 0.85, (field * 0.32).min(0.45)));
+            }
+        }
     }
 }

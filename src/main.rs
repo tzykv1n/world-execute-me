@@ -6,6 +6,7 @@ mod physics;
 mod references;
 mod scenes;
 mod shell_fs;
+mod sprites;
 mod theme;
 mod typography;
 mod vocaloid;
@@ -29,7 +30,7 @@ use crossterm::{
 use crate::audio::AudioController;
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{cue_at, scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS};
-use crate::references::{print_codex, REFERENCES};
+use crate::references::print_codex;
 use crate::scenes::SceneEngine;
 use crate::shell_fs::ShellSandbox;
 use crate::theme::ThemeDirector;
@@ -175,17 +176,14 @@ fn auto_discover_audio() -> Option<PathBuf> {
     None
 }
 
-/// Draw floating borderless karaoke lyrics + hairline progress + active reference whisper
+/// Draw floating borderless karaoke lyrics (no progress bar, no reference bar!)
 fn overlay_floating_lyrics(canvas: &mut Canvas, ms: u64, cue: &LyricCue) {
-    if canvas.rows < 6 {
+    if canvas.rows < 4 {
         return;
     }
     let cols = canvas.cols;
-    let lyric_y = canvas.rows.saturating_sub(3) as isize;
-    let ref_y = canvas.rows.saturating_sub(2) as isize;
-    let prog_y = canvas.rows.saturating_sub(1);
+    let lyric_y = canvas.rows.saturating_sub(1) as isize;
 
-    // Progressive word-by-word glow without any UI box
     let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
     let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
     let words: Vec<&str> = cue.text.split_whitespace().collect();
@@ -201,35 +199,6 @@ fn overlay_floating_lyrics(canvas: &mut Canvas, ms: u64, cue: &LyricCue) {
         };
         canvas.draw_text(x, lyric_y, word, fg, Some(Rgb::new(4, 6, 14)), idx < lit_words);
         x += word.chars().count() as isize + 1;
-    }
-
-    // Subtle single-line reference whisper
-    let mut names = Vec::new();
-    for &id in cue.refs {
-        if let Some(r) = REFERENCES.iter().find(|r| r.id == id) {
-            names.push(r.title);
-        }
-    }
-    if !names.is_empty() {
-        let whisper = format!("{}  //  {}", cue.scene.name(), names.join(" · "));
-        canvas.draw_text_centered(
-            ref_y,
-            &whisper,
-            Rgb::new(135, 155, 190),
-            Some(Rgb::new(6, 8, 16)),
-            false,
-        );
-    }
-
-    // Razor-thin bottom progress hairline
-    let frac = (ms as f32 / TRACK_DURATION_MS as f32).clamp(0.0, 1.0);
-    let filled = (cols as f32 * frac) as usize;
-    for cx in 0..cols {
-        if cx < filled {
-            canvas.put_char(cx, prog_y, '─', Rgb::CYAN, None, false);
-        } else if cx == filled {
-            canvas.put_char(cx, prog_y, '◈', Rgb::CRIMSON, None, true);
-        }
     }
 }
 
@@ -364,7 +333,7 @@ fn main() -> io::Result<()> {
 
             let cue = cue_at(song_ms);
             if let Some(ref mut td) = _theme {
-                td.update(song_ms, cue.scene, &cli.subject);
+                td.update(song_ms, cue.scene, &cli.subject, cue.text);
             }
             engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
             sandbox.render_overlay(&mut canvas, song_ms);
@@ -397,6 +366,7 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::*;
     use crate::lyrics::CUES;
+    use crate::references::REFERENCES;
     use std::collections::HashSet;
 
     #[test]

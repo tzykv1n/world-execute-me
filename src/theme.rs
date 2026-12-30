@@ -13,6 +13,7 @@ pub struct ThemeDirector {
     last_term_fg: &'static str,
     last_desktop_light: Option<bool>,
     last_toast_scene: Option<SceneId>,
+    last_title_ms: u64,
 }
 
 fn cmd_exists(bin: &str) -> bool {
@@ -77,6 +78,7 @@ impl ThemeDirector {
             last_term_fg: "",
             last_desktop_light: None,
             last_toast_scene: None,
+            last_title_ms: 0,
         };
         td.set_terminal_colors("#04060e", "#e6f1ff", "#00f5d4");
         td
@@ -118,25 +120,32 @@ impl ThemeDirector {
         }
     }
 
-    pub fn update(&mut self, ms: u64, scene: SceneId, subject: &str) {
-        // 1. Dynamic Terminal Colors (OSC 10/11/12) + Bad Apple!! Light/Dark Desktop Flip!
-        let bad_apple_ch1 = scene == SceneId::ChorusOne && ms >= 66_200 && ms < 70_400;
-        let bad_apple_exec = scene == SceneId::ExecutionCount && ms < 184_600 && ((ms / 900) % 4 == 2);
+    pub fn update(&mut self, ms: u64, scene: SceneId, subject: &str, lyric: &str) {
+        // Animate terminal window titlebar (OSC 0) every 180ms
+        if ms.saturating_sub(self.last_title_ms) >= 180 {
+            self.last_title_ms = ms;
+            let clean_lyric: String = lyric.chars().take(48).collect();
+            let title_seq = format!("\x1b]0;world.execute({}); // {}\x07", subject, clean_lyric);
+            let mut out = io::stdout();
+            let _ = out.write_all(title_seq.as_bytes());
+        }
 
-        if bad_apple_ch1 || bad_apple_exec {
-            // Alternate stark light/dark on 450ms beats for Bad Apple!!
-            let flip_light = (ms / 450) % 2 == 0;
+        // 1. Deliberate Desktop Theme Choreography (Bad Apple!!, Illegal Arguments, Ein..Liu)
+        let bad_apple_ch1 = scene == SceneId::ChorusOne && ms >= 66_400 && ms < 70_400;
+        let desktop_light_now = bad_apple_ch1
+            || (scene == SceneId::ChallengeIllegal && ms >= 158_500 && ms < 162_540)
+            || (scene == SceneId::ExecutionCount && ms >= 173_610 && ms < 177_310);
+        self.set_desktop_light(desktop_light_now);
+
+        // 2. Fast, silky per-scene Terminal OSC 10/11/12 colors
+        if bad_apple_ch1 || (scene == SceneId::ExecutionCount && ms < 173_610 && ((ms / 750) % 4 == 2)) {
+            let flip_light = (ms / 460) % 2 == 0;
             if flip_light {
                 self.set_terminal_colors("#f2f4f8", "#06060a", "#ff2a6d");
             } else {
                 self.set_terminal_colors("#06060a", "#f2f4f8", "#00f5d4");
             }
-            self.set_desktop_light(flip_light);
         } else {
-            // Keep desktop dark during non-Bad-Apple scenes once we've toggled it
-            if self.last_desktop_light == Some(true) {
-                self.set_desktop_light(false);
-            }
             match scene {
                 SceneId::BootPowerOn => self.set_terminal_colors("#040910", "#39ff14", "#00f5d4"),
                 SceneId::WorldExecuteDrop => self.set_terminal_colors("#04060e", "#00f5d4", "#ff2a6d"),
@@ -151,7 +160,7 @@ impl ThemeDirector {
                 SceneId::VibrationComplete => self.set_terminal_colors("#040a14", "#00f5d4", "#ffd166"),
                 SceneId::YouHaveLeft => self.set_terminal_colors("#030408", "#7890b0", "#ff2a6d"),
                 SceneId::ChallengeIllegal => {
-                    if ms >= 162_200 && (ms / 700) % 3 == 0 {
+                    if ms >= 155_150 && (ms / 700) % 3 == 0 {
                         self.set_terminal_colors("#001880", "#ffffff", "#ffd166");
                     } else {
                         self.set_terminal_colors("#180308", "#ff5c8a", "#ffd166");
@@ -159,7 +168,7 @@ impl ThemeDirector {
                 }
                 SceneId::ExecutionCount => self.set_terminal_colors("#220208", "#ff2a6d", "#ffffff"),
                 SceneId::AlgebraicLoveEnd => {
-                    if ms >= 206_800 {
+                    if ms >= 206_850 {
                         self.set_terminal_colors("#020408", "#c8d4e6", "#00f5d4");
                     } else {
                         self.set_terminal_colors("#08030e", "#ff5c8a", "#00f5d4");

@@ -22,6 +22,7 @@ impl RefCategory {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
 pub struct Reference {
     pub id: &'static str,
     pub category: RefCategory,
