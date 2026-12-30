@@ -239,6 +239,18 @@ impl Canvas {
         }
     }
 
+    pub fn fill_rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: Rgb) {
+        let x0 = x.floor() as i32;
+        let y0 = y.floor() as i32;
+        let x1 = (x + w).ceil() as i32;
+        let y1 = (y + h).ceil() as i32;
+        for py in y0..y1 {
+            for px in x0..x1 {
+                self.plot_px(px, py, color);
+            }
+        }
+    }
+
     pub fn put_char(&mut self, cx: usize, cy: usize, ch: char, fg: Rgb, bg: Option<Rgb>, bold: bool) {
         if cx < self.cols && cy < self.rows {
             self.text_layer[cy * self.cols + cx] = Some(TextCell { ch, fg, bg, bold });
@@ -296,15 +308,11 @@ impl Canvas {
                 let start = y * self.cols;
                 let row_bg: Vec<Rgb> = self.bg_cells[start..start + self.cols].to_vec();
                 let row_bits: Vec<u8> = self.braille_bits[start..start + self.cols].to_vec();
-                let row_txt: Vec<Option<TextCell>> = self.text_layer[start..start + self.cols].to_vec();
                 for x in 0..self.cols {
                     let sx = (x as isize - shift).rem_euclid(self.cols as isize) as usize;
-                    // Chromatic channel shear: shift red channel while keeping blue anchored!
+                    // Chromatic channel shear on pixel & background layer while keeping text crisp
                     self.bg_cells[start + x].r = row_bg[sx].r;
                     self.braille_bits[start + x] = row_bits[sx];
-                    if row_txt[sx].is_some() {
-                        self.text_layer[start + x] = row_txt[sx];
-                    }
                 }
             }
         }

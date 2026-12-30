@@ -244,13 +244,13 @@ fn melody_hz_for_cue(cue: &LyricCue, progress: f32) -> f32 {
         SceneId::PolarityTimeTravel => &[392.00, 440.00, 523.25, 466.16, 440.00, 392.00, 349.23, 329.63],
         SceneId::ChorusOne => &[440.00, 523.25, 587.33, 659.25, 587.33, 523.25, 466.16, 440.00],
         SceneId::TaxonomyOntology => &[392.00, 440.00, 466.16, 440.00, 392.00, 349.23, 329.63],
-        SceneId::ToggleTrance => &[440.00, 466.16, 587.33, 523.25, 466.16, 440.00],
+        SceneId::SoloRhythmShred => &[440.00, 466.16, 587.33, 523.25, 466.16, 440.00],
         SceneId::VibrationComplete => &[440.00, 523.25, 659.25, 587.33, 523.25, 440.00],
         SceneId::YouHaveLeft => &[349.23, 329.63, 293.66, 261.63],
         SceneId::ChallengeIllegal => &[466.16, 523.25, 587.33, 659.25, 587.33, 523.25],
         SceneId::ExecutionCount => &[659.25, 587.33, 659.25, 698.46, 659.25, 523.25, 440.00],
         SceneId::AlgebraicLoveEnd => &[440.00, 466.16, 523.25, 466.16, 440.00, 392.00, 349.23],
-        SceneId::SoloRhythmShred => &[440.00],
+        SceneId::ToggleTrance => &[440.00],
     };
     let idx = ((progress * contour.len() as f32).floor() as usize).min(contour.len() - 1);
     contour[idx]
@@ -273,11 +273,14 @@ pub fn build_vocoder_cache_if_needed() -> Option<PathBuf> {
     let mut json_lines = String::new();
     let mut wav_paths: Vec<(usize, PathBuf)> = Vec::new();
     for (idx, cue) in CUES.iter().enumerate() {
-        if cue.text.starts_with('[') {
+        if cue.text.is_empty() || cue.text.starts_with('[') {
             continue;
         }
         let wav = tmp_dir.join(format!("cue_{:02}.wav", idx));
         let clean = clean_lyric_for_tts(cue.text).replace('"', "");
+        if clean.trim().is_empty() {
+            continue;
+        }
         json_lines.push_str(&format!(
             "{{\"text\":\"{}\",\"output_file\":\"{}\"}}\n",
             clean,

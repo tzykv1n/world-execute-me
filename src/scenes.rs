@@ -1,5 +1,5 @@
 use crate::canvas::{Canvas, Rgb};
-use crate::lyrics::{LyricCue, SceneId, BPM};
+use crate::lyrics::{active_word_at, LyricCue, SceneId, BPM};
 use crate::math_art::{
     draw_3d_torus, draw_algebraic_heart, draw_at_field, draw_bloch_sphere, draw_chladni,
     draw_danmaku, draw_double_pendulum, draw_fourier_butterfly, draw_fourier_circle,
@@ -11,7 +11,7 @@ use crate::physics::FluidWorld;
 use crate::sprites::{
     draw_bad_apple_apple, draw_floating_window, draw_hornet_mask, draw_rick_astley,
 };
-use crate::typography::draw_block_banner;
+use crate::typography::{draw_exec_multilang_art, draw_styled_banner, BannerStyle};
 
 pub struct SceneEngine {
     pub fluid: FluidWorld,
@@ -232,7 +232,7 @@ impl SceneEngine {
 
             SceneId::GeometryDim => {
                 self.fluid.render_particles(canvas, col_a, col_b, true);
-                if ms < 33_300 {
+                if ms < 33_010 {
                     let scale = (canvas.px_h as f32 * 0.32).min(canvas.px_w as f32 * 0.25);
                     draw_tesseract(canvas, t, scale, Rgb::CYAN, Rgb::VIOLET);
                     canvas.draw_text_centered(
@@ -243,7 +243,7 @@ impl SceneEngine {
                         false,
                     );
                 } else {
-                    if ms < 35_100 {
+                    if ms < 34_800 {
                         draw_fourier_circle(canvas, t, Rgb::GOLD, Rgb::CYAN);
                     } else {
                         draw_fourier_butterfly(canvas, t);
@@ -259,8 +259,8 @@ impl SceneEngine {
             }
 
             SceneId::SineAndLimits => {
-                if ms >= 40_690 {
-                    draw_fractal_bg(canvas, t - 40.69, false);
+                if ms >= 40_360 {
+                    draw_fractal_bg(canvas, t - 40.36, false);
                     draw_hollow_purple(canvas, t);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
                     canvas.draw_text_centered(
@@ -285,10 +285,10 @@ impl SceneEngine {
 
             SceneId::PolarityTimeTravel => {
                 self.fluid.render_particles(canvas, col_a, col_b, true);
-                if ms < 47_670 {
+                if ms < 47_270 {
                     let ph = canvas.px_h as f32;
                     let cy = ph * 0.5;
-                    let dc_blend = ((ms - 44_380) as f32 / 2500.0).clamp(0.0, 1.0);
+                    let dc_blend = ((ms - 44_040) as f32 / 2500.0).clamp(0.0, 1.0);
                     for x in 0..canvas.px_w {
                         let xf = x as f32;
                         let ac = (xf * 0.08 + t * 8.0).sin() * ph * 0.25;
@@ -297,7 +297,7 @@ impl SceneEngine {
                         canvas.plot_glow(xf, y, Rgb::GOLD);
                     }
                     canvas.draw_text_centered(info_y, "∇·E = ρ/ε₀  |  TESLA AC ~ 60Hz -> DC 5V [RAILGUN]", Rgb::GOLD, None, true);
-                } else if ms < 51_360 {
+                } else if ms < 50_950 {
                     let cx = canvas.px_w as f32 * 0.5;
                     let cy = canvas.px_h as f32 * 0.5;
                     for arm in 0..3 {
@@ -309,14 +309,14 @@ impl SceneEngine {
                             canvas.plot_px(x.round() as i32, y.round() as i32, Rgb::CRIMSON.lerp(Rgb::CYAN, k as f32 / 160.0));
                         }
                     }
-                    glitch = 0.6;
+                    glitch = 0.45;
                     canvas.draw_text_centered(info_y, "SANDEVISTAN OVERCLOCK // UZUMAKI SPIRAL", Rgb::CRIMSON, None, true);
-                } else if ms < 55_080 {
+                } else if ms < 54_740 {
                     let era_str = if (ms / 250) % 2 == 0 { "0617 A.D." } else { "3691 B.C." };
                     let div = if (ms / 180) % 2 == 0 { "0.571024" } else { "1.048596" };
-                    draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, era_str, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
+                    draw_styled_banner(canvas, (canvas.rows / 2) as isize - 4, era_str, BannerStyle::PlasmaBraille, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
                     canvas.draw_text_centered(
-                        (canvas.rows / 2) as isize + 2,
+                        (canvas.rows / 2) as isize + 3,
                         &format!("DIVERGENCE: [ {} ] — EL PSY KONGROO // TARDIS: BAD WOLF", div),
                         Rgb::GOLD,
                         Some(Rgb::new(20, 10, 5)),
@@ -339,8 +339,8 @@ impl SceneEngine {
             }
 
             SceneId::ChorusOne => {
-                // Bad Apple!! ACTUAL APPLE SILHOUETTE on Execution line!
-                if ms >= 66_400 && ms < 70_400 {
+                // Bad Apple!! ACTUAL APPLE silhouette on Execution line!
+                if ms >= 66_170 && ms < 70_020 {
                     draw_bad_apple_apple(canvas, t);
                     self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
                 } else {
@@ -348,7 +348,7 @@ impl SceneEngine {
                     draw_danmaku(canvas, t, 14, Rgb::CRIMSON, Rgb::CYAN);
                     draw_at_field(canvas, t, beat_pulse, Rgb::GOLD);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
-                    if ms >= 70_400 {
+                    if ms >= 70_020 {
                         let step = (canvas.cols / 8).max(4);
                         for x in (0..canvas.cols).step_by(step) {
                             for y in 0..canvas.rows {
@@ -360,60 +360,34 @@ impl SceneEngine {
                         canvas.draw_text_centered(info_y, "ARCANE S2: HEXCORE  |  TOUHOU DANMAKU  |  CONWAY B3/S23", Rgb::GOLD, Some(Rgb::new(4, 6, 14)), true);
                     }
                 }
-                glitch = beat_pulse * 0.45;
-            }
-
-            SceneId::SoloRhythmShred => {
-                // Real osu!std Gameplay + Double Pendulum Chaos + Lorenz + 3D Torus + Twin Peaks + 2026 Show/Game refs!
-                let zig_y = canvas.rows.saturating_sub(5);
-                for x in 0..canvas.cols {
-                    let ch = if (x + (frame as usize / 3)) % 4 < 2 { '╱' } else { '╲' };
-                    canvas.put_char(x, zig_y, ch, Rgb::new(200, 190, 175), Some(Rgb::new(45, 8, 12)), false);
-                }
-                draw_3d_torus(canvas, t * 1.2, Rgb::hsv(hue_shift, 1.0, 1.0), Rgb::CYAN);
-                draw_double_pendulum(canvas, t);
-                draw_lorenz(canvas, t, Rgb::CYAN.scale(0.6), Rgb::GOLD.scale(0.6));
-                self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
-                draw_osu_gameplay(canvas, t, BPM);
-
-                canvas.draw_text_centered(
-                    info_y,
-                    if ms < 84_000 {
-                        "OSU!STD AUTOPLAY [727 WYSI]  ·  GTA VI LEONIDA (2026)  ·  AKIRA"
-                    } else if ms < 94_000 {
-                        "RK4 DOUBLE PENDULUM CHAOS  ·  DANDADAN  ·  FRIEREN S2 ZOLTRAAK (2026)"
-                    } else {
-                        "TWIN PEAKS: THE OWLS ARE NOT WHAT THEY SEEM  ·  ANDOR S2"
-                    },
-                    Rgb::GOLD,
-                    Some(Rgb::new(8, 4, 10)),
-                    true,
-                );
+                glitch = beat_pulse * 0.4;
             }
 
             SceneId::TaxonomyOntology => {
                 draw_plasma_metaballs(canvas, t * 1.2);
                 self.fluid.render_particles(canvas, col_a, col_b, true);
-                let cy = (canvas.rows / 2) as isize - 4;
-                if ms < 107_150 {
-                    canvas.draw_text_centered(cy, "   _.._   [C6H6 NUTRIENT VECTOR]", Rgb::VIOLET, None, true);
-                    canvas.draw_text_centered(cy + 1, " .'    '.  if (me instanceof Eggplant)", Rgb::VIOLET, None, false);
-                    canvas.draw_text_centered(cy + 2, "/  .--.  \\", Rgb::VIOLET, None, false);
-                    canvas.draw_text_centered(cy + 3, "|  |  |  | -> you.addAttribute(nutrients);", Rgb::MATRIX_GREEN, None, false);
-                    canvas.draw_text_centered(cy + 4, " \\ '--' /", Rgb::VIOLET, None, false);
-                } else if ms < 110_850 {
-                    canvas.draw_text_centered(cy, "   .\\/.   [LYCOPENE C40H56]", Rgb::MATRIX_GREEN, None, true);
-                    canvas.draw_text_centered(cy + 1, " .-'--'-.  if (me instanceof Tomato)", Rgb::CRIMSON, None, true);
-                    canvas.draw_text_centered(cy + 2, "/        \\", Rgb::CRIMSON, None, false);
-                    canvas.draw_text_centered(cy + 3, "\\        / -> ANTIOXIDANTS", Rgb::CRIMSON, None, false);
-                    canvas.draw_text_centered(cy + 4, " '------'", Rgb::CRIMSON, None, false);
-                } else if ms < 114_540 {
-                    let alive = (ms / 400) % 2 == 0;
-                    canvas.draw_text_centered(cy - 1, "┌─── SCHRÖDINGER BOX |ψ⟩ = (|alive⟩+|dead⟩)/√2 ───┐", Rgb::CYAN, None, true);
-                    canvas.draw_text_centered(cy,     "│      /\\_/\\      cat /dev/purr                  │", Rgb::GOLD, None, true);
-                    canvas.draw_text_centered(cy + 1, if alive { "│     ( o.o )     STATUS: PURRING [ALIVE]        │" } else { "│     ( x.x )     STATUS: SUPERPOSITION          │" }, Rgb::GOLD, None, true);
-                    canvas.draw_text_centered(cy + 2, "│      > ^ <                                     │", Rgb::GOLD, None, false);
-                    canvas.draw_text_centered(cy + 3, "└────────────────────────────────────────────────┘", Rgb::CYAN, None, true);
+                let cy = (canvas.rows / 2) as isize - 3;
+                if ms < 77_160 {
+                    canvas.draw_text_centered(cy - 1, "    _.-''''-._   [SOLANUM MELONGENA // NUTRIENTS]", Rgb::VIOLET, Some(Rgb::new(6, 4, 14)), true);
+                    canvas.draw_text_centered(cy,     "  .'  .----.  '.  if (me instanceof Eggplant)", Rgb::VIOLET, Some(Rgb::new(6, 4, 14)), false);
+                    canvas.draw_text_centered(cy + 1, " /  /        \\  \\", Rgb::VIOLET, None, false);
+                    canvas.draw_text_centered(cy + 2, "|  |  C6H6O   |  | -> you.addAttribute(nutrients);", Rgb::MATRIX_GREEN, Some(Rgb::new(6, 4, 14)), true);
+                    canvas.draw_text_centered(cy + 3, " \\  \\        /  /", Rgb::VIOLET, None, false);
+                    canvas.draw_text_centered(cy + 4, "  '._'------'_.'", Rgb::VIOLET, None, false);
+                } else if ms < 80_930 {
+                    canvas.draw_text_centered(cy - 1, "    .\\ | /.      [LYCOPENE C40H56 // ANTIOXIDANTS]", Rgb::MATRIX_GREEN, Some(Rgb::new(6, 4, 14)), true);
+                    canvas.draw_text_centered(cy,     " .-'--^^^--'-.    if (me instanceof Tomato)", Rgb::CRIMSON, Some(Rgb::new(6, 4, 14)), true);
+                    canvas.draw_text_centered(cy + 1, "/   o     o   \\", Rgb::CRIMSON, None, false);
+                    canvas.draw_text_centered(cy + 2, "|             | -> you.addAttribute(antioxidants);", Rgb::CRIMSON, Some(Rgb::new(6, 4, 14)), true);
+                    canvas.draw_text_centered(cy + 3, " \\           /", Rgb::CRIMSON, None, false);
+                    canvas.draw_text_centered(cy + 4, "  '---------'", Rgb::CRIMSON, None, false);
+                } else if ms < 84_600 {
+                    let alive = (ms / 380) % 2 == 0;
+                    canvas.draw_text_centered(cy - 1, "┌─── SCHRÖDINGER BOX |ψ⟩ = (|alive⟩+|dead⟩)/√2 ───┐", Rgb::CYAN, Some(Rgb::new(4, 8, 16)), true);
+                    canvas.draw_text_centered(cy,     "│      /\\_/\\      cat /dev/purr                  │", Rgb::GOLD, Some(Rgb::new(4, 8, 16)), true);
+                    canvas.draw_text_centered(cy + 1, if alive { "│     ( o.o )     STATUS: PURRING [ALIVE]        │" } else { "│     ( x.x )     STATUS: SUPERPOSITION          │" }, Rgb::GOLD, Some(Rgb::new(4, 8, 16)), true);
+                    canvas.draw_text_centered(cy + 2, "│      > ^ <                                     │", Rgb::GOLD, Some(Rgb::new(4, 8, 16)), false);
+                    canvas.draw_text_centered(cy + 3, "└────────────────────────────────────────────────┘", Rgb::CYAN, Some(Rgb::new(4, 8, 16)), true);
                 } else {
                     draw_at_field(canvas, t * 0.5, beat_pulse, Rgb::CYAN);
                     canvas.draw_text_centered(cy, "∀x [ God(x) ↔ ¬Provable(¬Existence(x)) ]", Rgb::WHITE, Some(Rgb::new(10, 14, 28)), true);
@@ -421,26 +395,32 @@ impl SceneEngine {
                 }
             }
 
-            SceneId::ToggleTrance => {
-                draw_fractal_bg(canvas, t, true);
-                self.fluid.render_particles(canvas, Rgb::VIOLET, Rgb::CRIMSON, true);
-                let cy = (canvas.rows / 2) as isize;
-                if ms < 121_920 {
-                    canvas.draw_text_centered(cy - 3, "DARK HOUR // 00:00:00 [PERSONA 3]", Rgb::MATRIX_GREEN, Some(Rgb::new(5, 12, 8)), true);
-                    canvas.draw_text_centered(cy - 1, "me.toggleGender():  XX  ⇄  XY   |   AM  ⇄  PM", Rgb::CYAN, None, true);
-                    // Animated Rick Astley dancing in the bottom-right corner on "do whatever from AM to PM"!
-                    if canvas.cols >= 50 && canvas.rows >= 16 {
-                        draw_rick_astley(canvas, (canvas.cols - 22) as isize, (canvas.rows - 12) as isize, ms);
-                    }
-                } else {
-                    if (ms / 300) % 2 == 0 {
-                        canvas.draw_text_centered(cy - 4, "┌──────────────────────────────────────────────────────────┐", Rgb::CRIMSON, Some(Rgb::BLACK), true);
-                        canvas.draw_text_centered(cy - 3, "│ Software Failure.   Guru Meditation #00000004.0000AAC0   │", Rgb::CRIMSON, Some(Rgb::BLACK), true);
-                        canvas.draw_text_centered(cy - 2, "└──────────────────────────────────────────────────────────┘", Rgb::CRIMSON, Some(Rgb::BLACK), true);
-                    }
-                    canvas.draw_text_centered(cy + 4, "VELVET ROOM // me.toggleRoleBDSM(): S ⇄ M  |  SOLO LEVELING: ARISE", Rgb::VIOLET, Some(Rgb::new(15, 5, 25)), true);
+            SceneId::SoloRhythmShred => {
+                // Smoothly animated osu!std + BIG osu! numbers + Falling Flashing Piano-Tile Lyrics!
+                draw_3d_torus(canvas, t * 0.9, Rgb::hsv(hue_shift, 0.85, 0.55), Rgb::CYAN.scale(0.5));
+                self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
+                draw_osu_gameplay(canvas, ms, t, BPM);
+
+                // Clean corner Rick Astley cameo on "And then do whatever / From AM to PM" (91.44s - 95.28s)
+                if ms >= 91_440 && ms < 95_280 && canvas.cols >= 52 && canvas.rows >= 16 {
+                    draw_rick_astley(canvas, (canvas.cols - 21) as isize, (canvas.rows - 13) as isize, ms);
                 }
-                glitch = beat_pulse * 0.45;
+                // Crisp Dark Hour status pill in top-right (non-overlapping with center lanes)
+                let dh_txt = if ms < 95_280 {
+                    "DARK HOUR 00:00 // F ⇄ M"
+                } else {
+                    "VELVET ROOM // S ⇄ M"
+                };
+                if canvas.cols > dh_txt.len() + 4 && canvas.rows >= 14 {
+                    canvas.draw_text(
+                        canvas.cols.saturating_sub(dh_txt.len() + 2) as isize,
+                        8,
+                        dh_txt,
+                        Rgb::MATRIX_GREEN,
+                        Some(Rgb::new(5, 10, 12)),
+                        true,
+                    );
+                }
             }
 
             SceneId::VibrationComplete => {
@@ -459,7 +439,7 @@ impl SceneEngine {
             SceneId::YouHaveLeft => {
                 self.rain.render(canvas, Rgb::new(140, 180, 220), Rgb::new(40, 60, 90), 3, frame);
                 self.fluid.render_particles(canvas, Rgb::new(100, 140, 190), Rgb::new(50, 55, 70), false);
-                let cy = (canvas.rows / 2) as isize - 2;
+                let cy = (canvas.rows / 2) as isize - 1;
                 canvas.draw_text_centered(cy - 2, "Traceback (most recent call last):", Rgb::CRIMSON, Some(Rgb::new(12, 8, 12)), true);
                 canvas.draw_text_centered(cy - 1, "  File \"GodDrinksJava.java\", line 144: world.removeThing(you);", Rgb::WHITE, Some(Rgb::new(12, 8, 12)), false);
                 canvas.draw_text_centered(cy,     "NullPointerException: \"characters/you.chr\" not found [0xDEADBEEF]", Rgb::CRIMSON, Some(Rgb::new(12, 8, 12)), true);
@@ -471,14 +451,13 @@ impl SceneEngine {
 
             SceneId::ChallengeIllegal => {
                 self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
-                if ms < 155_150 {
-                    // Drifting GC & Expedition 33 Gommage window
+                if ms < 125_330 {
                     if canvas.cols >= 52 {
-                        let wx = 4 + ((t * 9.0).sin() * 4.0) as isize;
+                        let wx = 4 + ((t * 1.4).sin() * 2.0) as isize;
                         draw_floating_window(
                             canvas,
                             wx,
-                            (canvas.rows / 2) as isize - 3,
+                            (canvas.rows / 2) as isize - 2,
                             46,
                             "GC.markAndSweep() // GOMMAGE",
                             &[
@@ -491,28 +470,25 @@ impl SceneEngine {
                         );
                     }
                 } else {
-                    // CHAOS ESCALATION: Windows BSOD + multiplying shaking error windows + Elden Ring Boss Bar!
                     for y in 0..canvas.rows {
                         for x in 0..canvas.cols {
-                            if (ms / 700) % 3 == 0 {
+                            if (ms / 900) % 3 == 0 {
                                 canvas.set_bg(x, y, Rgb::new(0, 24, 128));
                             }
                         }
                     }
-                    glitch = 1.0;
+                    glitch = 0.75;
                     for x in 0..canvas.cols {
                         let c = if ((x + (frame as usize / 2)) / 3) % 2 == 0 { Rgb::CRIMSON } else { Rgb::GOLD };
                         canvas.put_char(x, 0, '▀', c, None, true);
-                        canvas.put_char(x, canvas.rows.saturating_sub(1), '▄', c, None, true);
+                        canvas.put_char(x, canvas.rows.saturating_sub(2), '▄', c, None, true);
                     }
-                    // Shaking floating OS error windows
-                    if canvas.cols >= 60 {
-                        let jx = ((frame % 5) as isize) - 2;
-                        let jy = (((frame / 2) % 3) as isize) - 1;
+                    // Crisp readable OS BSOD / FORK BOMB windows (no unreadable jitter!)
+                    if canvas.cols >= 64 {
                         draw_floating_window(
                             canvas,
-                            4 + jx,
-                            (canvas.rows / 3) as isize + jy,
+                            3,
+                            (canvas.rows / 2) as isize - 4,
                             44,
                             "FATAL: STOP 0x000000ED",
                             &[
@@ -526,8 +502,8 @@ impl SceneEngine {
                         );
                         draw_floating_window(
                             canvas,
-                            (canvas.cols as isize - 42).max(6) - jx,
-                            (canvas.rows / 2) as isize - jy,
+                            (canvas.cols as isize - 41).max(6),
+                            (canvas.rows / 2) as isize - 2,
                             38,
                             "SCP-079 // FORK BOMB",
                             &[
@@ -540,7 +516,7 @@ impl SceneEngine {
                         );
                     }
                     let bar_w = canvas.cols.saturating_sub(16).max(10);
-                    let hp_frac = (1.0 - ((ms - 155_150) as f32 / 7000.0)).clamp(0.05, 1.0);
+                    let hp_frac = (1.0 - ((ms - 125_330) as f32 / 8500.0)).clamp(0.05, 1.0);
                     let filled = (bar_w as f32 * hp_frac) as usize;
                     let bar = format!("[{}{}]", "█".repeat(filled), "░".repeat(bar_w.saturating_sub(filled)));
                     canvas.draw_text_centered(info_y - 1, "GOD — CREATOR OF SIMULATION [ELDEN RING]", Rgb::GOLD, None, true);
@@ -548,17 +524,34 @@ impl SceneEngine {
                 }
             }
 
+            SceneId::ToggleTrance => {
+                // REAL GUITAR & SYNTH SOLO (02:13.90 - 02:27.52): Zero fake lyric placeholders!
+                draw_fractal_bg(canvas, t * 0.85, true);
+                draw_fourier_butterfly(canvas, t * 1.4);
+                draw_double_pendulum(canvas, t * 1.35);
+                draw_lorenz(canvas, t, Rgb::CYAN.scale(0.65), Rgb::GOLD.scale(0.65));
+                self.fluid.render_particles(canvas, Rgb::VIOLET, Rgb::CRIMSON, true);
+                canvas.draw_text_centered(
+                    info_y,
+                    "RK4 DOUBLE PENDULUM + LORENZ ATTRACTOR  |  SOLO LEVELING // DANDADAN",
+                    Rgb::GOLD,
+                    Some(Rgb::new(10, 4, 18)),
+                    true,
+                );
+                glitch = beat_pulse * 0.45;
+            }
+
             SceneId::ExecutionCount => {
-                // MAXIMUM CHAOS: Bad Apple!! Apple silhouette + Danmaku + Shaking Windows + 12-Language EXECUTION + rm -rf /*
-                if ms < 173_610 && ((ms / 750) % 4 == 2) {
+                // MAXIMUM CHAOS: Bad Apple!! silhouette + Danmaku + Readable rm -rf /* + Large Multilingual ASCII Art!
+                if ms < 158_790 && ((ms / 750) % 4 == 2) {
                     draw_bad_apple_apple(canvas, t * 2.0);
                 } else {
                     draw_danmaku(canvas, t * 1.6, 16, Rgb::CRIMSON, Rgb::GOLD);
                 }
                 self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
-                glitch = 1.0;
+                glitch = 0.85;
 
-                // Multi-angle Undertale 999999 execution slashes
+                // Multi-angle Undertale 999999 slashes
                 for s_off in [0.0f32, 0.33, 0.66] {
                     let slash_prog = (t * 4.2 + s_off) % 1.0;
                     let x0 = canvas.px_w as f32 * (0.05 + 0.9 * slash_prog);
@@ -567,7 +560,7 @@ impl SceneEngine {
                     canvas.draw_line(x0 + 2.0, 0.0, x1 + 2.0, canvas.px_h as f32, Rgb::CRIMSON);
                 }
 
-                // Shaking rm -rf /* window cascading core file deletions
+                // Crisp readable rm -rf /* terminal cascade in upper right
                 let rm_targets = [
                     "rm: unlinked '/lib/libc.so.6'",
                     "rm: unlinked '/etc/passwd'",
@@ -577,19 +570,17 @@ impl SceneEngine {
                     "rm: unlinked '/sbin/init'",
                     "Kernel panic: Attempted to kill init!",
                 ];
-                let idx0 = (ms / 160) as usize;
+                let idx0 = (ms / 180) as usize;
                 let w_lines = [
                     rm_targets[idx0 % rm_targets.len()],
                     rm_targets[(idx0 + 1) % rm_targets.len()],
                     rm_targets[(idx0 + 2) % rm_targets.len()],
                 ];
-                if canvas.cols >= 48 {
-                    let sx = ((frame % 5) as isize) - 2;
-                    let sy = (((frame / 2) % 3) as isize) - 1;
+                if canvas.cols >= 52 {
                     draw_floating_window(
                         canvas,
-                        (canvas.cols as isize - 42).max(2) + sx,
-                        2 + sy,
+                        (canvas.cols as isize - 42).max(2),
+                        1,
                         40,
                         "root@world:/# rm -rf /*",
                         &w_lines,
@@ -599,78 +590,70 @@ impl SceneEngine {
                     );
                 }
 
-                // Rick Astley cameo on "If I can have you back" (184.69s - 188.38s)!
-                if ms >= 184_690 && ms < 188_380 && canvas.cols >= 50 && canvas.rows >= 16 {
-                    draw_rick_astley(canvas, 3, (canvas.rows - 12) as isize, ms);
+                // Rick Astley cameo on "If I can have you back" (169.61s - 173.11s)!
+                if ms >= 169_610 && ms < 173_110 && canvas.cols >= 50 && canvas.rows >= 16 {
+                    draw_rick_astley(canvas, 3, (canvas.rows - 13) as isize, ms);
                 }
 
-                if ms >= 173_610 && ms < 177_310 {
-                    let idx = (((ms - 173_610) / 530) as usize).min(5);
-                    let labels = [
-                        ("1 // EIN", "GERMAN"),
-                        ("2 // DOS", "SPANISH"),
-                        ("3 // TROIS", "FRENCH"),
-                        ("4 // NE (네)", "KOREAN"),
-                        ("5 // FEM", "SWEDISH"),
-                        ("6 // LIU (六)", "MANDARIN"),
-                    ];
-                    let (big, lang) = labels[idx];
-                    draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, big, Rgb::WHITE, Rgb::CRIMSON, 1);
-                    canvas.draw_text_centered((canvas.rows / 2) as isize + 2, &format!("[{}] — +EXECUTION", lang), Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
-                } else {
-                    let exec_variants = [
-                        ("EXECUTION", "ENGLISH // 5x5 BLOCK"),
-                        ("╔═ 処刑 SHOKEI ═╗", "JAPANESE // NERV MATISSE"),
-                        ("◢◤ 처형 CHEOHYEONG ◥◣", "KOREAN // LIBRARY OF RUINA"),
-                        ("【 处决 CHU JUE 】", "CHINESE // GHOST IN THE SHELL"),
-                        ("▓▓ EXÉCUTION ▓▓", "FRENCH // CODE LYOKO"),
-                        ("[† HINRICHTUNG †]", "GERMAN // SIGNALIS"),
-                        ("░▒▓ EJECUCIÓN ▓▒░", "SPANISH // CYBERPUNK"),
-                        ("<<< КАЗНЬ >>>", "RUSSIAN // S.T.A.L.K.E.R."),
-                        ("ゴゴ ESECUZIONE ゴゴ", "ITALIAN // JOJO"),
-                        ("== AVRÄTTNING ==", "SWEDISH // MILI"),
-                        ("INT 0x80 ; SYSCALL 60", "x86_64 // LINUX KERNEL"),
-                        ("kill -9 1  # ROOT WIPED", "POSIX // PID 1"),
-                    ];
-                    let v_idx = ((ms / 950) as usize) % exec_variants.len();
-                    let (phrase, tag) = exec_variants[v_idx];
-                    let cy = (canvas.rows / 2) as isize - 2;
-                    if v_idx == 0 {
-                        draw_block_banner(canvas, cy - 1, phrase, Rgb::WHITE, Rgb::CRIMSON, 1);
+                if ms >= 158_790 && ms < 162_230 {
+                    let count_info: (&str, BannerStyle, &str) = if ms < 159_230 {
+                        ("1  EIN", BannerStyle::BlockNeon, "GERMAN")
+                    } else if ms < 159_660 {
+                        ("2  DOS", BannerStyle::CyberSlant, "SPANISH")
+                    } else if ms < 160_080 {
+                        ("3  TROIS", BannerStyle::HollowBevel, "FRENCH")
+                    } else if ms < 160_450 {
+                        ("4  NE", BannerStyle::PlasmaBraille, "KOREAN")
+                    } else if ms < 160_910 {
+                        ("5  FEM", BannerStyle::HatchMatrix, "SWEDISH")
+                    } else if ms < 161_510 {
+                        ("6  LIU", BannerStyle::PlasmaBraille, "MANDARIN")
                     } else {
-                        canvas.draw_text_centered(
-                            cy,
-                            &format!("  {}  ", phrase),
-                            Rgb::hsv((v_idx as f32 * 0.13) % 1.0, 0.7, 1.0),
-                            Some(Rgb::new(32, 0, 12)),
-                            true,
-                        );
-                    }
-                    canvas.draw_text_centered(cy + 4, tag, Rgb::GOLD, Some(Rgb::new(16, 2, 8)), true);
+                        ("EXECUTION", BannerStyle::BlockNeon, "SYSTEM HALT")
+                    };
+                    let cy = (canvas.rows / 2) as isize - 3;
+                    draw_styled_banner(canvas, cy, count_info.0, count_info.1, Rgb::WHITE, Rgb::CRIMSON, 1);
+                    canvas.draw_text_centered(cy + 6, count_info.2, Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
+                } else {
+                    let cy = (canvas.rows / 2) as isize - 2;
+                    let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
+                    draw_exec_multilang_art(canvas, cy, v_idx, ms);
                     canvas.draw_text_centered(info_y, "DEATH NOTE: DELETE!  |  ULTRAKILL P-RANK  |  ANDOR S2", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
                 }
             }
 
             SceneId::AlgebraicLoveEnd => {
-                if ms < 206_850 {
+                if ms < 205_560 {
                     draw_algebraic_heart(canvas, t, beat_pulse, Rgb::CRIMSON, Rgb::CYAN);
                     self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
                     canvas.draw_text_centered(
                         info_y,
-                        "[SRAM 0x7C00] (x²+y²-1)³ = x²y³  |  e^{iπ}+1=0  |  YOU'RE GONNA CARRY THAT WEIGHT",
+                        "[SRAM 0x7C00] (x²+y²-1)³ = x²y³  |  e^{iπ}+1=0  |  SEE YOU SPACE COWBOY",
                         Rgb::GOLD,
                         None,
                         false,
                     );
-                    if ms >= 203_150 {
+                    if ms >= 189_260 && ms < 193_460 {
                         let step = (canvas.cols / 10).max(5);
                         for x in (0..canvas.cols).step_by(step) {
                             for y in 0..canvas.rows {
                                 canvas.put_char(x, y, '│', Rgb::new(80, 100, 140), None, false);
                             }
                         }
-                        glitch = 0.55;
+                        glitch = 0.45;
                     }
+                } else if ms < 206_850 {
+                    draw_danmaku(canvas, t * 2.0, 20, Rgb::WHITE, Rgb::CRIMSON);
+                    draw_styled_banner(
+                        canvas,
+                        (canvas.rows / 2) as isize - 3,
+                        "EXECUTION",
+                        BannerStyle::PlasmaBraille,
+                        Rgb::WHITE,
+                        Rgb::CRIMSON,
+                        1,
+                    );
+                    glitch = 0.9;
                 } else {
                     canvas.clear(Rgb::new(2, 4, 8));
                     let cy = (canvas.rows / 2) as isize - 4;
@@ -684,63 +667,53 @@ impl SceneEngine {
             }
         }
 
-        // Diverse kinetic typography + floating lyric word cloud (avoiding overusing 5x5 blocks!)
-        let words: Vec<&str> = cue.text.split_whitespace().collect();
-        if !words.is_empty()
-            && !(cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_850)
-            && cue.scene != SceneId::ExecutionCount
-        {
-            let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
-            let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
-            let active_idx = ((words.len() as f32 * prog).floor() as usize).min(words.len() - 1);
+        // Exact per-word center ASCII art banner using varied styles (zero overlapping echo clouds!)
+        let show_banner = match cue.scene {
+            SceneId::BootPowerOn => true,
+            SceneId::WorldExecuteDrop => true,
+            SceneId::PolarityTimeTravel if ms >= 50_950 && ms < 54_740 => false,
+            SceneId::TaxonomyOntology => false,
+            SceneId::SoloRhythmShred => false,
+            SceneId::ExecutionCount => false,
+            SceneId::ChallengeIllegal if ms >= 125_330 => false,
+            SceneId::AlgebraicLoveEnd if ms >= 205_560 => false,
+            _ => !cue.words.is_empty() || cue.keyword.is_some(),
+        };
 
-            for (wi, w) in words.iter().enumerate() {
-                if wi > active_idx {
-                    continue;
-                }
-                let wx = ((wi * 19 + 7) % canvas.cols.saturating_sub(14).max(1)) as isize;
-                let wy = (3 + ((wi * 5 + (ms / 900) as usize) % canvas.rows.saturating_sub(9).max(1))) as isize;
-                let wcol = Rgb::hsv(((wi as f32 * 0.17) + t * 0.12) % 1.0, 0.9, 0.95);
-                canvas.draw_text(wx, wy, w, wcol, Some(Rgb::new(4, 6, 14)), wi == active_idx);
-            }
-
-            let show_banner = match cue.scene {
-                SceneId::PolarityTimeTravel if ms >= 51_360 && ms < 55_080 => false,
-                SceneId::SoloRhythmShred => false, // keep osu!std playfield unobstructed
-                _ => true,
-            };
-            if show_banner {
-                let banner_word = if let Some(kw) = cue.keyword {
+        if show_banner {
+            let raw_banner = if let Some((_, _, slot)) = active_word_at(ms) {
+                if slot.emph || cue.keyword.is_none() {
+                    slot.text.trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
+                } else if let Some(kw) = cue.keyword {
                     let since = ms.saturating_sub(cue.start_ms);
-                    if since < 1_700 {
+                    if since > 1_100 {
                         kw
                     } else {
-                        words[active_idx].trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
+                        slot.text.trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
                     }
                 } else {
-                    words[active_idx].trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
-                };
-                if !banner_word.is_empty() {
-                    let banner_y = (canvas.rows / 2) as isize - 3;
-                    let banner_fg = Rgb::hsv((t * 0.25) % 1.0, 0.55, 1.0);
-                    let shift = if beat_pulse > 0.7 { 1 } else { 0 };
-                    // Alternate ASCII art styles across scenes instead of always using 5x5 blocks!
-                    match cue.scene.index() % 3 {
-                        0 => {
-                            let framed = format!("╔══ {} ══╗", banner_word.to_ascii_uppercase());
-                            canvas.draw_text_centered(banner_y + 2, &framed, banner_fg, Some(Rgb::new(8, 10, 22)), true);
-                        }
-                        1 => draw_block_banner(canvas, banner_y, banner_word, banner_fg, col_a.scale(0.75), shift),
-                        _ => {
-                            let cyber = format!("◢◤  {}  ◥◣", banner_word.to_ascii_uppercase());
-                            canvas.draw_text_centered(banner_y + 2, &cyber, banner_fg, Some(Rgb::new(16, 4, 18)), true);
-                        }
-                    }
+                    slot.text
                 }
+            } else {
+                cue.keyword.unwrap_or("")
+            };
+
+            if !raw_banner.is_empty() {
+                let banner_y = (canvas.rows / 2) as isize - 2;
+                let banner_fg = Rgb::hsv((t * 0.25) % 1.0, 0.58, 1.0);
+                let shift = if beat_pulse > 0.72 { 1 } else { 0 };
+                let style = match (cue.scene.index() + (cue.start_ms / 1500) as usize) % 5 {
+                    0 => BannerStyle::BlockNeon,
+                    1 => BannerStyle::CyberSlant,
+                    2 => BannerStyle::HollowBevel,
+                    3 => BannerStyle::PlasmaBraille,
+                    _ => BannerStyle::HatchMatrix,
+                };
+                draw_styled_banner(canvas, banner_y, raw_banner, style, banner_fg, col_a.scale(0.8), shift);
             }
         }
 
-        if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 203_150 && ms < 206_850 {
+        if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 190_240 && ms < 193_460 {
             canvas.draw_text_centered(
                 (canvas.rows / 2) as isize + 4,
                 "SEE YOU SPACE COWBOY...  //  HELLO, FRIEND",

@@ -276,7 +276,7 @@ pub struct TimedPhoneme {
 
 /// Compile a LyricCue into timed Vocaloid singing phonemes mapped onto the D-minor melody
 pub fn cue_phoneme_plan(cue: &LyricCue) -> Vec<TimedPhoneme> {
-    if cue.text.starts_with('[') {
+    if cue.text.is_empty() || cue.text.starts_with('[') {
         return Vec::new();
     }
     let mut seq = Vec::new();
@@ -301,13 +301,13 @@ pub fn cue_phoneme_plan(cue: &LyricCue) -> Vec<TimedPhoneme> {
         SceneId::PolarityTimeTravel => &[392.00, 440.00, 523.25, 466.16, 440.00, 392.00, 349.23, 329.63],
         SceneId::ChorusOne => &[440.00, 523.25, 587.33, 659.25, 587.33, 523.25, 466.16, 440.00],
         SceneId::TaxonomyOntology => &[392.00, 440.00, 466.16, 440.00, 392.00, 349.23, 329.63],
-        SceneId::ToggleTrance => &[440.00, 466.16, 587.33, 523.25, 466.16, 440.00],
+        SceneId::SoloRhythmShred => &[440.00, 466.16, 587.33, 523.25, 466.16, 440.00],
         SceneId::VibrationComplete => &[440.00, 523.25, 659.25, 587.33, 523.25, 440.00],
         SceneId::YouHaveLeft => &[349.23, 329.63, 293.66, 261.63],
         SceneId::ChallengeIllegal => &[466.16, 523.25, 587.33, 659.25, 587.33, 523.25],
         SceneId::ExecutionCount => &[659.25, 587.33, 659.25, 698.46, 659.25, 523.25, 440.00],
         SceneId::AlgebraicLoveEnd => &[440.00, 466.16, 523.25, 466.16, 440.00, 392.00, 349.23],
-        SceneId::SoloRhythmShred => &[440.00],
+        SceneId::ToggleTrance => &[440.00],
     };
 
     let total_dur = ((cue.end_ms.saturating_sub(cue.start_ms)) as f64 / 1000.0).max(0.25);

@@ -176,30 +176,173 @@ fn auto_discover_audio() -> Option<PathBuf> {
     None
 }
 
-/// Draw floating borderless karaoke lyrics (no progress bar, no reference bar!)
-fn overlay_floating_lyrics(canvas: &mut Canvas, ms: u64, cue: &LyricCue) {
-    if canvas.rows < 4 {
+/// Non-linear glitching progress bar + moment-reactive telemetry along the bottom row (no plain lyrics!)
+fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame: u64) {
+    if canvas.rows < 4 || canvas.cols < 28 {
         return;
     }
+    let y = canvas.rows.saturating_sub(1) as isize;
     let cols = canvas.cols;
-    let lyric_y = canvas.rows.saturating_sub(1) as isize;
+    let t = ms as f32 / 1000.0;
+    let lin = (ms as f32 / TRACK_DURATION_MS as f32).clamp(0.0, 1.0);
+    let beat_f = t * (lyrics::BPM / 60.0);
+    let beat_pulse = (1.0 - beat_f.fract() * 2.2).max(0.0);
 
-    let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
-    let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
-    let words: Vec<&str> = cue.text.split_whitespace().collect();
-    let lit_words = ((words.len() as f32 * (prog * 1.15 + 0.1)).ceil() as usize).min(words.len());
-    let total_chars = cue.text.chars().count();
-    let mut x = (cols as isize - total_chars as isize) / 2;
+    // Non-linear temporal curve tailored to each moment of the song
+    let warped = match cue.scene {
+        SceneId::BootPowerOn => lin.powf(0.55) * 0.25 + (t * 3.0).sin().abs() * 0.04,
+        SceneId::WorldExecuteDrop => (lin * 1.4 + beat_pulse * 0.14).clamp(0.0, 1.0),
+        SceneId::GeometryDim | SceneId::SineAndLimits => {
+            (lin + 0.11 * (t * 2.3).sin() + 0.05 * (t * 7.1).cos()).clamp(0.0, 1.0)
+        }
+        SceneId::PolarityTimeTravel => {
+            // Rewinds backwards toward B.C. on AD <-> BC!
+            if ms >= 50_950 && ms < 54_740 {
+                (0.55 - 0.48 * ((ms - 50_950) as f32 / 3790.0)).clamp(0.04, 0.96)
+            } else {
+                (lin + 0.18 * (t * 4.7).sin()).clamp(0.02, 0.98)
+            }
+        }
+        SceneId::ChorusOne => (lin + 0.15 * beat_pulse + 0.08 * (t * 9.0).sin()).clamp(0.0, 1.0),
+        SceneId::TaxonomyOntology => (lin + 0.09 * (t * 5.2).sin()).clamp(0.0, 1.0),
+        SceneId::SoloRhythmShred => (0.45 + 0.45 * (beat_f * 0.5).sin().abs()).clamp(0.05, 0.98),
+        SceneId::VibrationComplete => (0.5 + 0.45 * (t * 11.0).cos() * (1.0 - beat_f.fract())).clamp(0.05, 1.0),
+        SceneId::YouHaveLeft => {
+            // Frozen starvation / stutter near zero
+            if (ms / 480) % 3 == 0 { 0.03 } else { 0.12 + 0.03 * (t * 2.0).sin() }
+        }
+        SceneId::ChallengeIllegal => {
+            if ms >= 125_330 {
+                1.0 - ((frame % 11) as f32 * 0.07)
+            } else {
+                (lin - ((ms / 240) % 4) as f32 * 0.06).clamp(0.05, 1.0)
+            }
+        }
+        SceneId::ToggleTrance => (0.2 + 0.78 * ((t * 6.5).sin() * 0.5 + 0.5)).clamp(0.0, 1.0),
+        SceneId::ExecutionCount => {
+            // Violent dual-head fracture spikes
+            if (frame / 2) % 3 == 0 { 1.0 } else { ((frame * 37) % 100) as f32 / 100.0 }
+        }
+        SceneId::AlgebraicLoveEnd => {
+            if ms >= 206_850 {
+                0.0
+            } else if ms >= 193_460 {
+                (1.0 - (ms - 193_460) as f32 / 12_100.0).clamp(0.0, 1.0)
+            } else {
+                (0.5 + 0.48 * (1.0 - (t * 1.3).sin().abs()).powf(2.0)).clamp(0.0, 1.0)
+            }
+        }
+    };
 
-    for (idx, word) in words.iter().enumerate() {
-        let fg = if idx < lit_words {
-            Rgb::hsv(((idx as f32 * 0.14) + (ms as f32 / 4000.0)) % 1.0, 0.45, 1.0)
-        } else {
-            Rgb::new(125, 145, 180)
-        };
-        canvas.draw_text(x, lyric_y, word, fg, Some(Rgb::new(4, 6, 14)), idx < lit_words);
-        x += word.chars().count() as isize + 1;
+    let base_tag = match cue.scene {
+        SceneId::BootPowerOn => "[0x01//WIRED:BOOT]",
+        SceneId::WorldExecuteDrop => "[EXECUTE(ME);]",
+        SceneId::GeometryDim => "[DIM::R^4⇄S¹]",
+        SceneId::SineAndLimits => "[LIM::ζ(∞)]",
+        SceneId::PolarityTimeTravel => {
+            if ms >= 50_950 && ms < 54_740 { "[617AD⇄3691BC]" } else { "[AC⇄DC::FLUX]" }
+        }
+        SceneId::ChorusOne => {
+            if ms >= 66_170 && ms < 70_020 { "[BAD_APPLE!!]" } else { "[SIM::DANMAKU]" }
+        }
+        SceneId::TaxonomyOntology => "[|ψ⟩::ONTOLOGY]",
+        SceneId::SoloRhythmShred => "[OSU!::130BPM]",
+        SceneId::VibrationComplete => "[CHLADNI::BLOCH]",
+        SceneId::YouHaveLeft => "[ENOENT::YOU.CHR]",
+        SceneId::ChallengeIllegal => {
+            if ms >= 125_330 { "[STOP:0x000000ED]" } else { "[GC::GOMMAGE]" }
+        }
+        SceneId::ToggleTrance => "[SOLO::RK4_CHAOS]",
+        SceneId::ExecutionCount => "[RM_-RF_/*::KILL]",
+        SceneId::AlgebraicLoveEnd => {
+            if ms >= 206_850 { "[0x7C00::NO_OS]" } else { "[(x²+y²-1)³=x²y³]" }
+        }
+    };
+
+    let tag_col = match cue.scene {
+        SceneId::ChallengeIllegal | SceneId::ExecutionCount => Rgb::CRIMSON,
+        SceneId::YouHaveLeft => Rgb::new(130, 155, 195),
+        SceneId::SoloRhythmShred => Rgb::CYAN,
+        SceneId::BootPowerOn => Rgb::MATRIX_GREEN,
+        _ => Rgb::GOLD,
+    };
+
+    // Subtle glitch character jitter on label during high-chaos scenes
+    let mut tag = base_tag.to_string();
+    if matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount) && (frame % 4 == 0) {
+        tag = tag.replace('E', "3").replace('O', "0").replace('I', "!");
     }
+
+    let time_readout = if cue.scene == SceneId::PolarityTimeTravel && ms >= 50_950 && ms < 54_740 {
+        if (ms / 180) % 2 == 0 { " 0617AD" } else { " 3691BC" }
+    } else if cue.scene == SceneId::ExecutionCount {
+        if (frame / 3) % 2 == 0 { " 0xDEAD" } else { " -SIGKILL" }
+    } else if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_850 {
+        " HALT"
+    } else {
+        " SYNC"
+    };
+    let clock = if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_850 {
+        "--:--.---".to_string()
+    } else {
+        format!("{:02}:{:02}.{:01}{}", (ms / 60000), (ms / 1000) % 60, (ms / 100) % 10, time_readout)
+    };
+
+    let left_len = tag.chars().count();
+    let right_len = clock.chars().count();
+    let bar_w = cols.saturating_sub(left_len + right_len + 4);
+
+    canvas.draw_text(1, y, &tag, tag_col, Some(Rgb::new(5, 7, 14)), true);
+    if bar_w >= 6 {
+        let bx = (left_len + 2) as isize;
+        let fill = (bar_w as f32 * warped).round() as usize;
+        let glitch_glyphs = ['█', '▓', '▒', '░', '▀', '▄', '╳'];
+        let mut rng = frame.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ ms;
+        let invert_dir = cue.scene == SceneId::PolarityTimeTravel && ms >= 50_950 && ms < 54_740;
+        let chaotic = matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount | SceneId::ToggleTrance);
+
+        for i in 0..bar_w {
+            rng ^= rng << 13;
+            rng ^= rng >> 7;
+            rng ^= rng << 17;
+            let pos = if invert_dir { bar_w - 1 - i } else { i };
+            let active = if chaotic {
+                let jitter = ((rng % 5) as isize) - 2;
+                (i as isize) < (fill as isize + jitter)
+            } else {
+                pos < fill
+            };
+
+            let ch = if active {
+                if chaotic && (rng % 5 == 0) {
+                    glitch_glyphs[(rng as usize) % glitch_glyphs.len()]
+                } else if (pos + (frame as usize / 2)) % 9 == 0 {
+                    '▓'
+                } else {
+                    '█'
+                }
+            } else if chaotic && (rng % 19 == 0) {
+                '░'
+            } else {
+                '·'
+            };
+
+            let fg = if active {
+                Rgb::hsv(((i as f32 / bar_w as f32) * 0.65 + (t * 0.25)) % 1.0, 0.85, 1.0)
+            } else {
+                Rgb::new(45, 58, 82)
+            };
+            canvas.put_char(bx as usize + i, y as usize, ch, fg, Some(Rgb::new(4, 6, 13)), active);
+        }
+    }
+    canvas.draw_text(
+        cols.saturating_sub(right_len + 1) as isize,
+        y,
+        &clock,
+        Rgb::WHITE,
+        Some(Rgb::new(5, 7, 14)),
+        true,
+    );
 }
 
 fn main() -> io::Result<()> {
@@ -250,7 +393,7 @@ fn main() -> io::Result<()> {
             sandbox.update_to(ms);
             engine.update_and_render(&mut canvas, ms, 0.016, f, cue);
             sandbox.render_overlay(&mut canvas, ms);
-            overlay_floating_lyrics(&mut canvas, ms, cue);
+            render_bottom_glitch_bar(&mut canvas, ms, cue, f);
             out.clear();
             canvas.render_into(&mut out, 0, 0);
         }
@@ -337,7 +480,7 @@ fn main() -> io::Result<()> {
             }
             engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
             sandbox.render_overlay(&mut canvas, song_ms);
-            overlay_floating_lyrics(&mut canvas, song_ms, cue);
+            render_bottom_glitch_bar(&mut canvas, song_ms, cue, frame_idx);
 
             frame_buf.clear();
             frame_buf.push_str("\x1b[?2026h");
@@ -405,7 +548,7 @@ mod tests {
             sandbox.update_to(ms);
             engine.update_and_render(&mut canvas, ms, 0.016, idx as u64, cue);
             sandbox.render_overlay(&mut canvas, ms);
-            overlay_floating_lyrics(&mut canvas, ms, cue);
+            render_bottom_glitch_bar(&mut canvas, ms, cue, idx as u64);
             out.clear();
             canvas.render_into(&mut out, 0, 0);
             assert!(!out.is_empty());

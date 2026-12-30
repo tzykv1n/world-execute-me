@@ -131,14 +131,14 @@ impl ThemeDirector {
         }
 
         // 1. Deliberate Desktop Theme Choreography (Bad Apple!!, Illegal Arguments, Ein..Liu)
-        let bad_apple_ch1 = scene == SceneId::ChorusOne && ms >= 66_400 && ms < 70_400;
+        let bad_apple_ch1 = scene == SceneId::ChorusOne && ms >= 66_170 && ms < 70_020;
         let desktop_light_now = bad_apple_ch1
-            || (scene == SceneId::ChallengeIllegal && ms >= 158_500 && ms < 162_540)
-            || (scene == SceneId::ExecutionCount && ms >= 173_610 && ms < 177_310);
+            || (scene == SceneId::ChallengeIllegal && ms >= 128_420 && ms < 133_900)
+            || (scene == SceneId::ExecutionCount && ms >= 158_790 && ms < 162_230);
         self.set_desktop_light(desktop_light_now);
 
         // 2. Fast, silky per-scene Terminal OSC 10/11/12 colors
-        if bad_apple_ch1 || (scene == SceneId::ExecutionCount && ms < 173_610 && ((ms / 750) % 4 == 2)) {
+        if bad_apple_ch1 || (scene == SceneId::ExecutionCount && ms < 158_790 && ((ms / 750) % 4 == 2)) {
             let flip_light = (ms / 460) % 2 == 0;
             if flip_light {
                 self.set_terminal_colors("#f2f4f8", "#06060a", "#ff2a6d");
@@ -154,18 +154,18 @@ impl ThemeDirector {
                 }
                 SceneId::PolarityTimeTravel => self.set_terminal_colors("#100904", "#ffd166", "#ffd166"),
                 SceneId::ChorusOne => self.set_terminal_colors("#0a0512", "#f5f5ff", "#ff2a6d"),
-                SceneId::SoloRhythmShred => self.set_terminal_colors("#060814", "#00f5d4", "#ffd166"),
                 SceneId::TaxonomyOntology => self.set_terminal_colors("#050c0e", "#95f9c3", "#9d4edd"),
-                SceneId::ToggleTrance => self.set_terminal_colors("#0d0418", "#f3b8ff", "#ff2a6d"),
+                SceneId::SoloRhythmShred => self.set_terminal_colors("#060814", "#00f5d4", "#ffd166"),
                 SceneId::VibrationComplete => self.set_terminal_colors("#040a14", "#00f5d4", "#ffd166"),
                 SceneId::YouHaveLeft => self.set_terminal_colors("#030408", "#7890b0", "#ff2a6d"),
                 SceneId::ChallengeIllegal => {
-                    if ms >= 155_150 && (ms / 700) % 3 == 0 {
+                    if ms >= 125_330 && (ms / 700) % 3 == 0 {
                         self.set_terminal_colors("#001880", "#ffffff", "#ffd166");
                     } else {
                         self.set_terminal_colors("#180308", "#ff5c8a", "#ffd166");
                     }
                 }
+                SceneId::ToggleTrance => self.set_terminal_colors("#0d0418", "#f3b8ff", "#ff2a6d"),
                 SceneId::ExecutionCount => self.set_terminal_colors("#220208", "#ff2a6d", "#ffffff"),
                 SceneId::AlgebraicLoveEnd => {
                     if ms >= 206_850 {

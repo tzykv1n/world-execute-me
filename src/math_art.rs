@@ -1,4 +1,5 @@
 use crate::canvas::{Canvas, Rgb};
+use crate::lyrics::words_in_window;
 
 pub const GOL_W: usize = 64;
 pub const GOL_H: usize = 36;
@@ -581,38 +582,84 @@ pub fn draw_hollow_purple(canvas: &mut Canvas, t: f32) {
 }
 
 /// Real osu! Standard Autoplay Gameplay: Hit Circles, Approach Circles, Bezier Sliders, Cursor Trail, 300 Bursts & Score (727 WYSI!)
-pub fn draw_osu_gameplay(canvas: &mut Canvas, t: f32, bpm: f32) {
+fn osu_digit_3x5(d: char) -> [&'static str; 5] {
+    match d {
+        '0' => ["###", "# #", "# #", "# #", "###"],
+        '1' => [" # ", "## ", " # ", " # ", "###"],
+        '2' => ["###", "  #", "###", "#  ", "###"],
+        '3' => ["###", "  #", "###", "  #", "###"],
+        '4' => ["# #", "# #", "###", "  #", "  #"],
+        '5' => ["###", "#  ", "###", "  #", "###"],
+        '6' => ["###", "#  ", "###", "# #", "###"],
+        '7' => ["###", "  #", "  #", " # ", " # "],
+        '8' => ["###", "# #", "###", "# #", "###"],
+        '9' => ["###", "# #", "###", "  #", "###"],
+        'x' | 'X' => ["# #", "# #", " # ", "# #", "# #"],
+        _ => ["   ", "   ", "   ", "   ", "   "],
+    }
+}
+
+/// Draw crisp BIG osu! sub-pixel number centered at (cx, cy)
+fn draw_osu_big_number(canvas: &mut Canvas, cx: f32, cy: f32, text: &str, px_scale: f32, col: Rgb) {
+    let chars: Vec<char> = text.chars().collect();
+    let gw = 3.0 * px_scale;
+    let gap = px_scale * 0.9;
+    let total_w = chars.len() as f32 * (gw + gap) - gap;
+    let total_h = 5.0 * px_scale;
+    let start_x = cx - total_w * 0.5;
+    let start_y = cy - total_h * 0.5;
+    for (ci, ch) in chars.iter().enumerate() {
+        let bmp = osu_digit_3x5(*ch);
+        let gx = start_x + ci as f32 * (gw + gap);
+        for (ry, row) in bmp.iter().enumerate() {
+            for (rx, c) in row.chars().enumerate() {
+                if c == '#' {
+                    let px = gx + rx as f32 * px_scale;
+                    let py = start_y + ry as f32 * px_scale;
+                    canvas.fill_rect(px + 1.0, py + 1.0, px_scale, px_scale, Rgb::BLACK);
+                    canvas.fill_rect(px, py, px_scale, px_scale, col);
+                }
+            }
+        }
+    }
+}
+
+/// Smoothly animated osu!std gameplay (upper/side field) + BIG osu! numbers + falling flashing piano-tile lyrics (middle -> bottom)
+pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     let pw = canvas.px_w as f32;
     let ph = canvas.px_h as f32;
     let beat_f = t * (bpm / 60.0);
     let cur_beat = beat_f.floor() as i64;
     let beat_frac = beat_f.fract();
 
-    // Deterministic artistic jump pattern across playfield
+    // Smooth artistic jump pattern keeping the center piano-tile lane open
     let pos_for = |idx: i64| -> (f32, f32) {
         let f = idx as f32;
-        let nx = 0.5 + 0.33 * (f * 1.15).sin() + 0.08 * (f * 2.7).cos();
-        let ny = 0.5 + 0.28 * (f * 1.75).cos() + 0.07 * (f * 0.8).sin();
+        let side = if idx % 2 == 0 { -1.0 } else { 1.0 };
+        let nx = 0.5 + side * (0.24 + 0.14 * (f * 1.13).sin().abs());
+        let ny = 0.36 + 0.20 * (f * 1.67).cos() + 0.06 * (f * 0.7).sin();
         (nx * pw, ny * ph)
     };
 
-    let circle_r = (ph * 0.11).clamp(6.0, 15.0);
+    let circle_r = (ph * 0.125).clamp(8.5, 19.0);
     let cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::GOLD, Rgb::VIOLET];
 
-    // Draw curved slider between cur_beat and cur_beat + 1 on even beats
+    // Smooth glowing slider curve on alternating measures
     if cur_beat % 4 == 2 {
         let (x0, y0) = pos_for(cur_beat);
         let (x2, y2) = pos_for(cur_beat + 1);
         let mx = (x0 + x2) * 0.5;
-        let my = (y0 + y2) * 0.5 - ph * 0.16;
+        let my = (y0 + y2) * 0.5 - ph * 0.14;
         let mut prev: Option<(f32, f32)> = None;
-        for s in 0..=24 {
-            let u = s as f32 / 24.0;
+        for s in 0..=28 {
+            let u = s as f32 / 28.0;
             let iu = 1.0 - u;
             let bx = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
             let by = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
             if let Some((lx, ly)) = prev {
-                canvas.draw_line(lx, ly, bx, by, Rgb::new(140, 190, 255));
+                canvas.draw_line(lx, ly - 1.5, bx, by - 1.5, Rgb::new(110, 175, 255));
+                canvas.draw_line(lx, ly, bx, by, Rgb::WHITE);
+                canvas.draw_line(lx, ly + 1.5, bx, by + 1.5, Rgb::new(110, 175, 255));
             }
             prev = Some((bx, by));
         }
@@ -620,95 +667,183 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, t: f32, bpm: f32) {
         let iu = 1.0 - u;
         let ball_x = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
         let ball_y = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
-        canvas.draw_circle(ball_x, ball_y, circle_r * 0.85, Rgb::WHITE);
+        canvas.draw_circle(ball_x, ball_y, circle_r * 0.92, Rgb::WHITE);
+        canvas.draw_circle(ball_x, ball_y, circle_r * 0.72, Rgb::CYAN);
     }
 
-    // Draw upcoming 4 hit circles with shrinking approach circles
+    // Upcoming 4 hit circles with large crisp rings + BIG sub-pixel osu! numbers
     for offset in (0..4i64).rev() {
         let idx = cur_beat + offset;
         let (hx, hy) = pos_for(idx);
-        let time_until = (idx as f32) - beat_f; // 0.0 -> 3.0 beats
+        let time_until = (idx as f32) - beat_f;
         let col = cols[(idx.rem_euclid(4)) as usize];
 
         if offset > 0 {
             let (nx, ny) = pos_for(idx - 1);
-            canvas.draw_line(nx, ny, hx, hy, col.scale(0.28));
+            // Dotted follow-point line
+            for step in 1..6 {
+                let u = step as f32 / 6.0;
+                canvas.plot_glow(nx + (hx - nx) * u, ny + (hy - ny) * u, col.scale(0.55));
+            }
         }
 
-        // Outer white ring + inner colored ring
+        // Filled translucent body rings
         canvas.draw_circle(hx, hy, circle_r, Rgb::WHITE);
-        canvas.draw_circle(hx, hy, circle_r * 0.78, col);
+        canvas.draw_circle(hx, hy, circle_r * 0.88, Rgb::WHITE);
+        canvas.draw_circle(hx, hy, circle_r * 0.74, col);
+        canvas.draw_circle(hx, hy, circle_r * 0.56, col.scale(0.6));
 
-        // Approach circle shrinking from 2.6x down to 1.0x
+        // Smooth shrinking approach circle
         if time_until >= -0.05 {
-            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.72);
-            canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.5));
+            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.68);
+            canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.65));
         }
 
-        // Combo number inside circle
-        let num_str = format!("{}", (idx.rem_euclid(8)) + 1);
-        canvas.draw_text((hx / 2.0) as isize, (hy / 4.0) as isize, &num_str, Rgb::WHITE, None, true);
+        // BIG osu! hit number rendered right inside the circle!
+        let num_str = format!("{}", (idx.rem_euclid(9)) + 1);
+        let num_scale = (circle_r * 0.24).clamp(1.6, 3.0);
+        draw_osu_big_number(canvas, hx, hy, &num_str, num_scale, Rgb::WHITE);
     }
 
-    // Hit burst & "300" popup on the just-hit circle (cur_beat)
+    // Smooth hit shockwave + BIG "300" popup on the struck circle
     let (hit_x, hit_y) = pos_for(cur_beat);
     if beat_frac < 0.45 {
-        let burst_r = circle_r * (1.0 + beat_frac * 2.4);
-        canvas.draw_circle(hit_x, hit_y, burst_r, Rgb::GOLD.scale(1.0 - beat_frac * 2.0));
-        canvas.draw_text(
-            (hit_x / 2.0) as isize - 1,
-            (hit_y / 4.0) as isize - 1,
-            "300",
-            Rgb::CYAN,
-            Some(Rgb::new(4, 6, 14)),
-            true,
-        );
+        let burst_r = circle_r * (1.05 + beat_frac * 2.6);
+        let fade = 1.0 - (beat_frac / 0.45);
+        canvas.draw_circle(hit_x, hit_y, burst_r, Rgb::GOLD.scale(fade));
+        canvas.draw_circle(hit_x, hit_y, burst_r * 0.85, Rgb::WHITE.scale(fade * 0.7));
+        draw_osu_big_number(canvas, hit_x, hit_y - burst_r * 0.5, "300", 1.5, Rgb::CYAN.lerp(Rgb::WHITE, fade));
     }
 
-    // Smooth Autoplay Cursor + 14-sample glowing trail
+    // Smooth Autoplay Cursor + glowing rainbow trail
     let cursor_pos = |bf: f32| -> (f32, f32) {
         let b0 = bf.floor() as i64;
         let f = bf.fract();
         let ease = f * f * (3.0 - 2.0 * f);
         let (x0, y0) = pos_for(b0);
         let (x1, y1) = pos_for(b0 + 1);
-        let arc = (f * std::f32::consts::PI).sin() * ph * 0.06;
+        let arc = (f * std::f32::consts::PI).sin() * ph * 0.05;
         (x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease - arc)
     };
     let mut prev_c: Option<(f32, f32)> = None;
-    for k in 0..14 {
-        let p = cursor_pos(beat_f - k as f32 * 0.045);
-        let fade = 1.0 - k as f32 / 14.0;
-        let c = Rgb::hsv(((t * 0.5) + k as f32 * 0.05) % 1.0, 0.9, fade);
+    for k in 0..16 {
+        let p = cursor_pos(beat_f - k as f32 * 0.04);
+        let fade = 1.0 - k as f32 / 16.0;
+        let c = Rgb::hsv(((t * 0.55) + k as f32 * 0.05) % 1.0, 0.92, fade);
         if let Some((lx, ly)) = prev_c {
             canvas.draw_line(lx, ly, p.0, p.1, c);
         }
         prev_c = Some(p);
     }
     let (cx, cy) = cursor_pos(beat_f);
-    canvas.draw_circle(cx, cy, 3.2, Rgb::WHITE);
+    canvas.draw_circle(cx, cy, 3.6, Rgb::WHITE);
     canvas.plot_glow(cx, cy, Rgb::GOLD);
 
-    // osu! HUD corners (Combo + WYSI 727 Score + Accuracy)
-    let combo = (cur_beat.max(0) as u64) + 127;
-    let score = 727_000u64 + (combo * 300) % 999;
-    canvas.draw_text(
-        2,
-        canvas.rows.saturating_sub(6) as isize,
-        &format!("{}x", combo),
-        Rgb::WHITE,
-        Some(Rgb::new(6, 8, 16)),
-        true,
-    );
-    let score_str = format!("{:08}  99.72% [SS]", score);
-    canvas.draw_text(
-        canvas.cols.saturating_sub(score_str.len() + 2) as isize,
-        1,
-        &score_str,
-        Rgb::GOLD,
-        Some(Rgb::new(6, 8, 16)),
-        true,
-    );
+    // Big clean combo counter only (removed small text clutter!)
+    let combo = (cur_beat.max(0) as u64) + 700;
+    let combo_str = format!("{}x", combo);
+    draw_osu_big_number(canvas, pw * 0.12, ph * 0.84, &combo_str, 1.8, Rgb::WHITE);
+
+    // -------------------------------------------------------------------------
+    // FALLING FLASHING PIANO-TILE LYRICS (Middle -> Bottom Receptor ONLY!)
+    // -------------------------------------------------------------------------
+    if canvas.rows >= 14 && canvas.cols >= 48 {
+        let num_lanes = 4usize;
+        let lane_w = 11usize.min((canvas.cols - 8) / num_lanes);
+        let total_lane_w = lane_w * num_lanes + (num_lanes - 1);
+        let board_x0 = (canvas.cols - total_lane_w) / 2;
+        let mid_y = (canvas.rows / 2).saturating_sub(1);
+        let receptor_y = canvas.rows.saturating_sub(2);
+        let travel_rows = receptor_y.saturating_sub(mid_y).max(3) as f32;
+
+        // Draw subtle vertical lane guides
+        for l in 0..=num_lanes {
+            let rx = board_x0 + l * (lane_w + 1);
+            if rx > 0 && rx <= canvas.cols {
+                let gx = rx.saturating_sub(1);
+                for y in mid_y..receptor_y {
+                    canvas.put_char(gx, y, '│', Rgb::new(42, 58, 92), Some(Rgb::new(4, 6, 14)), false);
+                }
+            }
+        }
+
+        let lead_ms = 1_350.0f32;
+        let slots = words_in_window(ms.saturating_sub(220), ms + lead_ms as u64);
+        let mut lane_flash = [false; 4];
+
+        for (_cue, slot) in slots {
+            let lane = ((slot.start_ms / 190) as usize) % num_lanes;
+            let lx = board_x0 + lane * (lane_w + 1);
+            let dt_to_hit = slot.start_ms as f32 - ms as f32;
+            let frac = (1.0 - (dt_to_hit / lead_ms)).clamp(0.0, 1.05);
+            let tile_y = (mid_y as f32 + frac * travel_rows).round() as isize;
+            let hitting = dt_to_hit <= 90.0 && dt_to_hit >= -190.0;
+            if hitting {
+                lane_flash[lane] = true;
+            }
+
+            let lane_col = match lane {
+                0 => Rgb::CYAN,
+                1 => Rgb::WHITE,
+                2 => Rgb::GOLD,
+                _ => Rgb::CRIMSON,
+            };
+            let tile_bg = if hitting {
+                if (ms / 60) % 2 == 0 { Rgb::WHITE } else { lane_col }
+            } else {
+                lane_col.scale(0.32)
+            };
+            let tile_fg = if hitting { Rgb::new(4, 6, 12) } else { Rgb::WHITE };
+
+            // Format word centered inside a solid piano key tile
+            let mut label: String = slot.text.chars().take(lane_w).collect();
+            while label.chars().count() < lane_w {
+                let pad_left = (lane_w - label.chars().count()) % 2 == 0;
+                if pad_left {
+                    label.insert(0, ' ');
+                } else {
+                    label.push(' ');
+                }
+            }
+            if tile_y >= mid_y as isize && tile_y <= receptor_y as isize {
+                canvas.draw_text(lx as isize, tile_y, &label, tile_fg, Some(tile_bg), true);
+            }
+            // Add trailing tail glow one row above hitting tile
+            if hitting && tile_y - 1 >= mid_y as isize {
+                let flash_bar = "▀".repeat(lane_w);
+                canvas.draw_text(lx as isize, tile_y - 1, &flash_bar, lane_col, None, true);
+            }
+        }
+
+        // Draw flashing piano key receptors at receptor_y (bottom above glitch bar)
+        for lane in 0..num_lanes {
+            let lx = board_x0 + lane * (lane_w + 1);
+            let flash = lane_flash[lane];
+            let lcol = match lane {
+                0 => Rgb::CYAN,
+                1 => Rgb::VIOLET,
+                2 => Rgb::GOLD,
+                _ => Rgb::CRIMSON,
+            };
+            let rec_fg = if flash { Rgb::new(4, 6, 14) } else { lcol };
+            let rec_bg = if flash { Rgb::WHITE } else { Rgb::new(10, 14, 26) };
+            let key_label = match lane {
+                0 => "[ D ]",
+                1 => "[ F ]",
+                2 => "[ J ]",
+                _ => "[ K ]",
+            };
+            let mut box_s = "═".repeat(lane_w);
+            if lane_w >= 5 && !flash {
+                let pad = (lane_w - 5) / 2;
+                box_s = format!("{}{}{}", "─".repeat(pad), key_label, "─".repeat(lane_w - 5 - pad));
+            } else if flash {
+                let pad = (lane_w.saturating_sub(3)) / 2;
+                box_s = format!("{}300{}", "█".repeat(pad), "█".repeat(lane_w.saturating_sub(3 + pad)));
+            }
+            canvas.draw_text(lx as isize, receptor_y as isize, &box_s, rec_fg, Some(rec_bg), flash);
+        }
+    }
 }
 
 /// 16-Harmonic Fourier Series Epicycle Butterfly/Star Curve
