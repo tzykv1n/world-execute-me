@@ -41,7 +41,8 @@ impl Phoneme {
     }
 
     pub fn formants(self) -> ((f32, f32, f32), (f32, f32, f32)) {
-        match self {
+        // Female vocal tract scaling (~1.18x F1/F2/F3) for bright Vocaloid timbre
+        let (a, b) = match self {
             Phoneme::AA => ((730.0, 1090.0, 2440.0), (730.0, 1090.0, 2440.0)),
             Phoneme::AE => ((660.0, 1720.0, 2410.0), (660.0, 1720.0, 2410.0)),
             Phoneme::AH => ((560.0, 1220.0, 2450.0), (560.0, 1220.0, 2450.0)),
@@ -64,7 +65,11 @@ impl Phoneme {
             Phoneme::W => ((310.0, 760.0, 2200.0), (310.0, 760.0, 2200.0)),
             Phoneme::Y => ((290.0, 2250.0, 2950.0), (290.0, 2250.0, 2950.0)),
             _ => ((500.0, 1500.0, 2500.0), (500.0, 1500.0, 2500.0)),
-        }
+        };
+        (
+            (a.0 * 1.18, a.1 * 1.18, a.2 * 1.15),
+            (b.0 * 1.18, b.1 * 1.18, b.2 * 1.15),
+        )
     }
 
     pub fn rel_dur(self) -> f32 {
@@ -286,23 +291,23 @@ pub fn cue_phoneme_plan(cue: &LyricCue) -> Vec<TimedPhoneme> {
         return Vec::new();
     }
 
-    // D-minor vocal contour per section (in Hz, clear alto/mezzo range 261-494 Hz so F1/F2 formants resolve cleanly!)
+    // D-minor female soprano/mezzo contour (349-698 Hz, matching female F1/F2 scale)
     let contour: &[f32] = match cue.scene {
-        SceneId::BootPowerOn => &[293.66, 329.63, 349.23, 392.00, 349.23, 329.63, 293.66, 349.23],
-        SceneId::WorldExecuteDrop => &[293.66, 349.23, 329.63, 293.66, 261.63, 220.00],
+        SceneId::BootPowerOn => &[392.00, 440.00, 466.16, 523.25, 466.16, 440.00, 392.00, 440.00],
+        SceneId::WorldExecuteDrop => &[440.00, 523.25, 466.16, 440.00, 392.00, 349.23],
         SceneId::GeometryDim | SceneId::SineAndLimits => {
-            &[293.66, 293.66, 329.63, 349.23, 329.63, 293.66, 261.63, 293.66]
+            &[440.00, 440.00, 466.16, 523.25, 466.16, 440.00, 392.00, 440.00]
         }
-        SceneId::PolarityTimeTravel => &[261.63, 293.66, 349.23, 329.63, 293.66, 261.63, 233.08, 220.00],
-        SceneId::ChorusOne => &[293.66, 349.23, 392.00, 440.00, 392.00, 349.23, 329.63, 293.66],
-        SceneId::TaxonomyOntology => &[261.63, 293.66, 329.63, 293.66, 261.63, 233.08, 220.00],
-        SceneId::ToggleTrance => &[293.66, 329.63, 392.00, 349.23, 329.63, 293.66],
-        SceneId::VibrationComplete => &[293.66, 349.23, 440.00, 392.00, 349.23, 293.66],
-        SceneId::YouHaveLeft => &[220.00, 207.65, 196.00, 174.61],
-        SceneId::ChallengeIllegal => &[329.63, 349.23, 392.00, 440.00, 392.00, 349.23],
-        SceneId::ExecutionCount => &[440.00, 392.00, 440.00, 466.16, 440.00, 349.23, 293.66],
-        SceneId::AlgebraicLoveEnd => &[293.66, 329.63, 349.23, 329.63, 293.66, 261.63, 220.00],
-        SceneId::SoloRhythmShred => &[293.66],
+        SceneId::PolarityTimeTravel => &[392.00, 440.00, 523.25, 466.16, 440.00, 392.00, 349.23, 329.63],
+        SceneId::ChorusOne => &[440.00, 523.25, 587.33, 659.25, 587.33, 523.25, 466.16, 440.00],
+        SceneId::TaxonomyOntology => &[392.00, 440.00, 466.16, 440.00, 392.00, 349.23, 329.63],
+        SceneId::ToggleTrance => &[440.00, 466.16, 587.33, 523.25, 466.16, 440.00],
+        SceneId::VibrationComplete => &[440.00, 523.25, 659.25, 587.33, 523.25, 440.00],
+        SceneId::YouHaveLeft => &[349.23, 329.63, 293.66, 261.63],
+        SceneId::ChallengeIllegal => &[466.16, 523.25, 587.33, 659.25, 587.33, 523.25],
+        SceneId::ExecutionCount => &[659.25, 587.33, 659.25, 698.46, 659.25, 523.25, 440.00],
+        SceneId::AlgebraicLoveEnd => &[440.00, 466.16, 523.25, 466.16, 440.00, 392.00, 349.23],
+        SceneId::SoloRhythmShred => &[440.00],
     };
 
     let total_dur = ((cue.end_ms.saturating_sub(cue.start_ms)) as f64 / 1000.0).max(0.25);

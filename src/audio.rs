@@ -383,8 +383,8 @@ impl SynthDsp {
         let high_sibilant = n - self.fricative_lp1;
         let mid_fricative = self.fricative_lp1 - self.fricative_lp2;
 
-        // Smooth Bell envelope so transitions never click/pop
-        let env = (frac * std::f32::consts::PI).sin().powf(0.45);
+        // Continuous voicing envelope (stays full across connected voiced phonemes — no choppy dips!)
+        let env = 1.0f32;
 
         match ph {
             // Soft, non-harsh sibilants & fricatives
