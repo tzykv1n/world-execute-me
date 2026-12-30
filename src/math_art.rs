@@ -995,3 +995,958 @@ pub fn draw_plasma_metaballs(canvas: &mut Canvas, t: f32) {
         }
     }
 }
+
+/// Maurer Rose: r = sin(n * k * d), straight chords linking polar vertices
+pub fn draw_maurer_rose(canvas: &mut Canvas, t: f32, n: f32, d_deg: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.38).min(canvas.px_w as f32 * 0.30);
+    let d_rad = (d_deg + (t * 2.5).sin() * 4.0).to_radians();
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..=180 {
+        let k = i as f32 * d_rad;
+        let r = (n * k).sin() * scale;
+        let x = cx + r * k.cos() * 1.08;
+        let y = cy + r * k.sin() * 0.92;
+        if let Some((lx, ly)) = prev {
+            let col = col_a.lerp(col_b, (i as f32 / 180.0 + t * 0.15).fract());
+            canvas.draw_line(lx, ly, x, y, col.scale(0.8));
+        }
+        prev = Some((x, y));
+    }
+    // Outer envelope rose
+    let mut prev2: Option<(f32, f32)> = None;
+    for i in 0..=240 {
+        let th = (i as f32 / 240.0) * std::f32::consts::TAU;
+        let r = (n * th).sin() * scale;
+        let x = cx + r * th.cos() * 1.08;
+        let y = cy + r * th.sin() * 0.92;
+        if let Some((lx, ly)) = prev2 {
+            canvas.draw_line(lx, ly, x, y, Rgb::WHITE);
+        }
+        prev2 = Some((x, y));
+    }
+}
+
+/// 3D Harmonic Lissajous Knot projected into Braille subpixels
+pub fn draw_lissajous_knot(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let rx = canvas.px_w as f32 * 0.30;
+    let ry = canvas.px_h as f32 * 0.32;
+    let (cr, sr) = ((t * 0.55).cos(), (t * 0.55).sin());
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..=260 {
+        let u = (i as f32 / 260.0) * std::f32::consts::TAU;
+        let x = (3.0 * u + t * 0.8).sin();
+        let y = (4.0 * u).sin();
+        let z = (5.0 * u - t * 0.5).cos();
+        let px_3 = x * cr - z * sr;
+        let pz_3 = x * sr + z * cr;
+        let p = 2.0 / (3.2 - pz_3);
+        let sx = cx + px_3 * p * rx;
+        let sy = cy + y * p * ry;
+        if let Some((lx, ly)) = prev {
+            let c = col_a.lerp(col_b, (i as f32 / 260.0 + t * 0.25).fract());
+            canvas.draw_line(lx, ly, sx, sy, c);
+        }
+        prev = Some((sx, sy));
+    }
+}
+
+/// Aizawa 3D Toroidal Strange Attractor
+pub fn draw_aizawa_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.53;
+    let scale = (canvas.px_h as f32 * 0.24).min(canvas.px_w as f32 * 0.20);
+    let (a, b, c, d, e, f) = (0.95f32, 0.7f32, 0.6f32, 3.5f32, 0.25f32, 0.1f32);
+    let (mut x, mut y, mut z) = (0.1f32, 0.0f32, 0.0f32);
+    let dt = 0.015f32;
+    let (cr, sr) = ((t * 0.45).cos(), (t * 0.45).sin());
+    let mut prev: Option<(f32, f32)> = None;
+    let steps = 850usize;
+    for i in 0..steps {
+        let dx = (z - b) * x - d * y;
+        let dy = d * x + (z - b) * y;
+        let dz = c + a * z - (z * z * z) / 3.0 - (x * x + y * y) * (1.0 + e * z) + f * z * x * x * x;
+        x += dx * dt;
+        y += dy * dt;
+        z += dz * dt;
+        if x.abs() > 8.0 || y.abs() > 8.0 || z.abs() > 8.0 {
+            x = 0.1;
+            y = 0.0;
+            z = 0.0;
+            prev = None;
+            continue;
+        }
+        if i > 30 {
+            let rx = x * cr - y * sr;
+            let sx = cx + rx * scale * 1.15;
+            let sy = cy - (z - 0.65) * scale;
+            if let Some((lx, ly)) = prev {
+                let col = col_a.lerp(col_b, i as f32 / steps as f32);
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// Barnsley Fern IFS Chaos Game fractal
+pub fn draw_barnsley_fern(canvas: &mut Canvas, t: f32, col: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let base_y = canvas.px_h as f32 * 0.90;
+    let scale = (canvas.px_h as f32 * 0.082).max(3.0);
+    let sway = (t * 1.2).sin() * 0.04;
+    let (mut x, mut y) = (0.0f32, 0.0f32);
+    let mut rng = 0xFE12_B4A9_0017u64;
+    for _ in 0..1600 {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        let r = (rng % 100) as u32;
+        let (nx, ny) = if r == 0 {
+            (0.0, 0.16 * y)
+        } else if r < 86 {
+            (0.85 * x + (0.04 + sway) * y, -0.04 * x + 0.85 * y + 1.6)
+        } else if r < 93 {
+            (0.20 * x - 0.26 * y, 0.23 * x + 0.22 * y + 1.6)
+        } else {
+            (-0.15 * x + 0.28 * y, 0.26 * x + 0.24 * y + 0.44)
+        };
+        x = nx;
+        y = ny;
+        let px = cx + x * scale * 1.5;
+        let py = base_y - y * scale;
+        let shade = (0.4 + y * 0.06).clamp(0.35, 1.0);
+        canvas.plot_px(px.round() as i32, py.round() as i32, col.scale(shade));
+    }
+}
+
+/// Heighway Dragon Fractal Curve folding live
+pub fn draw_dragon_curve(canvas: &mut Canvas, t: f32, order: u32, col_a: Rgb, col_b: Rgb) {
+    let segs = 1usize << order.min(10);
+    let mut dir = 0i32; // 0=+x, 1=+y, 2=-x, 3=-y
+    let mut pts = Vec::with_capacity(segs + 1);
+    let (mut x, mut y) = (0.0f32, 0.0f32);
+    pts.push((x, y));
+    for i in 1..=segs {
+        let low = i & i.wrapping_neg();
+        let turn = if (i / (low * 2)) % 2 == 0 { 1 } else { -1 };
+        dir = (dir + turn).rem_euclid(4);
+        match dir {
+            0 => x += 1.0,
+            1 => y += 1.0,
+            2 => x -= 1.0,
+            _ => y -= 1.0,
+        }
+        pts.push((x, y));
+    }
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for &(px, py) in &pts {
+        min_x = min_x.min(px);
+        max_x = max_x.max(px);
+        min_y = min_y.min(py);
+        max_y = max_y.max(py);
+    }
+    let w = (max_x - min_x).max(1.0);
+    let h = (max_y - min_y).max(1.0);
+    let scale = ((canvas.px_w as f32 * 0.65) / w).min((canvas.px_h as f32 * 0.62) / h);
+    let mid_x = (min_x + max_x) * 0.5;
+    let mid_y = (min_y + max_y) * 0.5;
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let (cr, sr) = ((t * 0.35).cos(), (t * 0.35).sin());
+    let draw_count = (((t * 1.4).sin() * 0.5 + 0.55).clamp(0.15, 1.0) * pts.len() as f32) as usize;
+    let mut prev: Option<(f32, f32)> = None;
+    for (i, &(px, py)) in pts.iter().take(draw_count.max(2)).enumerate() {
+        let rx = (px - mid_x) * scale;
+        let ry = (py - mid_y) * scale;
+        let sx = cx + (rx * cr - ry * sr);
+        let sy = cy + (rx * sr + ry * cr) * 0.88;
+        if let Some((lx, ly)) = prev {
+            let c = col_a.lerp(col_b, i as f32 / pts.len() as f32);
+            canvas.draw_line(lx, ly, sx, sy, c);
+        }
+        prev = Some((sx, sy));
+    }
+}
+
+/// Golden-Angle Phyllotaxis Spiral (theta = n * 137.508 deg)
+pub fn draw_phyllotaxis(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let max_r = (canvas.px_h as f32 * 0.42).min(canvas.px_w as f32 * 0.36);
+    let golden = 2.3999632f32; // pi * (3 - sqrt(5))
+    let count = 360usize;
+    let c_step = max_r / (count as f32).sqrt();
+    let spin = t * 0.65;
+    for n in 1..count {
+        let ang = n as f32 * golden + spin;
+        let r = c_step * (n as f32).sqrt() * (1.0 + 0.06 * (t * 3.0 + n as f32 * 0.05).sin());
+        let px = cx + ang.cos() * r * 1.1;
+        let py = cy + ang.sin() * r * 0.90;
+        let frac = n as f32 / count as f32;
+        let col = col_a.lerp(col_b, (frac + t * 0.12).fract());
+        if n % 3 == 0 {
+            canvas.plot_glow(px, py, col);
+        } else {
+            canvas.plot_px(px.round() as i32, py.round() as i32, col);
+        }
+    }
+}
+
+/// Rotating 3D Wireframe Mobius Strip / Twisted Manifold
+pub fn draw_klein_mobius(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.25).min(canvas.px_w as f32 * 0.21);
+    let (ca, sa) = ((t * 0.7).cos(), (t * 0.7).sin());
+    let (cb, sb) = ((t * 0.45).cos(), (t * 0.45).sin());
+    let u_steps = 44usize;
+    let v_steps = 5usize;
+    for vi in 0..v_steps {
+        let v = (vi as f32 / (v_steps - 1) as f32) * 1.0 - 0.5;
+        let mut prev: Option<(f32, f32)> = None;
+        for ui in 0..=u_steps {
+            let u = (ui as f32 / u_steps as f32) * std::f32::consts::TAU;
+            let r = 1.5 + v * (u * 0.5).cos();
+            let x = r * u.cos();
+            let y = r * u.sin();
+            let z = v * (u * 0.5).sin();
+            // Rotate X and Y
+            let ry = y * ca - z * sa;
+            let rz = y * sa + z * ca;
+            let rx = x * cb + rz * sb;
+            let rz2 = -x * sb + rz * cb;
+            let p = 2.6 / (4.4 - rz2);
+            let sx = cx + rx * p * scale * 1.2;
+            let sy = cy + ry * p * scale;
+            if let Some((lx, ly)) = prev {
+                let col = col_a.lerp(col_b, vi as f32 / v_steps as f32);
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// Fresnel / Euler Clothoid Spiral (integral of cos(s^2), sin(s^2))
+pub fn draw_euler_spiral(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.42).min(canvas.px_w as f32 * 0.34);
+    let ds = 0.032f32;
+    let rot = t * 0.5;
+    let (cr, sr) = (rot.cos(), rot.sin());
+    for sign in [-1.0f32, 1.0f32] {
+        let mut sx = 0.0f32;
+        let mut sy = 0.0f32;
+        let mut prev: Option<(f32, f32)> = None;
+        for i in 0..210 {
+            let s = i as f32 * ds;
+            sx += (s * s).cos() * ds * sign;
+            sy += (s * s).sin() * ds * sign;
+            let rx = (sx * cr - sy * sr) * scale;
+            let ry = (sx * sr + sy * cr) * scale * 0.9;
+            let px = cx + rx;
+            let py = cy + ry;
+            if let Some((lx, ly)) = prev {
+                let c = col_a.lerp(col_b, (i as f32 / 210.0 + t * 0.2).fract());
+                canvas.draw_line(lx, ly, px, py, c);
+            }
+            prev = Some((px, py));
+        }
+    }
+}
+
+/// Radial Hyperspace Starfield Warp streaking outward
+pub fn draw_hyperspace_stars(canvas: &mut Canvas, t: f32, speed: f32, col: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let max_r = (cx * cx + cy * cy).sqrt();
+    let count = 54usize;
+    for i in 0..count {
+        let fi = i as f32;
+        let ang = fi * 2.39996 + (t * 0.08);
+        let phase = (t * speed + fi * 0.137).fract();
+        let r0 = phase.powf(2.1) * max_r;
+        let r1 = (phase + 0.08).min(1.0).powf(2.1) * max_r;
+        let c = col.scale(0.35 + phase * 0.65);
+        canvas.draw_line(
+            cx + ang.cos() * r0,
+            cy + ang.sin() * r0 * 0.9,
+            cx + ang.cos() * r1,
+            cy + ang.sin() * r1 * 0.9,
+            c,
+        );
+    }
+}
+
+/// Twin Peaks Red Room Perspective B/W Chevron Floor (pure visual, zero text!)
+pub fn draw_red_room_floor(canvas: &mut Canvas, t: f32) {
+    let start_row = (canvas.rows * 62) / 100;
+    let rows = canvas.rows;
+    let cols = canvas.cols;
+    let horizon_rows = (rows.saturating_sub(start_row)).max(1) as f32;
+    for y in start_row..rows {
+        let depth = (y - start_row + 1) as f32 / horizon_rows;
+        let z = 1.0 / depth.max(0.08);
+        for x in 0..cols {
+            let nx = (x as f32 / cols.max(1) as f32 - 0.5) * 2.0;
+            let u = nx * z * 1.4;
+            let zig = (u.abs() * 1.6).rem_euclid(2.0);
+            let band = ((z * 0.9 - t * 2.8) + (if zig < 1.0 { zig } else { 2.0 - zig }) * 1.2)
+                .floor() as i32;
+            let white = band & 1 == 0;
+            let shade = (depth * 1.15).clamp(0.18, 0.85);
+            let c = if white {
+                Rgb::new(230, 224, 215).scale(shade)
+            } else {
+                Rgb::new(16, 10, 14)
+            };
+            canvas.set_bg(x, y, c);
+        }
+    }
+}
+
+/// Live Animated Voronoi Cellular Mosaic on background
+pub fn draw_voronoi_bg(canvas: &mut Canvas, t: f32) {
+    let mut seeds = [(0.0f32, 0.0f32); 7];
+    for (i, s) in seeds.iter_mut().enumerate() {
+        let f = i as f32;
+        s.0 = 0.5 + 0.42 * (t * (0.45 + f * 0.11) + f * 1.7).cos();
+        s.1 = 0.5 + 0.38 * (t * (0.55 + f * 0.09) + f * 2.3).sin();
+    }
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    for y in 0..canvas.rows {
+        let ny = y as f32 / rows;
+        for x in 0..canvas.cols {
+            let nx = x as f32 / cols;
+            let mut d1 = 999.0f32;
+            let mut d2 = 999.0f32;
+            let mut best = 0usize;
+            for (i, &(sx, sy)) in seeds.iter().enumerate() {
+                let d = (nx - sx).powi(2) * 2.1 + (ny - sy).powi(2);
+                if d < d1 {
+                    d2 = d1;
+                    d1 = d;
+                    best = i;
+                } else if d < d2 {
+                    d2 = d;
+                }
+            }
+            let edge = ((d2.sqrt() - d1.sqrt()) < 0.025) as i32 as f32;
+            let hue = ((best as f32 / 7.0) + t * 0.06).fract();
+            let col = Rgb::hsv(hue, 0.78, 0.14 + edge * 0.42);
+            canvas.add_bg(x, y, col);
+        }
+    }
+}
+
+/// Burning Ship Chaos Fractal background (ChallengeIllegal / Hell mode!)
+pub fn draw_burning_ship_bg(canvas: &mut Canvas, t: f32) {
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    let zoom = 1.4 + (t * 0.35).sin().abs() * 3.0;
+    for y in 0..canvas.rows {
+        let ci = (y as f32 / rows - 0.55) * 2.2 / zoom - 0.08;
+        for x in 0..canvas.cols {
+            let cr = (x as f32 / cols - 0.5) * 3.4 / zoom - 1.75;
+            let (mut zr, mut zi) = (0.0f32, 0.0f32);
+            let mut iter = 0;
+            let max_iter = 20;
+            while zr * zr + zi * zi <= 4.0 && iter < max_iter {
+                let nr = zr * zr - zi * zi + cr;
+                zi = (2.0 * zr.abs() * zi.abs()) + ci;
+                zr = nr;
+                iter += 1;
+            }
+            if iter < max_iter {
+                let f = iter as f32 / max_iter as f32;
+                let col = Rgb::new(40, 2, 10).lerp(Rgb::CRIMSON, f).lerp(Rgb::GOLD, (f * f) * 0.6);
+                canvas.add_bg(x, y, col.scale(0.55));
+            }
+        }
+    }
+}
+
+/// Turing-Complete Rule 110 Elementary Cellular Automaton strip along a row
+pub fn draw_rule110_strip(canvas: &mut Canvas, y: usize, frame: u64, col: Rgb) {
+    if y >= canvas.rows || canvas.cols < 8 {
+        return;
+    }
+    let w = canvas.cols;
+    let mut row = vec![0u8; w];
+    row[w - 2] = 1;
+    row[(frame as usize / 2) % w] = 1;
+    let gens = ((frame / 2) % 64) as usize + 6;
+    for _ in 0..gens {
+        let mut next = vec![0u8; w];
+        for i in 0..w {
+            let l = row[(i + w - 1) % w];
+            let c = row[i];
+            let r = row[(i + 1) % w];
+            let pat = (l << 2) | (c << 1) | r;
+            next[i] = ((110u8 >> pat) & 1) as u8;
+        }
+        row = next;
+    }
+    for (x, &v) in row.iter().enumerate() {
+        if v == 1 {
+            canvas.put_char(x, y, '▪', col, None, false);
+        }
+    }
+}
+
+/// Beat-reactive vertical oscilloscope / spectrum edge rails on wide screens (1920x1080!)
+pub fn draw_edge_spectrum(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb, col_b: Rgb) {
+    if canvas.cols < 92 || canvas.rows < 20 {
+        return;
+    }
+    let t = ms as f32 / 1000.0;
+    let top = 8usize;
+    let bot = canvas.rows.saturating_sub(2);
+    let levels = [' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉', '█'];
+    for y in top..bot {
+        let fy = (y - top) as f32 / (bot - top).max(1) as f32;
+        let v_l = ((t * 9.0 + fy * 11.0).sin().abs() * 0.6
+            + (t * 4.3 + fy * 23.0).cos().abs() * 0.4)
+            * energy;
+        let v_r = ((t * 8.4 - fy * 13.0).cos().abs() * 0.6
+            + (t * 5.1 + fy * 19.0).sin().abs() * 0.4)
+            * energy;
+        let il = (v_l.clamp(0.0, 1.0) * 8.0) as usize;
+        let ir = (v_r.clamp(0.0, 1.0) * 8.0) as usize;
+        let cl = col_a.lerp(col_b, fy).scale(0.8);
+        let cr = col_b.lerp(col_a, fy).scale(0.8);
+        if il > 0 {
+            canvas.put_char(0, y, levels[il], cl, None, false);
+        }
+        if ir > 0 {
+            canvas.put_char(canvas.cols - 1, y, levels[ir], cr, None, false);
+        }
+    }
+}
+
+/// CRT Phosphor Beam Power-Off Collapse
+pub fn draw_crt_collapse(canvas: &mut Canvas, prog: f32) {
+    let prog = prog.clamp(0.0, 1.0);
+    canvas.clear(Rgb::new(2, 4, 8));
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    if prog < 0.65 {
+        let f = prog / 0.65;
+        let half_w = (cx * (1.0 - f * 0.92)).max(2.0);
+        let half_h = ((cy * (1.0 - f).powi(3))).max(0.5);
+        canvas.fill_rect(cx - half_w, cy - half_h, half_w * 2.0, half_h * 2.0, Rgb::WHITE);
+        canvas.draw_line(cx - half_w, cy, cx + half_w, cy, Rgb::CYAN);
+    } else if prog < 0.95 {
+        let f = (prog - 0.65) / 0.30;
+        let r = (3.5 * (1.0 - f)).max(0.5);
+        canvas.draw_circle(cx, cy, r, Rgb::WHITE.scale(1.0 - f * 0.5));
+        canvas.plot_glow(cx, cy, Rgb::WHITE);
+    }
+}
+
+/// Rössler 3D Strange Attractor (vortex ribbon spiralling into chaos)
+pub fn draw_rossler_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.56;
+    let scale = (canvas.px_h as f32 / 34.0).min(canvas.px_w as f32 / 46.0);
+    let (a, b, c) = (0.2f32, 0.2f32, 5.7f32);
+    let (mut x, mut y, mut z) = (0.1f32, 0.0f32, 0.0f32);
+    let dt = 0.03f32;
+    let (cr, sr) = ((t * 0.5).cos(), (t * 0.5).sin());
+    let mut prev: Option<(f32, f32)> = None;
+    let steps = 820usize;
+    for i in 0..steps {
+        let dx = -y - z;
+        let dy = x + a * y;
+        let dz = b + z * (x - c);
+        x += dx * dt;
+        y += dy * dt;
+        z += dz * dt;
+        if x.abs() > 30.0 || y.abs() > 30.0 || z.abs() > 40.0 {
+            x = 0.1;
+            y = 0.0;
+            z = 0.0;
+            prev = None;
+            continue;
+        }
+        if i > 40 {
+            let rx = x * cr - y * sr;
+            let ry = x * sr + y * cr;
+            let sx = cx + rx * scale * 1.15;
+            let sy = cy - (z * 0.65 - ry * 0.35 - 2.0) * scale;
+            if let Some((lx, ly)) = prev {
+                let col = col_a.lerp(col_b, i as f32 / steps as f32);
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// Halvorsen 3-Fold Cyclically Symmetric Strange Attractor
+pub fn draw_halvorsen_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.52;
+    let scale = (canvas.px_h as f32 / 24.0).min(canvas.px_w as f32 / 30.0);
+    let a = 1.89f32;
+    let (mut x, mut y, mut z) = (-1.48f32, -1.51f32, 2.04f32);
+    let dt = 0.008f32;
+    let (cr, sr) = ((t * 0.42).cos(), (t * 0.42).sin());
+    let (cb, sb) = ((t * 0.27).cos(), (t * 0.27).sin());
+    let mut prev: Option<(f32, f32)> = None;
+    let steps = 820usize;
+    for i in 0..steps {
+        let dx = -a * x - 4.0 * y - 4.0 * z - y * y;
+        let dy = -a * y - 4.0 * z - 4.0 * x - z * z;
+        let dz = -a * z - 4.0 * x - 4.0 * y - x * x;
+        x += dx * dt;
+        y += dy * dt;
+        z += dz * dt;
+        if x.abs() > 30.0 || y.abs() > 30.0 || z.abs() > 30.0 {
+            x = -1.48;
+            y = -1.51;
+            z = 2.04;
+            prev = None;
+            continue;
+        }
+        if i > 20 {
+            let rx = x * cr - z * sr;
+            let rz = x * sr + z * cr;
+            let ry = y * cb - rz * sb;
+            let sx = cx + rx * scale * 1.1;
+            let sy = cy - ry * scale * 0.9;
+            if let Some((lx, ly)) = prev {
+                let col = col_a.lerp(col_b, (i as f32 / steps as f32 + t * 0.1).fract());
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// Thomas Cyclically Symmetric Strange Attractor (smooth luminous 3D figure-8 nebula)
+pub fn draw_thomas_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 / 9.2).min(canvas.px_w as f32 / 12.0);
+    let b = 0.208186f32;
+    let (mut x, mut y, mut z) = (1.1f32, 1.1f32, -0.01f32);
+    let dt = 0.12f32;
+    let (cr, sr) = ((t * 0.35).cos(), (t * 0.35).sin());
+    let mut prev: Option<(f32, f32)> = None;
+    let steps = 760usize;
+    for i in 0..steps {
+        let dx = y.sin() - b * x;
+        let dy = z.sin() - b * y;
+        let dz = x.sin() - b * z;
+        x += dx * dt;
+        y += dy * dt;
+        z += dz * dt;
+        let rx = x * cr - z * sr;
+        let sx = cx + rx * scale * 1.05;
+        let sy = cy - y * scale * 0.88;
+        if let Some((lx, ly)) = prev {
+            let col = col_a.lerp(col_b, (i as f32 / steps as f32 + t * 0.18).fract());
+            canvas.draw_line(lx, ly, sx, sy, col);
+        }
+        prev = Some((sx, sy));
+    }
+}
+
+/// Modular Times-Table Circle Cardioid / Nephroid (i -> (i * m) mod N)
+pub fn draw_epicycloid_cardioid(canvas: &mut Canvas, t: f32, base_mult: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let r = (canvas.px_h as f32 * 0.40).min(canvas.px_w as f32 * 0.34);
+    let n = 120usize;
+    let mult = base_mult + (t * 0.35).sin() * 1.4;
+    canvas.draw_circle(cx, cy, r, Rgb::WHITE.scale(0.5));
+    for i in 0..n {
+        let a0 = (i as f32 / n as f32) * std::f32::consts::TAU + t * 0.15;
+        let a1 = ((i as f32 * mult) / n as f32) * std::f32::consts::TAU + t * 0.15;
+        let x0 = cx + a0.cos() * r * 1.08;
+        let y0 = cy + a0.sin() * r * 0.92;
+        let x1 = cx + a1.cos() * r * 1.08;
+        let y1 = cy + a1.sin() * r * 0.92;
+        let col = col_a.lerp(col_b, (i as f32 / n as f32 + t * 0.12).fract()).scale(0.75);
+        canvas.draw_line(x0, y0, x1, y1, col);
+    }
+}
+
+/// Rotating 3D (p, q) Torus Knot (e.g. Trefoil p=2, q=3 or Cinquefoil p=2, q=5)
+pub fn draw_trefoil_knot(canvas: &mut Canvas, t: f32, p: f32, q: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.14).min(canvas.px_w as f32 * 0.115);
+    let (cr, sr) = ((t * 0.65).cos(), (t * 0.65).sin());
+    let (cb, sb) = ((t * 0.38).cos(), (t * 0.38).sin());
+    let steps = 220usize;
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..=steps {
+        let u = (i as f32 / steps as f32) * std::f32::consts::TAU;
+        let r_ring = 2.0 + (q * u).cos();
+        let x = r_ring * (p * u).cos();
+        let y = r_ring * (p * u).sin();
+        let z = -(q * u).sin();
+        let rx = x * cr - z * sr;
+        let rz = x * sr + z * cr;
+        let ry = y * cb - rz * sb;
+        let persp = 3.2 / (5.2 - rz);
+        let sx = cx + rx * persp * scale * 1.4;
+        let sy = cy + ry * persp * scale * 1.15;
+        if let Some((lx, ly)) = prev {
+            let c = col_a.lerp(col_b, (i as f32 / steps as f32 + t * 0.2).fract());
+            canvas.draw_line(lx, ly, sx, sy, c);
+            canvas.plot_glow(sx, sy, c.scale(0.65));
+        }
+        prev = Some((sx, sy));
+    }
+}
+
+/// 4-Pendulum Damped Harmonograph (Victorian spirograph weave)
+pub fn draw_harmonograph(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let rx = canvas.px_w as f32 * 0.20;
+    let ry = canvas.px_h as f32 * 0.22;
+    let p1 = t * 0.45;
+    let p2 = t * 0.28;
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..380 {
+        let u = i as f32 * 0.045;
+        let damp = (-u * 0.045).exp();
+        let x = damp * ((2.0 * u + p1).sin() + (3.01 * u + p2).sin());
+        let y = damp * ((2.01 * u).cos() + (3.0 * u - p1).sin());
+        let sx = cx + x * rx;
+        let sy = cy + y * ry;
+        if let Some((lx, ly)) = prev {
+            let c = col_a.lerp(col_b, (i as f32 / 380.0 + t * 0.1).fract());
+            canvas.draw_line(lx, ly, sx, sy, c.scale(0.85));
+        }
+        prev = Some((sx, sy));
+    }
+}
+
+/// Famous Chenciner–Montgomery Periodic 3-Body Figure-Eight Orbit!
+pub fn draw_gravity_nbody(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.42).min(canvas.px_w as f32 * 0.34);
+    let cols = [col_a, col_b, Rgb::GOLD];
+
+    // Exact Chenciner-Montgomery figure-8 initial state
+    let mut px = [0.97000436f32, -0.97000436, 0.0];
+    let mut py = [-0.24308753f32, 0.24308753, 0.0];
+    let mut vx = [0.46620368f32, 0.46620368, -0.93240737];
+    let mut vy = [0.43236573f32, 0.43236573, -0.86473146];
+    let dt = 0.015f32;
+    let total_steps = ((t * 45.0) as usize % 420) + 120;
+    let trail = 75usize;
+    let mut prev = [None::<(f32, f32)>; 3];
+
+    for s in 0..total_steps {
+        let mut ax = [0.0f32; 3];
+        let mut ay = [0.0f32; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                if i == j {
+                    continue;
+                }
+                let dx = px[j] - px[i];
+                let dy = py[j] - py[i];
+                let d2 = (dx * dx + dy * dy + 0.01).powf(1.5);
+                ax[i] += dx / d2;
+                ay[i] += dy / d2;
+            }
+        }
+        for i in 0..3 {
+            vx[i] += ax[i] * dt;
+            vy[i] += ay[i] * dt;
+            px[i] += vx[i] * dt;
+            py[i] += vy[i] * dt;
+        }
+        if s + trail >= total_steps {
+            let fade = (s + trail - total_steps) as f32 / trail as f32;
+            for i in 0..3 {
+                let sx = cx + px[i] * scale * 1.1;
+                let sy = cy + py[i] * scale * 0.9;
+                if let Some((lx, ly)) = prev[i] {
+                    canvas.draw_line(lx, ly, sx, sy, cols[i].scale(fade));
+                }
+                prev[i] = Some((sx, sy));
+            }
+        }
+    }
+    for i in 0..3 {
+        let sx = cx + px[i] * scale * 1.1;
+        let sy = cy + py[i] * scale * 0.9;
+        canvas.draw_circle(sx, sy, 2.5, Rgb::WHITE);
+        canvas.plot_glow(sx, sy, cols[i]);
+    }
+}
+
+/// Sierpiński Triangle Chaos Game Fractal
+pub fn draw_sierpinski_chaos(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.54;
+    let r = (canvas.px_h as f32 * 0.44).min(canvas.px_w as f32 * 0.36);
+    let rot = t * 0.25;
+    let verts = [
+        (cx + (rot - std::f32::consts::FRAC_PI_2).cos() * r, cy + (rot - std::f32::consts::FRAC_PI_2).sin() * r * 0.9),
+        (cx + (rot + 0.5236).cos() * r, cy + (rot + 0.5236).sin() * r * 0.9),
+        (cx + (rot + 2.618).cos() * r, cy + (rot + 2.618).sin() * r * 0.9),
+    ];
+    let mut x = cx;
+    let mut y = cy;
+    let mut rng = 0x51E2_9140_C0DEu64;
+    for i in 0..1400 {
+        rng ^= rng << 13;
+        rng ^= rng >> 7;
+        rng ^= rng << 17;
+        let v = (rng % 3) as usize;
+        x = (x + verts[v].0) * 0.5;
+        y = (y + verts[v].1) * 0.5;
+        if i > 12 {
+            let c = if v == 0 { col_a } else if v == 1 { col_b } else { Rgb::GOLD };
+            canvas.plot_px(x.round() as i32, y.round() as i32, c);
+        }
+    }
+}
+
+/// Hilbert Space-Filling Curve drawing itself live in rainbow gradient
+pub fn draw_hilbert_curve(canvas: &mut Canvas, t: f32, order: u32, col_a: Rgb, col_b: Rgb) {
+    let n = 1usize << order.min(4);
+    let total = n * n;
+    let scale_x = (canvas.px_w as f32 * 0.62) / n.max(1) as f32;
+    let scale_y = (canvas.px_h as f32 * 0.68) / n.max(1) as f32;
+    let scale = scale_x.min(scale_y);
+    let x0 = canvas.px_w as f32 * 0.5 - (n as f32 - 1.0) * scale * 0.5;
+    let y0 = canvas.px_h as f32 * 0.5 - (n as f32 - 1.0) * scale * 0.5;
+    let d2xy = |n: usize, mut d: usize| -> (usize, usize) {
+        let mut x = 0usize;
+        let mut y = 0usize;
+        let mut s = 1usize;
+        while s < n {
+            let rx = 1 & (d / 2);
+            let ry = 1 & (d ^ rx);
+            if ry == 0 {
+                if rx == 1 {
+                    x = s.saturating_sub(1).saturating_sub(x);
+                    y = s.saturating_sub(1).saturating_sub(y);
+                }
+                std::mem::swap(&mut x, &mut y);
+            }
+            x += s * rx;
+            y += s * ry;
+            d /= 4;
+            s *= 2;
+        }
+        (x, y)
+    };
+    let head = (((t * 0.32).fract()) * total as f32) as usize;
+    let mut prev: Option<(f32, f32)> = None;
+    for d in 0..=head.max(1).min(total - 1) {
+        let (gx, gy) = d2xy(n, d);
+        let px = x0 + gx as f32 * scale;
+        let py = y0 + gy as f32 * scale;
+        if let Some((lx, ly)) = prev {
+            let col = col_a.lerp(col_b, d as f32 / total as f32);
+            canvas.draw_line(lx, ly, px, py, col);
+        }
+        prev = Some((px, py));
+    }
+}
+
+/// Poincaré Disk Hyperbolic Geodesic Arcs rotating smoothly
+pub fn draw_hyperbolic_poincare(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let r = (canvas.px_h as f32 * 0.40).min(canvas.px_w as f32 * 0.34);
+    canvas.draw_circle(cx, cy, r, Rgb::WHITE);
+    let arms = 12usize;
+    for i in 0..arms {
+        let a = t * 0.35 + (i as f32 / arms as f32) * std::f32::consts::TAU;
+        let b = a + 1.05 + 0.35 * (t * 0.7).sin();
+        let x0 = cx + a.cos() * r * 1.08;
+        let y0 = cy + a.sin() * r * 0.92;
+        let x1 = cx + b.cos() * r * 1.08;
+        let y1 = cy + b.sin() * r * 0.92;
+        // Pull midpoint toward center to mimic hyperbolic orthogonal arc
+        let pull = 0.25 + 0.15 * (t * 1.2 + i as f32).sin().abs();
+        let mx = cx + ((x0 + x1) * 0.5 - cx) * pull;
+        let my = cy + ((y0 + y1) * 0.5 - cy) * pull;
+        let col = col_a.lerp(col_b, i as f32 / arms as f32);
+        let mut prev: Option<(f32, f32)> = None;
+        for s in 0..=20 {
+            let u = s as f32 / 20.0;
+            let iu = 1.0 - u;
+            let bx = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x1;
+            let by = iu * iu * y0 + 2.0 * iu * u * my + u * u * y1;
+            if let Some((lx, ly)) = prev {
+                canvas.draw_line(lx, ly, bx, by, col);
+            }
+            prev = Some((bx, by));
+        }
+    }
+}
+
+/// Live Animated Vector Curl Field Needles
+pub fn draw_vector_field(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cols = canvas.px_w as f32;
+    let rows = canvas.px_h as f32;
+    let step_x = (cols / 14.0).max(8.0);
+    let step_y = (rows / 9.0).max(8.0);
+    let mut y = step_y * 0.6;
+    while y < rows - step_y * 0.4 {
+        let mut x = step_x * 0.6;
+        while x < cols - step_x * 0.4 {
+            let nx = (x / cols - 0.5) * 6.0;
+            let ny = (y / rows - 0.5) * 4.5;
+            let vx = (ny + t * 1.3).sin();
+            let vy = (nx - t * 1.1).cos();
+            let len = (vx * vx + vy * vy).sqrt().max(0.01);
+            let ux = (vx / len) * (step_x * 0.34);
+            let uy = (vy / len) * (step_y * 0.34);
+            let col = col_a.lerp(col_b, ((nx + ny + 6.0) / 12.0).clamp(0.0, 1.0)).scale(0.65);
+            canvas.draw_line(x - ux, y - uy, x + ux, y + uy, col);
+            canvas.plot_px((x + ux).round() as i32, (y + uy).round() as i32, Rgb::WHITE);
+            x += step_x;
+        }
+        y += step_y;
+    }
+}
+
+/// Recursive Breathing Apollonian-style Circle Packing
+pub fn draw_apollonian_gasket(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    fn pack(canvas: &mut Canvas, cx: f32, cy: f32, r: f32, depth: u32, t: f32, col_a: Rgb, col_b: Rgb) {
+        if depth == 0 || r < 3.0 {
+            return;
+        }
+        let col = col_a.lerp(col_b, depth as f32 / 4.0);
+        canvas.draw_circle(cx, cy, r, col);
+        let child_r = r * 0.464;
+        let dist = r - child_r;
+        for k in 0..3 {
+            let a = t * 0.45 * if depth % 2 == 0 { 1.0 } else { -1.0 } + (k as f32) * (std::f32::consts::TAU / 3.0);
+            pack(
+                canvas,
+                cx + a.cos() * dist,
+                cy + a.sin() * dist * 0.92,
+                child_r,
+                depth - 1,
+                t,
+                col_a,
+                col_b,
+            );
+        }
+    }
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let r = (canvas.px_h as f32 * 0.40).min(canvas.px_w as f32 * 0.34);
+    pack(canvas, cx, cy, r, 3, t, col_a, col_b);
+}
+
+/// Newton Fractal for z^3 - 1 = 0 basins of attraction!
+pub fn draw_newton_fractal_bg(canvas: &mut Canvas, t: f32) {
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    let rot = t * 0.35;
+    let (cr, sr) = (rot.cos(), rot.sin());
+    let zoom = 1.6 + 0.5 * (t * 0.5).sin();
+    let root_cols = [
+        Rgb::new(0, 145, 135),
+        Rgb::new(150, 28, 72),
+        Rgb::new(135, 108, 35),
+    ];
+    let roots = [(1.0f32, 0.0f32), (-0.5, 0.8660254), (-0.5, -0.8660254)];
+    for y in 0..canvas.rows {
+        let ny = (y as f32 / rows - 0.5) * 3.0 / zoom;
+        for x in 0..canvas.cols {
+            let nx = (x as f32 / cols - 0.5) * 4.4 / zoom;
+            let mut zr = nx * cr - ny * sr;
+            let mut zi = nx * sr + ny * cr;
+            let mut iter = 0usize;
+            let max_iter = 10;
+            while iter < max_iter {
+                // z^2
+                let z2r = zr * zr - zi * zi;
+                let z2i = 2.0 * zr * zi;
+                // z^3 - 1
+                let fr = z2r * zr - z2i * zi - 1.0;
+                let fi = z2r * zi + z2i * zr;
+                // 3 z^2
+                let dr = 3.0 * z2r;
+                let di = 3.0 * z2i;
+                let denom = dr * dr + di * di;
+                if denom < 1e-5 {
+                    break;
+                }
+                zr -= (fr * dr + fi * di) / denom;
+                zi -= (fi * dr - fr * di) / denom;
+                iter += 1;
+                let mut done = false;
+                for &(rr, ri) in &roots {
+                    if (zr - rr).powi(2) + (zi - ri).powi(2) < 0.01 {
+                        done = true;
+                        break;
+                    }
+                }
+                if done {
+                    break;
+                }
+            }
+            let mut best = 0usize;
+            let mut best_d = 999.0f32;
+            for (i, &(rr, ri)) in roots.iter().enumerate() {
+                let d = (zr - rr).powi(2) + (zi - ri).powi(2);
+                if d < best_d {
+                    best_d = d;
+                    best = i;
+                }
+            }
+            let shade = (1.0 - iter as f32 / max_iter as f32) * 0.45 + 0.08;
+            canvas.add_bg(x, y, root_cols[best].scale(shade));
+        }
+    }
+}
+
+/// Beat-synced radial Braille firework bursts!
+pub fn draw_spark_fireworks(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let pw = canvas.px_w as f32;
+    let ph = canvas.px_h as f32;
+    for burst in 0..3 {
+        let phase = (t * 0.9 + burst as f32 * 0.37).fract();
+        let bx = pw * match burst {
+            0 => 0.22,
+            1 => 0.78,
+            _ => 0.50,
+        };
+        let by = ph * match burst {
+            0 => 0.32,
+            1 => 0.28,
+            _ => 0.24,
+        };
+        let r = phase * (ph * 0.22).max(10.0);
+        let fade = (1.0 - phase).max(0.0);
+        let col = if burst % 2 == 0 { col_a } else { col_b }.scale(fade);
+        for s in 0..14 {
+            let a = (s as f32 / 14.0) * std::f32::consts::TAU + burst as f32;
+            let sx = bx + a.cos() * r * 1.1;
+            let sy = by + a.sin() * r * 0.9 + phase * phase * 8.0;
+            canvas.draw_line(
+                bx + a.cos() * r * 0.55 * 1.1,
+                by + a.sin() * r * 0.55 * 0.9 + phase * phase * 4.0,
+                sx,
+                sy,
+                col,
+            );
+            canvas.plot_glow(sx, sy, Rgb::WHITE.scale(fade));
+        }
+    }
+}

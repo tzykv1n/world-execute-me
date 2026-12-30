@@ -1,12 +1,11 @@
 [package]
 name = "world-execute-me"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 authors = ["tzykv1n"]
 description = "world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"
 license = "MIT"
 repository = "https://github.com/tzykv1n/world-execute-me"
-homepage = "https://github.com/tzykv1n/world-execute-me"
 keywords = ["ascii", "terminal", "physics", "animation", "mili"]
 categories = ["command-line-utilities", "multimedia", "visualization"]
 

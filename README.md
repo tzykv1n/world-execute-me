@@ -2,7 +2,7 @@
 
 > *"Switch on the power line. Remember to put on PROTECTION."*
 
-A 60 FPS terminal visualizer in Rust for Mili's *world.execute(me);* (`ESx_hy1n7HA`, 130 BPM): 2D Navier-Stokes fluid physics, 2×4 Braille math and fractal shaders, osu!std gameplay with falling piano-tile lyrics, live sandbox file creation/deletion/error logs in `/tmp/`, non-linear glitching progress telemetry, optional Piper neural vocoder vocals, and non-destructive Hyprland / terminal color reactivity ending in a simulated `rm -rf /*` OS wipe (`Operating System Not Found`).
+A 60 FPS terminal visualizer in Rust for Mili's *world.execute(me);* (`ESx_hy1n7HA`, 130 BPM): 2D Navier-Stokes fluid physics, 2×4 Braille math & fractal shaders (Tesseract, Möbius strip, Trefoil knot, Maurer rose, modular cardioid, Harmonograph, 3-body figure-8 orbit, Lorenz/Aizawa/Rössler/Halvorsen/Thomas attractors, Barnsley fern, Dragon & Hilbert curves, Sierpiński, Apollonian circles, Poincaré disk, Phyllotaxis, Euler spiral, Burning Ship, Newton `z³−1`, Voronoi, Doom fire), 10 ASCII/Unicode banner styles, osu!std gameplay with falling piano-tile lyrics, unlabeled pixel cameos (Rick Astley, Bad Apple!!, Amiga Boing ball, Pac-Man, Nyan cat, Tetris, Dino), live `/tmp/` sandbox logs, and Hyprland (`0.57+` Lua API & classic) runtime effects with choreographed recursive floating terminal popups ending in a CRT collapse and `Operating System Not Found`.
 
 ---
 
@@ -52,21 +52,24 @@ world.execute(me) --setup-voice
 # Jump to a scene (1..14) or loop:
 world.execute(me) --scene 8 --loop
 
-# Disable Hyprland / GTK theme & notification reactions (keep terminal colors):
+# Disable Hyprland / GTK theme, notifications & popups (keep terminal colors):
 world.execute(me) --no-desktop-theme
+
+# Keep Hyprland border/theme effects but disable floating popup terminals:
+world.execute(me) --no-popups
 
 # List all 14 scenes or the reference codex:
 world.execute(me) --list-scenes
 world.execute(me) --list-refs
 ```
 
-`Ctrl+C` or `q` exits cleanly and restores your terminal palette (`OSC 110/111/112`), Hyprland configuration (`hyprctl reload`), and GTK `color-scheme`.
+`Ctrl+C` or `q` exits cleanly, closes any spawned popup terminals, and restores your terminal palette (`OSC 110/111/112`), Hyprland configuration (`reload_config()` / `hyprctl reload`), and GTK `color-scheme`.
 
 ---
 
 ## Safety & Desktop Behavior
 
-- **No recursive desktop windows / no fork bombs:** Multiplying BSOD, `SCP-079`, `HAL 9000`, and `rm -rf /*` windows are drawn strictly inside the terminal canvas. Nothing calls `hyprctl dispatch exec` or spawns child OS windows.
+- **Bounded, non-focus-stealing Hyprland popups:** On Hyprland, choreographed mini-visualizer terminals (`kitty`/`foot`/`alacritty`) open with `float = true` and `no_initial_focus = true`, capped at 7 simultaneous windows. Each popup auto-exits when its cue ends or if the parent exits, and all PIDs are terminated on exit. Pass `--no-popups` or `--no-desktop-theme` to keep everything inside one window.
 - **No destructive filesystem commands:** All file creation/read/unlink/wipe events run inside an isolated temporary directory `/tmp/world.execute(me)-<pid>` (removed on exit).
-- **In-memory Hyprland effects only:** Uses `hyprctl --batch` (`general:col.active_border`, `border_size`, `rounding`, `gaps_out`, `dim_strength`) and restores your Hyprland config on exit via `hyprctl reload` without writing to config files on disk.
+- **In-memory Hyprland effects only:** Uses `hyprctl eval 'hl.config(...)'` on Hyprland `0.57+` Lua mode (or `hyprctl --batch "keyword ..."` on classic configs) and restores your Hyprland config on exit via reload without writing config files on disk.
 - **Optional Hyprland opacity rule:** If your compositor applies transparency to terminals, keeping opacity at `1.0` for `title:^(world\.execute\(.*)$` preserves crisp neon contrast.

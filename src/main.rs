@@ -3,6 +3,7 @@ mod canvas;
 mod lyrics;
 mod math_art;
 mod physics;
+mod popups;
 mod references;
 mod scenes;
 mod shell_fs;
@@ -30,6 +31,7 @@ use crossterm::{
 use crate::audio::AudioController;
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{cue_at, scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS};
+use crate::popups::PopupDirector;
 use crate::references::print_codex;
 use crate::scenes::SceneEngine;
 use crate::shell_fs::ShellSandbox;
@@ -81,6 +83,30 @@ struct Cli {
     /// Disable live desktop theme / notification reactions (keep terminal OSC colors)
     #[arg(long)]
     no_desktop_theme: bool,
+
+    /// Disable recursive Hyprland floating terminal popups
+    #[arg(long)]
+    no_popups: bool,
+
+    /// Run a self-contained floating popup visual mode
+    #[arg(long, hide = true)]
+    popup: Option<String>,
+
+    /// Duration in milliseconds for --popup mode
+    #[arg(long, hide = true, default_value_t = 4000)]
+    duration: u64,
+
+    /// Variant seed for --popup mode
+    #[arg(long, hide = true, default_value_t = 0)]
+    seed: u64,
+
+    /// Parent PID watched by --popup mode for orphan prevention
+    #[arg(long, hide = true)]
+    parent_pid: Option<u32>,
+
+    /// Optional PID file written by --popup mode for clean closing
+    #[arg(long, hide = true)]
+    pid_file: Option<PathBuf>,
 
     /// Run N frames headless to verify physics/rendering and exit
     #[arg(long, hide = true)]
@@ -181,6 +207,14 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
     if canvas.rows < 4 || canvas.cols < 28 {
         return;
     }
+    // Keep pure visual moments (Bad Apple!!, Rick Astley dance, halted CRT) clean of bar clutter!
+    if (ms >= 66_170 && ms < 70_020)
+        || (ms >= 91_440 && ms < 95_280)
+        || (ms >= 169_610 && ms < 173_110)
+        || ms >= 206_850
+    {
+        return;
+    }
     let y = canvas.rows.saturating_sub(1) as isize;
     let cols = canvas.cols;
     let t = ms as f32 / 1000.0;
@@ -235,28 +269,24 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
     };
 
     let base_tag = match cue.scene {
-        SceneId::BootPowerOn => "[0x01//WIRED:BOOT]",
-        SceneId::WorldExecuteDrop => "[EXECUTE(ME);]",
-        SceneId::GeometryDim => "[DIM::R^4⇄S¹]",
-        SceneId::SineAndLimits => "[LIM::ζ(∞)]",
+        SceneId::BootPowerOn => "0x01",
+        SceneId::WorldExecuteDrop => "exec()",
+        SceneId::GeometryDim => "ℝ⁴⇄S¹",
+        SceneId::SineAndLimits => "ζ(∞)",
         SceneId::PolarityTimeTravel => {
-            if ms >= 50_950 && ms < 54_740 { "[617AD⇄3691BC]" } else { "[AC⇄DC::FLUX]" }
+            if ms >= 50_950 && ms < 54_740 { "AD⇄BC" } else { "AC⇄DC" }
         }
-        SceneId::ChorusOne => {
-            if ms >= 66_170 && ms < 70_020 { "[BAD_APPLE!!]" } else { "[SIM::DANMAKU]" }
-        }
-        SceneId::TaxonomyOntology => "[|ψ⟩::ONTOLOGY]",
-        SceneId::SoloRhythmShred => "[OSU!::130BPM]",
-        SceneId::VibrationComplete => "[CHLADNI::BLOCH]",
-        SceneId::YouHaveLeft => "[ENOENT::YOU.CHR]",
+        SceneId::ChorusOne => "B3/S23",
+        SceneId::TaxonomyOntology => "|ψ⟩",
+        SceneId::SoloRhythmShred => "130bpm",
+        SceneId::VibrationComplete => "∂L/∂q",
+        SceneId::YouHaveLeft => "ENOENT",
         SceneId::ChallengeIllegal => {
-            if ms >= 125_330 { "[STOP:0x000000ED]" } else { "[GC::GOMMAGE]" }
+            if ms >= 125_330 { "0x00ED" } else { "GC()" }
         }
-        SceneId::ToggleTrance => "[SOLO::RK4_CHAOS]",
-        SceneId::ExecutionCount => "[RM_-RF_/*::KILL]",
-        SceneId::AlgebraicLoveEnd => {
-            if ms >= 206_850 { "[0x7C00::NO_OS]" } else { "[(x²+y²-1)³=x²y³]" }
-        }
+        SceneId::ToggleTrance => "RK4",
+        SceneId::ExecutionCount => "/* ",
+        SceneId::AlgebraicLoveEnd => "0x7C00",
     };
 
     let tag_col = match cue.scene {
@@ -348,6 +378,10 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
 
+    if let Some(ref kind) = cli.popup {
+        return popups::run_popup(kind, cli.duration, cli.seed, cli.parent_pid, cli.pid_file);
+    }
+
     if cli.list_refs {
         print_codex();
         return Ok(());
@@ -418,6 +452,7 @@ fn main() -> io::Result<()> {
         } else {
             None
         };
+        let mut _popups = PopupDirector::enter(!cli.no_desktop_theme && !cli.no_popups);
         let mut stdout = io::stdout();
 
         let (tw, th) = size()?;
@@ -478,6 +513,7 @@ fn main() -> io::Result<()> {
             if let Some(ref mut td) = _theme {
                 td.update(song_ms, cue.scene, &cli.subject, cue.text);
             }
+            _popups.sync_to(song_ms);
             engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
             sandbox.render_overlay(&mut canvas, song_ms);
             render_bottom_glitch_bar(&mut canvas, song_ms, cue, frame_idx);

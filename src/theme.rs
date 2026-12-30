@@ -9,6 +9,7 @@ pub struct ThemeDirector {
     has_dms: bool,
     has_gsettings: bool,
     has_hyprland: bool,
+    hypr_lua: bool,
     has_notify: bool,
     last_term_bg: &'static str,
     last_term_fg: &'static str,
@@ -57,12 +58,19 @@ fn spawn_quiet(bin: &str, args: &[&str]) {
         .spawn();
 }
 
+pub fn detect_hypr_lua() -> bool {
+    capture_trimmed("hyprctl", &["eval", "return 1"])
+        .map(|s| s == "ok")
+        .unwrap_or(false)
+}
+
 impl ThemeDirector {
     pub fn enter() -> Self {
         let has_dms = cmd_exists("dms");
         let has_gsettings = cmd_exists("gsettings");
         let has_hyprland =
             cmd_exists("hyprctl") && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();
+        let hypr_lua = has_hyprland && detect_hypr_lua();
         let has_notify = cmd_exists("notify-send");
 
         let orig_dms_mode = if has_dms {
@@ -71,7 +79,10 @@ impl ThemeDirector {
             None
         };
         let orig_color_scheme = if has_gsettings {
-            capture_trimmed("gsettings", &["get", "org.gnome.desktop.interface", "color-scheme"])
+            capture_trimmed(
+                "gsettings",
+                &["get", "org.gnome.desktop.interface", "color-scheme"],
+            )
         } else {
             None
         };
@@ -82,6 +93,7 @@ impl ThemeDirector {
             has_dms,
             has_gsettings,
             has_hyprland,
+            hypr_lua,
             has_notify,
             last_term_bg: "",
             last_term_fg: "",
@@ -131,102 +143,251 @@ impl ThemeDirector {
         }
     }
 
-    /// Apply non-destructive in-memory Hyprland runtime visual effects (borders, rounding, dimming, subtle beat gap pulse).
-    /// Strictly never spawns real desktop windows or edits `~/.config/hypr/hyprland.conf`.
+    fn build_hypr_style(
+        ms: u64,
+        scene: SceneId,
+        bad_apple_ch1: bool,
+    ) -> (&'static [&'static str], u32, u32, u32, u32, bool, f32) {
+        // Returns: (colors, angle_deg, border_size, rounding, gaps_out, dim_inactive, dim_strength)
+        let beat_half = ((ms / 462) % 2) == 0;
+        let spin_deg = ((ms / 35) % 360) as u32;
+        if bad_apple_ch1 {
+            if beat_half {
+                (
+                    &["rgba(ffffffff)", "rgba(06060aff)"],
+                    45,
+                    4,
+                    0,
+                    6,
+                    true,
+                    0.58,
+                )
+            } else {
+                (
+                    &["rgba(06060aff)", "rgba(ffffffff)"],
+                    135,
+                    4,
+                    0,
+                    6,
+                    true,
+                    0.58,
+                )
+            }
+        } else {
+            match scene {
+                SceneId::BootPowerOn => (
+                    &["rgba(00f5d4ff)", "rgba(39ff14ff)"],
+                    45,
+                    3,
+                    0,
+                    6,
+                    true,
+                    0.28,
+                ),
+                SceneId::WorldExecuteDrop => (
+                    &["rgba(00f5d4ff)", "rgba(ff2a6dff)"],
+                    spin_deg,
+                    4,
+                    4,
+                    if beat_half { 10 } else { 6 },
+                    true,
+                    0.38,
+                ),
+                SceneId::GeometryDim | SceneId::SineAndLimits => (
+                    &["rgba(9d4eddff)", "rgba(00f5d4ff)"],
+                    spin_deg,
+                    3,
+                    8,
+                    6,
+                    true,
+                    0.26,
+                ),
+                SceneId::PolarityTimeTravel => (
+                    &["rgba(ffd166ff)", "rgba(00f5d4ff)"],
+                    if beat_half { 45 } else { 135 },
+                    3,
+                    10,
+                    6,
+                    true,
+                    0.30,
+                ),
+                SceneId::ChorusOne => (
+                    &["rgba(ff2a6dff)", "rgba(9d4eddff)"],
+                    spin_deg,
+                    4,
+                    6,
+                    if beat_half { 9 } else { 6 },
+                    true,
+                    0.38,
+                ),
+                SceneId::TaxonomyOntology => (
+                    &["rgba(95f9c3ff)", "rgba(9d4eddff)"],
+                    45,
+                    3,
+                    8,
+                    6,
+                    true,
+                    0.25,
+                ),
+                SceneId::SoloRhythmShred => (
+                    &["rgba(00f5d4ff)", "rgba(ffd166ff)", "rgba(ff2a6dff)"],
+                    spin_deg,
+                    if beat_half { 4 } else { 3 },
+                    6,
+                    if beat_half { 10 } else { 6 },
+                    true,
+                    0.32,
+                ),
+                SceneId::VibrationComplete => (
+                    &["rgba(00f5d4ff)", "rgba(ffd166ff)"],
+                    spin_deg,
+                    3,
+                    8,
+                    6,
+                    true,
+                    0.28,
+                ),
+                SceneId::YouHaveLeft => (
+                    &["rgba(4a5a7acc)", "rgba(1e2438cc)"],
+                    90,
+                    2,
+                    2,
+                    6,
+                    true,
+                    0.62,
+                ),
+                SceneId::ChallengeIllegal => {
+                    if ms >= 125_330 && ((ms / 460) % 2 == 0) {
+                        (
+                            &["rgba(0044ffff)", "rgba(ffffffff)"],
+                            45,
+                            4,
+                            0,
+                            if beat_half { 12 } else { 5 },
+                            true,
+                            0.50,
+                        )
+                    } else {
+                        (
+                            &["rgba(ff2a6dff)", "rgba(ffd166ff)"],
+                            135,
+                            5,
+                            0,
+                            if beat_half { 11 } else { 6 },
+                            true,
+                            0.45,
+                        )
+                    }
+                }
+                SceneId::ToggleTrance => (
+                    &["rgba(f3b8ffff)", "rgba(00f5d4ff)", "rgba(ff2a6dff)"],
+                    spin_deg,
+                    if beat_half { 5 } else { 3 },
+                    8,
+                    if beat_half { 11 } else { 6 },
+                    true,
+                    0.40,
+                ),
+                SceneId::ExecutionCount => {
+                    let gap = if beat_half { 14 } else { 4 };
+                    let bsz = if beat_half { 5 } else { 3 };
+                    if beat_half {
+                        (
+                            &["rgba(ff2a6dff)", "rgba(ffffffff)"],
+                            45,
+                            bsz,
+                            0,
+                            gap,
+                            true,
+                            0.55,
+                        )
+                    } else {
+                        (
+                            &["rgba(ffd166ff)", "rgba(ff2a6dff)"],
+                            135,
+                            bsz,
+                            0,
+                            gap,
+                            true,
+                            0.55,
+                        )
+                    }
+                }
+                SceneId::AlgebraicLoveEnd => {
+                    if ms >= 206_850 {
+                        (
+                            &["rgba(333c4acc)"],
+                            0,
+                            1,
+                            0,
+                            6,
+                            true,
+                            0.72,
+                        )
+                    } else {
+                        (
+                            &["rgba(ff5c8aff)", "rgba(00f5d4ff)"],
+                            spin_deg,
+                            3,
+                            6,
+                            6,
+                            true,
+                            0.35,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /// Apply live in-memory Hyprland runtime effects.
+    /// Supports both Hyprland 0.57+ Lua API (`hyprctl eval 'hl.config(...)'`) and classic `hyprctl --batch`.
     fn update_hyprland(&mut self, ms: u64, scene: SceneId, bad_apple_ch1: bool) {
         if !self.has_hyprland {
             return;
         }
-        // Throttle IPC calls so beat pulses feel tight without overwhelming hyprctl
         if ms.saturating_sub(self.last_hypr_ms) < 220 {
             return;
         }
 
-        let beat_half = ((ms / 462) % 2) == 0;
-        let cmd = if bad_apple_ch1 {
-            if beat_half {
-                "keyword general:col.active_border rgba(ffffffff) rgba(06060aff) 45deg; keyword general:border_size 4; keyword decoration:rounding 0; keyword decoration:dim_inactive true; keyword decoration:dim_strength 0.55".to_string()
+        let (colors, angle, border_size, rounding, gaps_out, dim_inactive, dim_strength) =
+            Self::build_hypr_style(ms, scene, bad_apple_ch1);
+
+        if self.hypr_lua {
+            let quoted_cols: Vec<String> = colors.iter().map(|c| format!("\"{}\"", c)).collect();
+            let active_border = if quoted_cols.len() == 1 {
+                quoted_cols[0].clone()
             } else {
-                "keyword general:col.active_border rgba(06060aff) rgba(ffffffff) 135deg; keyword general:border_size 4; keyword decoration:rounding 0; keyword decoration:dim_inactive true; keyword decoration:dim_strength 0.55".to_string()
+                format!(
+                    "{{ colors = {{ {} }}, angle = {} }}",
+                    quoted_cols.join(", "),
+                    angle
+                )
+            };
+            let lua = format!(
+                "hl.config({{ general = {{ col = {{ active_border = {} }}, border_size = {}, gaps_out = {} }}, decoration = {{ rounding = {}, dim_inactive = {}, dim_strength = {:.2} }} }})",
+                active_border, border_size, gaps_out, rounding, dim_inactive, dim_strength
+            );
+            if lua != self.last_hypr_cmd {
+                self.last_hypr_cmd = lua.clone();
+                self.last_hypr_ms = ms;
+                spawn_quiet("hyprctl", &["eval", &lua]);
             }
         } else {
-            match scene {
-                SceneId::BootPowerOn => {
-                    "keyword general:col.active_border rgba(00f5d4ff) rgba(39ff14ff) 45deg; keyword general:border_size 3; keyword decoration:rounding 0; keyword decoration:dim_inactive true; keyword decoration:dim_strength 0.25".to_string()
-                }
-                SceneId::WorldExecuteDrop => {
-                    "keyword general:col.active_border rgba(00f5d4ff) rgba(ff2a6dff) 90deg; keyword general:border_size 4; keyword decoration:rounding 4; keyword decoration:dim_inactive true; keyword decoration:dim_strength 0.35".to_string()
-                }
-                SceneId::GeometryDim | SceneId::SineAndLimits => {
-                    "keyword general:col.active_border rgba(9d4eddff) rgba(00f5d4ff) 135deg; keyword general:border_size 3; keyword decoration:rounding 8".to_string()
-                }
-                SceneId::PolarityTimeTravel => {
-                    let deg = if beat_half { 45 } else { 135 };
-                    format!(
-                        "keyword general:col.active_border rgba(ffd166ff) rgba(00f5d4ff) {}deg; keyword decoration:rounding 10",
-                        deg
-                    )
-                }
-                SceneId::ChorusOne => {
-                    "keyword general:col.active_border rgba(ff2a6dff) rgba(9d4eddff) 45deg; keyword general:border_size 4; keyword decoration:rounding 6; keyword decoration:dim_strength 0.35".to_string()
-                }
-                SceneId::TaxonomyOntology => {
-                    "keyword general:col.active_border rgba(95f9c3ff) rgba(9d4eddff) 45deg; keyword general:border_size 3; keyword decoration:rounding 8".to_string()
-                }
-                SceneId::SoloRhythmShred => {
-                    let (deg, bsz) = if beat_half { (45, 4) } else { (135, 3) };
-                    format!(
-                        "keyword general:col.active_border rgba(00f5d4ff) rgba(ffd166ff) rgba(ff2a6dff) {}deg; keyword general:border_size {}; keyword decoration:rounding 6",
-                        deg, bsz
-                    )
-                }
-                SceneId::VibrationComplete => {
-                    "keyword general:col.active_border rgba(00f5d4ff) rgba(ffd166ff) 45deg; keyword general:border_size 3; keyword decoration:rounding 8".to_string()
-                }
-                SceneId::YouHaveLeft => {
-                    "keyword general:col.active_border rgba(4a5a7acc); keyword general:border_size 2; keyword decoration:rounding 2; keyword decoration:dim_inactive true; keyword decoration:dim_strength 0.58".to_string()
-                }
-                SceneId::ChallengeIllegal => {
-                    let col = if ms >= 125_330 && ((ms / 700) % 2 == 0) {
-                        "rgba(0044ffff) rgba(ffffffff) 45deg"
-                    } else {
-                        "rgba(ff2a6dff) rgba(ffd166ff) 45deg"
-                    };
-                    format!(
-                        "keyword general:col.active_border {}; keyword general:border_size 4; keyword decoration:rounding 0",
-                        col
-                    )
-                }
-                SceneId::ToggleTrance => {
-                    "keyword general:col.active_border rgba(f3b8ffff) rgba(ff2a6dff) 135deg; keyword general:border_size 4; keyword decoration:rounding 6".to_string()
-                }
-                SceneId::ExecutionCount => {
-                    let col = if beat_half {
-                        "rgba(ff2a6dff) rgba(ffffffff) 45deg"
-                    } else {
-                        "rgba(ffd166ff) rgba(ff2a6dff) 135deg"
-                    };
-                    let gap = if beat_half { 12 } else { 6 };
-                    let bsz = if beat_half { 5 } else { 3 };
-                    format!(
-                        "keyword general:col.active_border {}; keyword general:border_size {}; keyword general:gaps_out {}; keyword decoration:rounding 0",
-                        col, bsz, gap
-                    )
-                }
-                SceneId::AlgebraicLoveEnd => {
-                    if ms >= 206_850 {
-                        "keyword general:col.active_border rgba(667788cc); keyword general:border_size 2; keyword general:gaps_out 6; keyword decoration:rounding 0; keyword decoration:dim_strength 0.65".to_string()
-                    } else {
-                        "keyword general:col.active_border rgba(ff5c8aff) rgba(00f5d4ff) 45deg; keyword general:border_size 3; keyword decoration:rounding 6".to_string()
-                    }
-                }
+            let border_str = if colors.len() == 1 {
+                colors[0].to_string()
+            } else {
+                format!("{} {}deg", colors.join(" "), angle)
+            };
+            let cmd = format!(
+                "keyword general:col.active_border {}; keyword general:border_size {}; keyword general:gaps_out {}; keyword decoration:rounding {}; keyword decoration:dim_inactive {}; keyword decoration:dim_strength {:.2}",
+                border_str, border_size, gaps_out, rounding, dim_inactive, dim_strength
+            );
+            if cmd != self.last_hypr_cmd {
+                self.last_hypr_cmd = cmd.clone();
+                self.last_hypr_ms = ms;
+                spawn_quiet("hyprctl", &["--batch", &cmd]);
             }
-        };
-
-        if cmd != self.last_hypr_cmd {
-            self.last_hypr_cmd = cmd.clone();
-            self.last_hypr_ms = ms;
-            spawn_quiet("hyprctl", &["--batch", &cmd]);
         }
     }
 
@@ -247,7 +408,7 @@ impl ThemeDirector {
                     "-u",
                     urgency,
                     "-t",
-                    "2500",
+                    "2200",
                     title,
                     body,
                 ],
@@ -256,11 +417,14 @@ impl ThemeDirector {
     }
 
     pub fn update(&mut self, ms: u64, scene: SceneId, subject: &str, lyric: &str) {
-        // Animate terminal window titlebar (OSC 0) every 180ms
         if ms.saturating_sub(self.last_title_ms) >= 180 {
             self.last_title_ms = ms;
             let clean_lyric: String = lyric.chars().take(48).collect();
-            let title_seq = format!("\x1b]0;world.execute({}); // {}\x07", subject, clean_lyric);
+            let title_seq = if clean_lyric.is_empty() {
+                format!("\x1b]0;world.execute({});\x07", subject)
+            } else {
+                format!("\x1b]0;world.execute({}); // {}\x07", subject, clean_lyric)
+            };
             let mut out = io::stdout();
             let _ = out.write_all(title_seq.as_bytes());
         }
@@ -272,7 +436,7 @@ impl ThemeDirector {
             || (scene == SceneId::ExecutionCount && ms >= 158_790 && ms < 162_230);
         self.set_desktop_light(desktop_light_now);
 
-        // 2. Non-destructive Hyprland runtime border / rounding / dimming pulses
+        // 2. Live Hyprland runtime border / rounding / gaps / dimming pulses
         self.update_hyprland(ms, scene, bad_apple_ch1);
 
         // 3. Per-scene Terminal OSC 10/11/12 colors
@@ -328,34 +492,22 @@ impl ThemeDirector {
             }
         }
 
-        // 4. Desktop notifications on key story beats (mako/swaync/dunst via notify-send, or dms)
+        // 4. Minimal cryptic notifications on key story beats
         if self.last_toast_scene != Some(scene) {
             self.last_toast_scene = Some(scene);
             match scene {
                 SceneId::WorldExecuteDrop => {
-                    let msg = format!("Layer 07: Wired — world.execute({}); [0xCAFEBABE]", subject);
-                    self.send_toast("low", "world.execute(me);", &msg);
+                    let msg = format!("world.execute({});", subject);
+                    self.send_toast("low", "0xCAFEBABE", &msg);
                 }
                 SceneId::YouHaveLeft => {
-                    self.send_toast(
-                        "normal",
-                        "ENOENT: you.chr not found",
-                        "Though you have left... [0xDEADBEEF]",
-                    );
+                    self.send_toast("normal", "ENOENT", "characters/you.chr");
                 }
                 SceneId::ChallengeIllegal => {
-                    self.send_toast(
-                        "critical",
-                        "IllegalArgumentException",
-                        "Challenging your God [STOP: 0x000000ED]",
-                    );
+                    self.send_toast("critical", "0x000000ED", "IllegalArgumentException");
                 }
                 SceneId::ExecutionCount => {
-                    self.send_toast(
-                        "critical",
-                        "rm -rf --no-preserve-root /*",
-                        "Simulated PID 1 execution in progress",
-                    );
+                    self.send_toast("critical", "SIGKILL", "rm -rf --no-preserve-root /*");
                 }
                 _ => {}
             }
@@ -365,22 +517,28 @@ impl ThemeDirector {
 
 impl Drop for ThemeDirector {
     fn drop(&mut self) {
-        // Restore terminal default fg/bg/cursor via OSC 110/111/112
         let mut out = io::stdout();
         let _ = out.write_all(b"\x1b]110\x07\x1b]111\x07\x1b]112\x07");
         let _ = out.flush();
 
-        // Restore user's exact Hyprland configuration cleanly if we modified runtime keywords
         if self.has_hyprland && !self.last_hypr_cmd.is_empty() {
-            let _ = Command::new("hyprctl")
-                .args(["reload"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+            if self.hypr_lua {
+                let _ = Command::new("hyprctl")
+                    .args(["eval", "hl.dispatch(hl.dsp.reload_config())"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            } else {
+                let _ = Command::new("hyprctl")
+                    .args(["reload"])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
+            }
         }
 
-        // Restore original desktop color scheme & dismiss temporary toasts if applicable
         if self.has_dms {
             if let Some(ref orig) = self.orig_dms_mode {
                 let target = if orig.eq_ignore_ascii_case("light") {
@@ -405,7 +563,12 @@ impl Drop for ThemeDirector {
         if self.has_gsettings {
             if let Some(ref scheme) = self.orig_color_scheme {
                 let _ = Command::new("gsettings")
-                    .args(["set", "org.gnome.desktop.interface", "color-scheme", scheme])
+                    .args([
+                        "set",
+                        "org.gnome.desktop.interface",
+                        "color-scheme",
+                        scheme,
+                    ])
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())

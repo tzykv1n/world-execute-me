@@ -47,97 +47,159 @@ pub fn draw_halfblock_sprite<F>(
     }
 }
 
-/// 2-frame Animated Rick Astley half-block pixel sprite for the corner Easter egg!
+/// 4-frame Smooth Dancing Rick Astley half-block pixel sprite (pure dance, zero lyrics/captions!)
 pub fn draw_rick_astley(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
-    const RICK_F0: &[&str] = &[
-        ".....OOOOO......",
-        "....OOOOOOO.....",
-        "....OSSSSSO.....",
-        "....OSESESO.....",
-        ".....SSSSS......",
-        "....BBBBBBB.....",
-        "..BBWWWWWWWBB...",
-        ".BB.BWWWWWBB.B..",
-        ".S..BBBBBBBB..S.",
-        "....BBBBBBBB....",
-        "....BBBBBBBB....",
-        ".....DD..DD.....",
-        ".....DD..DD.....",
-        "....DD....DD....",
-        "....KK....KK....",
-        "................",
+    const RICK_FRAMES: &[&[&str]] = &[
+        // Frame 0: arms out left, hip right
+        &[
+            ".....OOOOOO.....",
+            "....OOOOOOOO....",
+            "....OSSSSSSO....",
+            "....OSESESSO....",
+            ".....SSMMSS.....",
+            "...BBBBBBBBBB...",
+            ".BB.BWWWWWBB.BB.",
+            "S...BWWWRWWB...S",
+            "....BBBBBBBB....",
+            "....BBBBBBBB....",
+            ".....DDDDDD.....",
+            ".....DD..DD.....",
+            "....DD....DD....",
+            "....DD....DD....",
+            "...KK......KK...",
+            "................",
+        ],
+        // Frame 1: bounce center, arms tuck
+        &[
+            "................",
+            ".....OOOOOO.....",
+            "....OOOOOOOO....",
+            "....OSSSSSSO....",
+            "....OSESESSO....",
+            ".....SSMMSS.....",
+            "..BBBBBBBBBBBB..",
+            ".S.BBWWWWWWBB.S.",
+            "...BBWWWRWWBB...",
+            "....BBBBBBBB....",
+            "....DDDDDDDD....",
+            ".....DD..DD.....",
+            ".....DD..DD.....",
+            ".....DD..DD.....",
+            "....KKK..KKK....",
+            "................",
+        ],
+        // Frame 2: arms swing right, hip left
+        &[
+            "......OOOOOO....",
+            ".....OOOOOOOO...",
+            ".....OSSSSSSO...",
+            ".....OSESESSO...",
+            "......SSMMSS....",
+            "...BBBBBBBBBB...",
+            ".BB.BBWWWWW.BB..",
+            ".S..BWWWRWWB...S",
+            "....BBBBBBBB....",
+            "....BBBBBBBB....",
+            "....DDDDDD......",
+            "....DD..DD......",
+            "...DD....DD.....",
+            "...DD....DD.....",
+            "..KK......KK....",
+            "................",
+        ],
+        // Frame 3: mic pump up, bounce
+        &[
+            "................",
+            "....OOOOOO..M...",
+            "...OOOOOOOO.G...",
+            "...OSSSSSSO.G...",
+            "...OSESESSO.G...",
+            "....SSMMSS..G...",
+            "..BBBBBBBBBSG...",
+            ".S.BBWWWWWWBG...",
+            "...BBWWWRWWBG...",
+            "....BBBBBBBBG...",
+            "....DDDDDDDDG...",
+            ".....DD..DD.G...",
+            ".....DD..DD.G...",
+            "....DD...DD.G...",
+            "...KKK...KKKG...",
+            "................",
+        ],
     ];
-    const RICK_F1: &[&str] = &[
-        "......OOOOO.....",
-        ".....OOOOOOO....",
-        ".....OSSSSSO....",
-        ".....OSESESO....",
-        "......SSSSS.....",
-        "...BBBBBBBBBB...",
-        "..B.WWWWWWWW.B..",
-        ".S..BWWWWWWB..S.",
-        "....BBBBBBBB....",
-        "....BBBBBBBB....",
-        "....BBBBBBBB....",
-        ".....DD..DD.....",
-        "....DD....DD....",
-        "....DD....DD....",
-        "...KK......KK...",
-        "................",
-    ];
-    let frame_idx = (ms / 240) % 2;
-    let sprite = if frame_idx == 0 { RICK_F0 } else { RICK_F1 };
-    draw_halfblock_sprite(canvas, ox, oy, sprite, |c| match c {
-        'O' => Some(Rgb::new(230, 115, 40)),  // ginger pompadour
-        'S' => Some(Rgb::new(245, 200, 170)), // skin
-        'E' => Some(Rgb::new(35, 30, 40)),    // eyes
-        'B' => Some(Rgb::new(35, 45, 70)),    // trench/jacket
-        'W' => Some(Rgb::new(235, 240, 250)), // white shirt
-        'D' => Some(Rgb::new(45, 55, 85)),    // slacks
-        'K' => Some(Rgb::new(20, 20, 25)),    // shoes
+    let frame_idx = ((ms / 180) as usize) % RICK_FRAMES.len();
+    draw_halfblock_sprite(canvas, ox, oy, RICK_FRAMES[frame_idx], |c| match c {
+        'O' => Some(Rgb::new(235, 118, 38)),  // ginger pompadour
+        'S' => Some(Rgb::new(248, 206, 174)), // skin
+        'E' => Some(Rgb::new(32, 26, 38)),    // eyes
+        'M' => Some(Rgb::new(210, 110, 95)),  // smile / mic head
+        'B' => Some(Rgb::new(38, 48, 76)),    // trench coat
+        'W' => Some(Rgb::new(238, 242, 252)), // white shirt
+        'R' => Some(Rgb::new(190, 40, 65)),   // tie stripe
+        'D' => Some(Rgb::new(42, 52, 82)),    // slacks
+        'K' => Some(Rgb::new(18, 18, 24)),    // shoes
+        'G' => Some(Rgb::new(175, 185, 205)), // mic stand
         _ => None,
     });
-    canvas.draw_text(
-        ox - 3,
-        oy + 8,
-        "NEVER GONNA GIVE YOU UP",
-        Rgb::GOLD,
-        Some(Rgb::new(6, 8, 16)),
-        true,
-    );
 }
 
-/// Bad Apple!! Actual Apple Silhouette + Stem + Leaf + Split Animation (no overused Yin-Yang!)
+/// Bad Apple!! Multi-phase stark B/W silhouette cinema (Apple -> Split -> Crescent -> Umbrella!) — zero text
 pub fn draw_bad_apple_apple(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols.max(1) as f32;
     let rows = canvas.rows.max(1) as f32;
     let aspect = (cols / rows) * 0.5;
-    let split = ((t * 1.4).sin().max(0.0)) * 0.22;
-    let rot = (t * 0.9).sin() * 0.25;
+    let phase = ((t * 0.9) as usize) % 4;
+    let rot = (t * 1.1).sin() * 0.25;
     let (cr, sr) = (rot.cos(), rot.sin());
+    let split = if phase == 1 { ((t * 2.2).sin().max(0.0)) * 0.28 } else { 0.0 };
 
     for y in 0..canvas.rows {
         let ny = (y as f32 / rows - 0.5) * 2.1;
         for x in 0..canvas.cols {
             let nx = (x as f32 / cols - 0.5) * 2.1 * aspect;
-            // Shift left/right halves apart as apple splits
-            let sx = if nx < 0.0 { nx + split } else { nx - split };
-            let rx = sx * cr - ny * sr;
-            let ry = sx * sr + ny * cr;
+            let in_shape = match phase {
+                0 | 1 => {
+                    let sx = if nx < 0.0 { nx + split } else { nx - split };
+                    let rx = sx * cr - ny * sr;
+                    let ry = sx * sr + ny * cr;
+                    let left_lobe = (rx + 0.22).powi(2) + (ry * 1.05 - 0.04).powi(2) < 0.30;
+                    let right_lobe = (rx - 0.22).powi(2) + (ry * 1.05 - 0.04).powi(2) < 0.30;
+                    let core = rx.abs() < 0.25 && ry > -0.45 && ry < 0.56;
+                    let notch = rx * rx + (ry + 0.56).powi(2) < 0.035;
+                    let stem = (rx - 0.04).abs() < 0.035 && ry > -0.78 && ry < -0.42;
+                    let leaf = ((rx - 0.19) * 0.8 + (ry + 0.63) * 0.6).powi(2) * 3.2
+                        + ((rx - 0.19) * 0.6 - (ry + 0.63) * 0.8).powi(2) * 9.0
+                        < 0.09;
+                    ((left_lobe || right_lobe || core) && !notch) || stem || leaf
+                }
+                2 => {
+                    // Spinning crescent moon + star
+                    let outer = nx * nx + ny * ny < 0.56;
+                    let inner = (nx - 0.24).powi(2) + (ny + 0.12).powi(2) < 0.42;
+                    let star = (nx - 0.38).abs() + (ny + 0.38).abs() < 0.16;
+                    (outer && !inner) || star
+                }
+                _ => {
+                    // Open umbrella silhouette tilting
+                    let rx = nx * cr - ny * sr;
+                    let ry = nx * sr + ny * cr;
+                    let dome = rx * rx + (ry + 0.10).powi(2) < 0.62 && ry < -0.05;
+                    let scallops = (rx * 6.0).sin().abs() > 0.2 || ry < -0.18;
+                    let handle = rx.abs() < 0.035 && ry >= -0.1 && ry < 0.65;
+                    let hook = (rx - 0.09).powi(2) + (ry - 0.65).powi(2) < 0.020
+                        && (rx - 0.09).powi(2) + (ry - 0.65).powi(2) > 0.004
+                        && ry >= 0.62;
+                    (dome && scallops) || handle || hook
+                }
+            };
 
-            // Apple silhouette SDF: two plump lobes + bottom taper + top stem + leaf
-            let left_lobe = (rx + 0.22).powi(2) + (ry * 1.05 - 0.04).powi(2) < 0.30;
-            let right_lobe = (rx - 0.22).powi(2) + (ry * 1.05 - 0.04).powi(2) < 0.30;
-            let core = rx.abs() < 0.25 && ry > -0.45 && ry < 0.56;
-            let notch = rx * rx + (ry + 0.56).powi(2) < 0.035;
-            let stem = (rx - 0.04).abs() < 0.035 && ry > -0.78 && ry < -0.42;
-            let leaf = ((rx - 0.19) * 0.8 + (ry + 0.63) * 0.6).powi(2) * 3.2
-                + ((rx - 0.19) * 0.6 - (ry + 0.63) * 0.8).powi(2) * 9.0
-                < 0.09;
-
-            let in_apple = ((left_lobe || right_lobe || core) && !notch) || stem || leaf;
-            let bg_white = (x + y * 0) as f32 / cols > 0.5 + (t * 2.0).sin() * 0.15;
-            let pixel_white = in_apple ^ bg_white;
+            let sweep_x = (nx / aspect.max(0.5)) - (t * 2.4).sin() * 0.35;
+            let bg_white = if phase == 3 {
+                ((nx * 4.0 + ny * 4.0 + t * 2.0).sin()) > 0.0
+            } else {
+                sweep_x > 0.0
+            };
+            let pixel_white = in_shape ^ bg_white;
 
             canvas.set_bg(
                 x,
@@ -150,16 +212,9 @@ pub fn draw_bad_apple_apple(canvas: &mut Canvas, t: f32) {
             );
         }
     }
-    canvas.draw_text_centered(
-        (canvas.rows / 2) as isize + 5,
-        "Bad Apple!! // 流れる時の中で",
-        Rgb::CRIMSON,
-        Some(Rgb::new(6, 6, 10)),
-        true,
-    );
 }
 
-/// Hollow Knight / Silksong Hornet Mask half-block sprite
+/// Hollow Knight / Silksong Hornet Mask + flowing silk threads
 pub fn draw_hornet_mask(canvas: &mut Canvas, ox: isize, oy: isize) {
     const HORNET: &[&str] = &[
         "..W..........W..",
@@ -183,7 +238,348 @@ pub fn draw_hornet_mask(canvas: &mut Canvas, ox: isize, oy: isize) {
     });
 }
 
-/// Non-terminal-like floating draggable OS window with Z-drop shadow
+/// Concentric pulsing HAL 9000 crimson AI eye (pure graphic, zero prose)
+pub fn draw_hal_eye(canvas: &mut Canvas, cx: f32, cy: f32, radius: f32, t: f32) {
+    let pulse = 0.85 + 0.15 * (t * 4.2).sin();
+    let r = radius.max(4.0);
+    canvas.draw_circle(cx, cy, r * 1.15, Rgb::new(150, 160, 180));
+    canvas.draw_circle(cx, cy, r * 1.05, Rgb::new(90, 95, 115));
+    for step in (1..=8).rev() {
+        let f = step as f32 / 8.0;
+        let col = if step <= 2 {
+            Rgb::GOLD.lerp(Rgb::WHITE, 0.65 * pulse)
+        } else if step <= 5 {
+            Rgb::CRIMSON.scale(pulse)
+        } else {
+            Rgb::new(110, 6, 18).scale(pulse)
+        };
+        canvas.draw_circle(cx, cy, r * f * 0.92, col);
+    }
+    canvas.plot_glow(cx - r * 0.25, cy - r * 0.25, Rgb::WHITE);
+    canvas.plot_glow(cx, cy, Rgb::GOLD);
+}
+
+/// Amiga Boing Ball (1984): Bouncing rotating red/white checkered 3D sphere!
+pub fn draw_amiga_boing(canvas: &mut Canvas, t: f32) {
+    let pw = canvas.px_w as f32;
+    let ph = canvas.px_h as f32;
+    let r = (ph * 0.16).clamp(8.0, 22.0);
+    let bounce_x = ((t * 0.42).rem_euclid(2.0) - 1.0).abs();
+    let bounce_y = (t * 2.15).sin().abs();
+    let cx = r + 6.0 + bounce_x * (pw - r * 2.0 - 12.0).max(1.0);
+    let cy = (ph - r - 6.0) - bounce_y * (ph * 0.48);
+
+    // Ground shadow
+    canvas.draw_circle(cx + 4.0, ph - 6.0, r * (0.45 + 0.35 * (1.0 - bounce_y)), Rgb::new(18, 12, 26));
+
+    let ry0 = (-r) as i32;
+    let ry1 = r as i32;
+    for dy in ry0..=ry1 {
+        let fy = dy as f32 / r;
+        for dx in ry0..=ry1 {
+            let fx = dx as f32 / r;
+            let d2 = fx * fx + fy * fy;
+            if d2 <= 1.0 {
+                let fz = (1.0 - d2).sqrt();
+                let lon = (fx.atan2(fz) + t * 2.8) * 3.0;
+                let lat = fy.asin() * 4.5;
+                let checker = ((lon.floor() as i32) + (lat.floor() as i32)) & 1 == 0;
+                let shade = 0.45 + 0.55 * ((fx * -0.4 + fy * -0.5 + fz * 0.75).max(0.0));
+                let base = if checker { Rgb::CRIMSON } else { Rgb::WHITE };
+                canvas.plot_px(
+                    (cx + dx as f32).round() as i32,
+                    (cy + dy as f32).round() as i32,
+                    base.scale(shade),
+                );
+            }
+        }
+    }
+}
+
+/// Undertale crimson pixel Soul Heart
+pub fn draw_soul_heart(canvas: &mut Canvas, ox: isize, oy: isize, cracked: bool) {
+    const HEART: &[&str] = &[
+        "..RRR...RRR..",
+        ".RRRRR.RRRRR.",
+        "RRRRRRRRRRRRR",
+        "RRRRRRRRRRRRR",
+        "RRRRRRRRRRRRR",
+        ".RRRRRRRRRRR.",
+        "..RRRRRRRRR..",
+        "...RRRRRRR...",
+        "....RRRRR....",
+        ".....RRR.....",
+        "......R......",
+    ];
+    const HEART_CRACK: &[&str] = &[
+        "..RRR...RRR..",
+        ".RRRRR.RRRRR.",
+        "RRRRR.K.RRRRR",
+        "RRRR..K..RRRR",
+        "RRR..KK...RRR",
+        ".RR..K...RRR.",
+        "..R...K..RR..",
+        "...R..K..R...",
+        "....R.K.R....",
+        ".....RKR.....",
+        "......R......",
+    ];
+    let spr = if cracked { HEART_CRACK } else { HEART };
+    draw_halfblock_sprite(canvas, ox, oy, spr, |c| match c {
+        'R' => Some(Rgb::CRIMSON),
+        'K' => Some(Rgb::new(8, 8, 12)),
+        _ => None,
+    });
+}
+
+/// Classic 2-frame pixel Space Invader marching cameo
+pub fn draw_space_invader(canvas: &mut Canvas, ox: isize, oy: isize, frame_bit: bool, col: Rgb) {
+    const INV_0: &[&str] = &[
+        "..X.....X..",
+        "...X...X...",
+        "..XXXXXXX..",
+        ".XX.XXX.XX.",
+        "XXXXXXXXXXX",
+        "X.XXXXXXX.X",
+        "X.X.....X.X",
+        "...XX.XX...",
+    ];
+    const INV_1: &[&str] = &[
+        "..X.....X..",
+        "X..X...X..X",
+        "X.XXXXXXX.X",
+        "XXX.XXX.XXX",
+        ".XXXXXXXXX.",
+        "..XXXXXXX..",
+        "..X.....X..",
+        ".X.......X.",
+    ];
+    let spr = if frame_bit { INV_1 } else { INV_0 };
+    draw_halfblock_sprite(canvas, ox, oy, spr, |c| if c == 'X' { Some(col) } else { None });
+}
+
+/// Bouncing DVD-style neon logo hitting screen boundaries
+pub fn draw_dvd_bounce(canvas: &mut Canvas, t: f32) {
+    let w = 9isize;
+    let h = 3isize;
+    let max_x = (canvas.cols as isize - w - 2).max(1) as f32;
+    let max_y = (canvas.rows as isize - h - 3).max(1) as f32;
+    let vx = 18.0f32;
+    let vy = 7.5f32;
+    let px = t * vx;
+    let py = t * vy;
+    let bounces_x = (px / max_x).floor() as i32;
+    let bounces_y = (py / max_y).floor() as i32;
+    let rx = px.rem_euclid(max_x * 2.0);
+    let ry = py.rem_euclid(max_y * 2.0);
+    let x = (if rx > max_x { max_x * 2.0 - rx } else { rx }) as isize + 1;
+    let y = (if ry > max_y { max_y * 2.0 - ry } else { ry }) as isize + 1;
+    let col = Rgb::hsv((((bounces_x + bounces_y) as f32) * 0.19).rem_euclid(1.0), 0.9, 1.0);
+    canvas.draw_text(x, y, "┌───────┐", col, Some(Rgb::new(6, 8, 16)), true);
+    canvas.draw_text(x, y + 1, "│ me(); │", Rgb::WHITE, Some(Rgb::new(6, 8, 16)), true);
+    canvas.draw_text(x, y + 2, "└───────┘", col, Some(Rgb::new(6, 8, 16)), true);
+}
+
+/// PSX Doom Fire cellular automaton rising from the bottom in TrueColor half-blocks!
+pub struct DoomFire {
+    w: usize,
+    h: usize,
+    buf: Vec<u8>,
+    rng: u64,
+}
+
+impl DoomFire {
+    pub fn new(w: usize, h: usize) -> Self {
+        let mut s = Self {
+            w: w.max(1),
+            h: h.max(2),
+            buf: vec![0; w.max(1) * h.max(2)],
+            rng: 0xD00D_F12E_1993_0666u64,
+        };
+        s.ignite();
+        s
+    }
+
+    pub fn resize(&mut self, w: usize, h: usize) {
+        let w = w.max(1);
+        let h = h.max(2);
+        if self.w != w || self.h != h {
+            self.w = w;
+            self.h = h;
+            self.buf.resize(w * h, 0);
+            self.ignite();
+        }
+    }
+
+    fn ignite(&mut self) {
+        let start = (self.h - 1) * self.w;
+        for x in 0..self.w {
+            self.buf[start + x] = 35;
+        }
+    }
+
+    fn next_rand(&mut self) -> usize {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 7;
+        self.rng ^= self.rng << 17;
+        self.rng as usize
+    }
+
+    pub fn step(&mut self, intensity: f32) {
+        let w = self.w;
+        let h = self.h;
+        let src_start = (h - 1) * w;
+        let max_heat = (intensity.clamp(0.0, 1.0) * 35.0) as u8;
+        for x in 0..w {
+            let jitter = (self.next_rand() % 4) as u8;
+            self.buf[src_start + x] = max_heat.saturating_sub(jitter);
+        }
+        for y in 0..h - 1 {
+            for x in 0..w {
+                let src = self.buf[(y + 1) * w + x];
+                if src == 0 {
+                    self.buf[y * w + x] = 0;
+                } else {
+                    let r = self.next_rand();
+                    let decay = (r % 3) as u8;
+                    let drift = (r >> 3) % 3; // 0, 1, 2
+                    let nx = (x + drift).saturating_sub(1).min(w - 1);
+                    self.buf[y * w + nx] = src.saturating_sub(decay);
+                }
+            }
+        }
+    }
+
+    fn palette(idx: u8) -> Option<Rgb> {
+        if idx < 4 {
+            return None;
+        }
+        let f = idx as f32 / 35.0;
+        let c = if f < 0.30 {
+            Rgb::new(40, 2, 8).lerp(Rgb::CRIMSON, f / 0.30)
+        } else if f < 0.65 {
+            Rgb::CRIMSON.lerp(Rgb::GOLD, (f - 0.30) / 0.35)
+        } else {
+            Rgb::GOLD.lerp(Rgb::WHITE, (f - 0.65) / 0.35)
+        };
+        Some(c)
+    }
+
+    pub fn render_bottom(&self, canvas: &mut Canvas, rows_from_bottom: usize) {
+        let band_rows = rows_from_bottom.min(canvas.rows.saturating_sub(1));
+        let top_row = canvas.rows.saturating_sub(band_rows + 1);
+        for dy in 0..band_rows {
+            let y_top = (dy * 2).min(self.h - 1);
+            let y_bot = (dy * 2 + 1).min(self.h - 1);
+            let cy = top_row + dy;
+            for x in 0..canvas.cols.min(self.w) {
+                let ct = Self::palette(self.buf[y_top * self.w + x]);
+                let cb = Self::palette(self.buf[y_bot * self.w + x]);
+                match (ct, cb) {
+                    (Some(t), Some(b)) => canvas.put_char(x, cy, '▀', t, Some(b), false),
+                    (Some(t), None) => canvas.put_char(x, cy, '▀', t, None, false),
+                    (None, Some(b)) => canvas.put_char(x, cy, '▄', b, None, false),
+                    (None, None) => {}
+                }
+            }
+        }
+    }
+}
+
+/// Floating playing card suit pop (Balatro-style visual, zero prose!)
+pub fn draw_card_suit(canvas: &mut Canvas, x: isize, y: isize, idx: usize, mult: usize) {
+    let (suit, col) = match idx % 4 {
+        0 => ('♠', Rgb::WHITE),
+        1 => ('♥', Rgb::CRIMSON),
+        2 => ('♦', Rgb::GOLD),
+        _ => ('♣', Rgb::CYAN),
+    };
+    let bg = Rgb::new(14, 16, 26);
+    canvas.draw_text(x, y, "┌───┐", col, Some(bg), true);
+    canvas.draw_text(x, y + 1, &format!("│ {} │", suit), col, Some(bg), true);
+    canvas.draw_text(x, y + 2, &format!("│×{} │", mult.min(9)), Rgb::GOLD, Some(bg), true);
+    canvas.draw_text(x, y + 3, "└───┘", col, Some(bg), true);
+}
+
+/// Aperture Science 8-blade mechanical shutter iris opening/closing on beat
+pub fn draw_aperture_iris(canvas: &mut Canvas, cx: f32, cy: f32, radius: f32, t: f32, open: f32) {
+    let open = open.clamp(0.15, 0.9);
+    let r_out = radius;
+    let r_in = radius * open;
+    canvas.draw_circle(cx, cy, r_out, Rgb::CYAN);
+    canvas.draw_circle(cx, cy, r_in, Rgb::WHITE);
+    for i in 0..8 {
+        let a0 = t * 0.6 + (i as f32 / 8.0) * std::f32::consts::TAU;
+        let a1 = a0 + 0.55;
+        let x0 = cx + a0.cos() * r_in;
+        let y0 = cy + a0.sin() * r_in * 0.88;
+        let x1 = cx + a1.cos() * r_out;
+        let y1 = cy + a1.sin() * r_out * 0.88;
+        canvas.draw_line(x0, y0, x1, y1, Rgb::CYAN.lerp(Rgb::GOLD, (i % 2) as f32));
+    }
+}
+
+/// Severance MDR swaying digit matrix with pulsing cluster reticle (zero labels)
+pub fn draw_mdr_grid(canvas: &mut Canvas, t: f32) {
+    let cols = canvas.cols;
+    let rows = canvas.rows;
+    if cols < 40 || rows < 18 {
+        return;
+    }
+    let rx = (cols as f32 * (0.5 + 0.25 * (t * 0.5).sin())) as isize;
+    let ry = (rows as f32 * (0.5 + 0.16 * (t * 0.8).cos())) as isize;
+    for gy in (8..rows.saturating_sub(5)).step_by(2) {
+        for gx in (6..cols.saturating_sub(6)).step_by(4) {
+            let d = ((gx * 7 + gy * 13 + (t * 1.2) as usize) % 10) as u8;
+            let dx = (gx as isize - rx).abs();
+            let dy = (gy as isize - ry).abs();
+            let scary = dx <= 5 && dy <= 2;
+            let jx = if scary { ((t * 11.0 + gx as f32).sin() * 0.9) as isize } else { 0 };
+            let fg = if scary { Rgb::CYAN } else { Rgb::new(72, 118, 148) };
+            let ch = (b'0' + d) as char;
+            let px = (gx as isize + jx).clamp(0, cols as isize - 1) as usize;
+            canvas.put_char(px, gy, ch, fg, None, scary);
+        }
+    }
+    // Thin reticle box around scary numbers
+    for i in -5isize..=5 {
+        canvas.draw_text(rx + i, ry - 3, "─", Rgb::CYAN, None, true);
+        canvas.draw_text(rx + i, ry + 3, "─", Rgb::CYAN, None, true);
+    }
+}
+
+/// Glowing Steins;Gate Nixie tube digit strip (pure glowing glass capsules)
+pub fn draw_nixie_tube(canvas: &mut Canvas, cx: isize, cy: isize, text: &str) {
+    let total_w = text.chars().count() as isize * 3;
+    let x0 = cx - total_w / 2;
+    let amber = Rgb::new(255, 140, 32);
+    let glass = Rgb::new(24, 12, 8);
+    for (i, ch) in text.chars().enumerate() {
+        let x = x0 + i as isize * 3;
+        canvas.draw_text(x, cy - 1, "╭─╮", Rgb::new(90, 50, 28), Some(glass), false);
+        canvas.draw_text(x, cy, &format!("│{}│", ch), amber, Some(glass), true);
+        canvas.draw_text(x, cy + 1, "╰─╯", Rgb::new(90, 50, 28), Some(glass), false);
+    }
+}
+
+/// Persona 3 Midnight Analog Clock striking 00:00 (turns emerald!)
+pub fn draw_analog_clock(canvas: &mut Canvas, cx: f32, cy: f32, radius: f32, t: f32, col: Rgb) {
+    canvas.draw_circle(cx, cy, radius, col);
+    for h in 0..12 {
+        let a = (h as f32 / 12.0) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+        let x0 = cx + a.cos() * (radius * 0.82);
+        let y0 = cy + a.sin() * (radius * 0.82) * 0.90;
+        let x1 = cx + a.cos() * radius;
+        let y1 = cy + a.sin() * radius * 0.90;
+        canvas.draw_line(x0, y0, x1, y1, col.scale(0.8));
+    }
+    let min_a = t * 6.0 - std::f32::consts::FRAC_PI_2;
+    let hr_a = -std::f32::consts::FRAC_PI_2 + (t * 0.4).sin() * 0.08;
+    canvas.draw_line(cx, cy, cx + min_a.cos() * radius * 0.78, cy + min_a.sin() * radius * 0.70, Rgb::WHITE);
+    canvas.draw_line(cx, cy, cx + hr_a.cos() * radius * 0.50, cy + hr_a.sin() * radius * 0.45, Rgb::GOLD);
+}
+
+/// Floating draggable OS window with Z-drop shadow
 pub fn draw_floating_window(
     canvas: &mut Canvas,
     x: isize,
@@ -196,7 +592,6 @@ pub fn draw_floating_window(
     fg: Rgb,
 ) {
     let h = body.len() + 2;
-    // Drop shadow
     for sy in 1..=h {
         let py = y + sy as isize;
         if py >= 0 && (py as usize) < canvas.rows {
@@ -208,7 +603,6 @@ pub fn draw_floating_window(
             }
         }
     }
-    // Window frame & body
     let top_bar = format!(" {} ", title);
     for row in 0..h {
         let py = y + row as isize;
@@ -245,5 +639,259 @@ pub fn draw_floating_window(
                 canvas.put_char(px as usize, py as usize, ch, fg, Some(body_bg), false);
             }
         }
+    }
+}
+
+/// Win95/XP diagonal recursive ghost-window cascade trail inside the canvas
+pub fn draw_cascade_windows(
+    canvas: &mut Canvas,
+    x0: isize,
+    y0: isize,
+    w: usize,
+    count: usize,
+    title: &str,
+    body: &[&str],
+    title_bg: Rgb,
+    body_bg: Rgb,
+    fg: Rgb,
+) {
+    for i in 0..count {
+        let dx = i as isize * 3;
+        let dy = i as isize * 1;
+        draw_floating_window(canvas, x0 + dx, y0 + dy, w, title, body, title_bg, body_bg, fg);
+    }
+}
+
+/// Animated Pac-Man chomping pellets chased by Blinky & Pinky across a strip (pure pixel joy!)
+pub fn draw_pacman_chase(canvas: &mut Canvas, oy: isize, t: f32) {
+    if canvas.cols < 24 {
+        return;
+    }
+    const PAC_OPEN: &[&str] = &[
+        "..YYYYY..",
+        ".YYYYYYY.",
+        "YYYYY....",
+        "YYYY.....",
+        "YYYYY....",
+        ".YYYYYYY.",
+        "..YYYYY..",
+        ".........",
+    ];
+    const PAC_SHUT: &[&str] = &[
+        "..YYYYY..",
+        ".YYYYYYY.",
+        "YYYYYYYYY",
+        "YYYYYYYYY",
+        "YYYYYYYYY",
+        ".YYYYYYY.",
+        "..YYYYY..",
+        ".........",
+    ];
+    const GHOST: &[&str] = &[
+        "..GGGGG..",
+        ".GGGGGGG.",
+        "GWWGGWWGG",
+        "GBWGGPWGG",
+        "GGGGGGGGG",
+        "GGGGGGGGG",
+        "GGGGGGGGG",
+        "G.GG.GG.G",
+    ];
+    let span = (canvas.cols + 30) as isize;
+    let x_pac = ((t * 18.0) as isize).rem_euclid(span) - 10;
+    let mouth = ((t * 8.0) as usize) % 2 == 0;
+
+    // Pellets ahead of Pac-Man
+    for px in (2..canvas.cols).step_by(4) {
+        if (px as isize) > x_pac + 8 && oy + 2 >= 0 && ((oy + 2) as usize) < canvas.rows {
+            canvas.put_char(px, (oy + 2) as usize, '•', Rgb::GOLD, None, true);
+        }
+    }
+    draw_halfblock_sprite(canvas, x_pac, oy, if mouth { PAC_OPEN } else { PAC_SHUT }, |c| match c {
+        'Y' => Some(Rgb::GOLD),
+        _ => None,
+    });
+    // Blinky (red) & Pinky (pink)
+    draw_halfblock_sprite(canvas, x_pac - 13, oy, GHOST, |c| match c {
+        'G' => Some(Rgb::CRIMSON),
+        'W' => Some(Rgb::WHITE),
+        'B' | 'P' => Some(Rgb::new(30, 80, 255)),
+        _ => None,
+    });
+    draw_halfblock_sprite(canvas, x_pac - 25, oy, GHOST, |c| match c {
+        'G' => Some(Rgb::new(255, 145, 210)),
+        'W' => Some(Rgb::WHITE),
+        'B' | 'P' => Some(Rgb::new(30, 80, 255)),
+        _ => None,
+    });
+}
+
+/// Poptart rainbow zoomer cat sprite streaking across the screen!
+pub fn draw_nyan_rainbow(canvas: &mut Canvas, oy: isize, t: f32) {
+    if canvas.cols < 24 || oy < 0 || (oy + 4) as usize >= canvas.rows {
+        return;
+    }
+    let rainbow = [
+        Rgb::new(255, 45, 65),
+        Rgb::new(255, 155, 20),
+        Rgb::new(255, 235, 50),
+        Rgb::new(50, 240, 85),
+        Rgb::new(40, 175, 255),
+        Rgb::new(150, 80, 255),
+    ];
+    let x_head = ((t * 22.0) as isize).rem_euclid(canvas.cols as isize + 20) - 10;
+    for x in 0..canvas.cols {
+        if (x as isize) < x_head {
+            let wave = (((x as f32 * 0.4) + t * 9.0).sin() > 0.0) as isize;
+            for r in 0..3isize {
+                let ry = oy + r + wave;
+                if ry >= 0 && (ry as usize) < canvas.rows {
+                    let top_c = rainbow[(r as usize * 2) % 6];
+                    let bot_c = rainbow[(r as usize * 2 + 1) % 6];
+                    canvas.put_char(x, ry as usize, '▀', top_c, Some(bot_c), false);
+                }
+            }
+        }
+    }
+    const CAT: &[&str] = &[
+        ".PPPPPPPPP.",
+        "PPTTTTTTTPP",
+        "PTSTPTSTTPP",
+        "PPTTTTTTGGA",
+        "PTSTTSTGGGA",
+        "PPTTTTTTGWA",
+        ".PPPPPPP.GG",
+        "..G..G..G..",
+    ];
+    draw_halfblock_sprite(canvas, x_head, oy, CAT, |c| match c {
+        'P' => Some(Rgb::new(240, 205, 145)),
+        'T' => Some(Rgb::new(255, 130, 195)),
+        'S' => Some(Rgb::CRIMSON),
+        'G' => Some(Rgb::new(165, 172, 185)),
+        'W' => Some(Rgb::new(25, 25, 35)),
+        'A' => Some(Rgb::new(245, 248, 255)),
+        _ => None,
+    });
+}
+
+/// Flashing half-block digital skull sprite for EXECUTION!
+pub fn draw_matrix_skull(canvas: &mut Canvas, ox: isize, oy: isize, col: Rgb) {
+    const SKULL: &[&str] = &[
+        "...WWWWWWWW...",
+        "..WWWWWWWWWW..",
+        ".WWWWWWWWWWWW.",
+        ".WWKKKWWKKKWW.",
+        ".WWKKKWWKKKWW.",
+        ".WWWWWKKWWWWW.",
+        "..WWWWWWWWWW..",
+        "...WW.WW.WW...",
+        "...WW.WW.WW...",
+        "....WWWWWW....",
+    ];
+    draw_halfblock_sprite(canvas, ox, oy, SKULL, |c| match c {
+        'W' => Some(col),
+        'K' => Some(Rgb::new(8, 2, 6)),
+        _ => None,
+    });
+}
+
+/// Mini self-playing falling tetrominoes widget
+pub fn draw_tetris_mini(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
+    let w = 8usize;
+    let h = 10usize;
+    let cols = [Rgb::CYAN, Rgb::GOLD, Rgb::VIOLET, Rgb::MATRIX_GREEN, Rgb::CRIMSON];
+    for r in 0..h {
+        let py = oy + r as isize;
+        if py < 0 || py as usize >= canvas.rows {
+            continue;
+        }
+        canvas.draw_text(ox - 1, py, "│", Rgb::new(70, 90, 130), None, false);
+        canvas.draw_text(ox + w as isize * 2, py, "│", Rgb::new(70, 90, 130), None, false);
+    }
+    canvas.draw_text(ox - 1, oy + h as isize, &format!("└{}┘", "─".repeat(w * 2)), Rgb::new(70, 90, 130), None, false);
+
+    // Falling piece
+    let piece = ((t * 0.9) as usize) % 5;
+    let drop_y = ((t * 4.5) as usize) % (h - 2);
+    let px = (piece * 2) % (w - 2);
+    let pc = cols[piece];
+    let shape: &[(usize, usize)] = match piece {
+        0 => &[(0, 0), (1, 0), (2, 0), (3, 0)],
+        1 => &[(0, 0), (1, 0), (0, 1), (1, 1)],
+        2 => &[(1, 0), (0, 1), (1, 1), (2, 1)],
+        3 => &[(0, 0), (1, 0), (1, 1), (2, 1)],
+        _ => &[(0, 0), (0, 1), (1, 1), (2, 1)],
+    };
+    for &(dx, dy) in shape {
+        let x = ox + ((px + dx).min(w - 1) * 2) as isize;
+        let y = oy + (drop_y + dy).min(h - 1) as isize;
+        canvas.draw_text(x, y, "██", pc, None, true);
+    }
+    // Bottom settled rubble
+    for x in 0..w {
+        let fill = ((x * 3 + (t * 0.4) as usize) % 3) + 1;
+        for dy in 0..fill {
+            let y = oy + (h - 1 - dy) as isize;
+            let c = cols[(x + dy) % cols.len()].scale(0.65);
+            canvas.draw_text(ox + (x * 2) as isize, y, "██", c, None, false);
+        }
+    }
+}
+
+/// Animated scrambling mini 3x3 Rubik's Cube face
+pub fn draw_rubik_mini(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
+    let palette = [
+        Rgb::CRIMSON,
+        Rgb::new(255, 130, 20),
+        Rgb::GOLD,
+        Rgb::MATRIX_GREEN,
+        Rgb::new(40, 125, 255),
+        Rgb::WHITE,
+    ];
+    let tick = (t * 2.8) as usize;
+    for r in 0..3isize {
+        for c in 0..3isize {
+            let col = palette[(r as usize * 3 + c as usize + tick) % palette.len()];
+            canvas.draw_text(ox + c * 3, oy + r, "██", col, Some(Rgb::new(12, 12, 18)), true);
+        }
+    }
+}
+
+/// Chrome Dino hopping pixel cacti during boot!
+pub fn draw_dino_jump(canvas: &mut Canvas, oy: isize, t: f32) {
+    if canvas.cols < 24 || oy < 0 || oy as usize >= canvas.rows {
+        return;
+    }
+    const DINO: &[&str] = &[
+        "...GGGG",
+        "...G.GG",
+        "...GGGG",
+        "...GG..",
+        "G.GGG..",
+        ".GGGG..",
+        "..G.G..",
+        ".......",
+    ];
+    let cactus_x = canvas.cols as isize - (((t * 16.0) as isize) % (canvas.cols as isize + 10));
+    let dist = (cactus_x - 10).abs();
+    let jump = if dist < 9 { 2isize } else { 0isize };
+    draw_halfblock_sprite(canvas, 8, oy - 3 - jump, DINO, |c| if c == 'G' { Some(Rgb::MATRIX_GREEN) } else { None });
+    canvas.draw_text(cactus_x, oy - 1, "┼", Rgb::MATRIX_GREEN, None, true);
+    canvas.draw_text(cactus_x, oy, "│", Rgb::MATRIX_GREEN, None, true);
+    let ground = "─".repeat(canvas.cols);
+    canvas.draw_text(0, oy + 1, &ground, Rgb::new(70, 95, 115), None, false);
+}
+
+/// Linked Portal pair (Orange & Cyan ovals!)
+pub fn draw_portal_pair(canvas: &mut Canvas, t: f32) {
+    let lx = canvas.px_w as f32 * 0.14;
+    let rx = canvas.px_w as f32 * 0.86;
+    let cy = canvas.px_h as f32 * 0.5;
+    let ry = (canvas.px_h as f32 * 0.18).max(8.0);
+    let rx_oval = ry * 0.48;
+    for i in 0..48 {
+        let a = (i as f32 / 48.0) * std::f32::consts::TAU + t * 2.0;
+        canvas.plot_glow(lx + a.cos() * rx_oval, cy + a.sin() * ry, Rgb::new(20, 165, 255));
+        canvas.plot_glow(rx + a.cos() * rx_oval, cy + a.sin() * ry, Rgb::new(255, 130, 20));
     }
 }
