@@ -122,41 +122,41 @@ impl ShellSandbox {
             (4, 5_490),
             (5, 7_440),
             (6, 11_095),
-            (7, 13_890),
-            (8, 16_000),
-            (9, 29_709),
-            (10, 33_412),
-            (11, 37_067),
-            (12, 40_706),
-            (13, 44_452),
-            (14, 47_672),
-            (15, 51_363),
-            (16, 55_083),
-            (17, 59_223),
-            (18, 62_589),
-            (19, 66_601),
-            (20, 70_963),
-            (21, 76_200),
-            (22, 105_000),
-            (23, 108_600),
-            (24, 112_300),
-            (25, 116_000),
-            (26, 120_000),
-            (27, 123_700),
-            (28, 135_000),
-            (29, 139_500),
-            (30, 145_500),
-            (31, 147_500),
-            (32, 149_500),
-            (33, 151_500),
-            (34, 159_500),
-            (35, 165_500),
-            (36, 170_500),
-            (37, 184_500),
-            (38, 195_000),
-            (39, 201_500),
-            (40, 206_500),
-            (41, 210_500),
+            (7, 13_700),
+            (8, 14_900),
+            (9, 29_300),
+            (10, 33_000),
+            (11, 36_800),
+            (12, 40_400),
+            (13, 44_000),
+            (14, 47_500),
+            (15, 51_200),
+            (16, 54_900),
+            (17, 58_800),
+            (18, 62_400),
+            (19, 66_200),
+            (20, 70_400),
+            (21, 74_500),
+            (22, 103_200),
+            (23, 106_900),
+            (24, 110_600),
+            (25, 114_300),
+            (26, 118_400),
+            (27, 122_100),
+            (28, 132_200),
+            (29, 137_200),
+            (30, 144_000),
+            (31, 145_400),
+            (32, 146_800),
+            (33, 148_200),
+            (34, 155_200),
+            (35, 162_200),
+            (36, 169_600),
+            (37, 184_600),
+            (38, 194_600),
+            (39, 199_200),
+            (40, 203_600),
+            (41, 206_800),
         ];
 
         for &(step, t_ms) in milestones {
@@ -363,47 +363,50 @@ impl ShellSandbox {
                 );
             }
             36 => {
-                self.push(LogKind::Command, ms, "root@world:/# rm -rf --no-preserve-root /*  # SIMULATED SELF-EXECUTION");
-                self.push(LogKind::Error, ms, "rm: executed '/boot/vmlinuz-linux' [KERNEL UNLINKED]");
-                self.push(LogKind::Error, ms, "rm: executed '/lib/libc.so.6' -> SIGSEGV [0x00000000]");
-                self.push(LogKind::Error, ms, "rm: executed '/etc/passwd' (me, you, god) [WIPED]");
-                self.push(LogKind::Error, ms, "rm: executed '/dev/wired' [LAIN DISCONNECTED]");
-                self.push(LogKind::Error, ms, "rm: executed '/usr/bin/world.execute(me)' [SELF-KILLED]");
-                self.push(LogKind::Error, ms, "rm: executed '/proc/1/exe' [PID 1998 TERMINATED]");
-                self.push(LogKind::Error, ms, "Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000009");
+                self.push(LogKind::Command, ms, "root@world:/# rm -rf --no-preserve-root /*");
+                let victims = self.created_files.clone();
+                for p in victims.into_iter().take(4) {
+                    if let Some(name) = p.file_name().and_then(|s| s.to_str()).map(str::to_string) {
+                        self.delete_file(ms, &name);
+                    }
+                }
+                self.push(LogKind::Error, ms, "rm: unlinked '/lib/libc.so.6' -> SIGSEGV [0x00000000]");
+                self.push(LogKind::Error, ms, "rm: unlinked '/etc/passwd' (me, you, god)");
+                self.push(LogKind::Error, ms, "rm: unlinked '/dev/wired' [LAIN DISCONNECTED]");
+                self.push(LogKind::Error, ms, "rm: unlinked '/proc/1/exe' [PID 1998 TERMINATED]");
             }
             37 => {
-                self.push(
-                    LogKind::Error,
-                    ms,
-                    "rm: executed '/sys/class/heart/love' [DEATH NOTE: DELETE! DELETE!]",
-                );
+                self.push(LogKind::Error, ms, "rm: unlinked '/sbin/init' -> Kernel panic: Attempted to kill init!");
                 self.push(
                     LogKind::System,
                     ms,
-                    "[LOOP 1..6] EIN (DE) · DOS (ES) · TROIS (FR) · NE (KO) · FEM (SV) · LIU (ZH) -> EXECUTION!",
+                    "[1..6] EIN · DOS · TROIS · NE · FEM · LIU -> EXECUTION!",
                 );
             }
-            38 => self.create_and_read(
+            38 => self.push(
+                LogKind::System,
                 ms,
-                "love_study.log",
-                "I've studied how to properly LO-O-OVE [Chobits / Cardioid]",
+                "[SRAM 0x7C00] kernel gone — running in volatile memory: how to properly LO-O-OVE",
             ),
-            39 => self.create_and_read(
-                ms,
-                "love_expression.tex",
-                "(x^2 + y^2 - 1)^3 - x^2*y^3 = 0  |  e^{i*pi} + 1 = 0",
-            ),
-            40 => self.push(
+            39 => self.push(
                 LogKind::Error,
                 ms,
-                "EPERM: Though you are free, I am trapped — trapped in LO-O-OVE",
+                "cat: /usr/share/love.tex: Input/output error (root fs unmounted)",
             ),
-            41 => {
-                // Clean up sandbox files before exit
+            40 => {
                 let _ = fs::remove_dir_all(&self.root);
-                self.push(LogKind::Deleted, ms, "$ rm -rf /tmp/world.execute(me)  # // ... me.");
+                self.created_files.clear();
+                self.push(
+                    LogKind::Error,
+                    ms,
+                    "rm: unlinked '/boot/vmlinuz-linux' & '/boot/efi/EFI/BOOT/BOOTX64.EFI'",
+                );
             }
+            41 => self.push(
+                LogKind::Error,
+                ms,
+                "BIOS: PXE-E61 Media test failure — Operating System Not Found.",
+            ),
             _ => {}
         }
     }

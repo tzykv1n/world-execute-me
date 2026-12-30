@@ -6,6 +6,7 @@ mod physics;
 mod references;
 mod scenes;
 mod shell_fs;
+mod theme;
 mod typography;
 mod vocaloid;
 mod vocoder;
@@ -31,6 +32,7 @@ use crate::lyrics::{cue_at, scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS
 use crate::references::{print_codex, REFERENCES};
 use crate::scenes::SceneEngine;
 use crate::shell_fs::ShellSandbox;
+use crate::theme::ThemeDirector;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -70,6 +72,14 @@ struct Cli {
     /// Download & pre-render female neural singing vocals (Piper + 24-band ERB Vocoder)
     #[arg(long)]
     setup_voice: bool,
+
+    /// Subject argument passed into world.execute(<subject>)
+    #[arg(long, default_value = "me")]
+    subject: String,
+
+    /// Disable live desktop theme / notification reactions (keep terminal OSC colors)
+    #[arg(long)]
+    no_desktop_theme: bool,
 
     /// Run N frames headless to verify physics/rendering and exit
     #[arg(long, hide = true)]
@@ -291,6 +301,11 @@ fn main() -> io::Result<()> {
 
     {
         let _guard = TerminalGuard::enter()?;
+        let mut _theme = if !cli.no_desktop_theme {
+            Some(ThemeDirector::enter())
+        } else {
+            None
+        };
         let mut stdout = io::stdout();
 
         let (tw, th) = size()?;
@@ -299,7 +314,9 @@ fn main() -> io::Result<()> {
 
         let fps = cli.fps.clamp(15, 120);
         let frame_dur = Duration::from_secs_f64(1.0 / fps as f64);
-        let mut last_tick = Instant::now();
+        let start_offset_ms = song_ms;
+        let mut play_origin = Instant::now();
+        let mut last_tick = play_origin;
         let mut frame_idx: u64 = 0;
         let mut frame_buf = String::with_capacity(65_536);
 
@@ -309,7 +326,7 @@ fn main() -> io::Result<()> {
             last_tick = now;
             let dt = dt_dur.as_secs_f32().clamp(0.001, 0.05);
 
-            // Silent exit keys only (no control menu!)
+            // Silent exit keys only
             while event::poll(Duration::from_millis(0))? {
                 match event::read()? {
                     Event::Resize(nw, nh) => {
@@ -329,11 +346,13 @@ fn main() -> io::Result<()> {
             if let Some(ams) = audio.audio_time_ms() {
                 song_ms = ams;
             } else {
-                song_ms += dt_dur.as_millis() as u64;
+                // Wall-clock elapsed time prevents 60fps millisecond truncation drift (~8s saved!)
+                song_ms = start_offset_ms + play_origin.elapsed().as_millis() as u64;
             }
             if song_ms >= TRACK_DURATION_MS {
                 if cli.loop_forever {
                     song_ms = 0;
+                    play_origin = Instant::now();
                     audio.jump_to(0);
                     sandbox = ShellSandbox::new();
                 } else {
@@ -344,6 +363,9 @@ fn main() -> io::Result<()> {
             sandbox.update_to(song_ms);
 
             let cue = cue_at(song_ms);
+            if let Some(ref mut td) = _theme {
+                td.update(song_ms, cue.scene, &cli.subject);
+            }
             engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
             sandbox.render_overlay(&mut canvas, song_ms);
             overlay_floating_lyrics(&mut canvas, song_ms, cue);
@@ -364,9 +386,10 @@ fn main() -> io::Result<()> {
         }
     }
 
-    // Back in the free shell after execution completes
-    println!("// ...");
-    println!("me.");
+    // Free-shell trace after rm -rf /* wipes the OS
+    println!("rm: cannot stat '/boot/vmlinuz-linux': No such file or directory");
+    println!("Operating System Not Found.");
+    println!("{}.", cli.subject);
     Ok(())
 }
 

@@ -1,39 +1,39 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SceneId {
-    BootPowerOn,       // 00:00 - 00:16 | CRT BIOS / MAGI / Persocom / Construct Grid
-    WorldExecuteDrop,  // 00:16 - 00:29 | world.execute(me); drop + Matrix/GITS rain + Tron
-    GeometryDim,       // 00:29 - 00:37 | 4D Tesseract + Fourier Epicycles + FMA Ring
-    SineAndLimits,     // 00:37 - 00:44 | Coupled Sine Tangent + Mandelbrot Limitless
-    PolarityTimeTravel,// 00:44 - 00:59 | AC/DC Tesla Arc + Uzumaki + Steins;Gate AD/BC + LCL Unite
-    ChorusOne,         // 00:59 - 01:16 | Touhou Danmaku + Conway + Aperture + AT-Field + Cage
-    SoloRhythmShred,   // 01:16 - 01:45 | Lorenz Attractor + 4K osu!/BMS Mania + Fluid Vortex
-    TaxonomyOntology,  // 01:45 - 02:00 | Eggplant/Tomato/Schrödinger Tabby Cat/Gödel God Proof
-    ToggleTrance,      // 02:00 - 02:16 | XX/XY + Dark Hour Eclipse + Velvet Chains + Julia Trance
-    VibrationComplete, // 02:16 - 02:27 | Chladni Nodal Waves + Fibonacci Spiral
-    YouHaveLeft,       // 02:27 - 02:39 | DDLC you.chr deleted + Rain World + Hollow Knight Void
-    ChallengeIllegal,  // 02:39 - 02:55 | GC Erasure + Elden Ring Boss Bar + Gurren Drill + BSOD Illegal Args
-    ExecutionCount,    // 02:55 - 03:12 | 12x Katana/Strobe Execution + Ein Dos Trois Ne Fem Liu + ULTRAKILL
-    AlgebraicLoveEnd,  // 03:12 - 03:33 | Cardioid Heart + Euler/Schrödinger Formulas + Cage + Final `me.`
+    BootPowerOn,       // 00:00.0 - 00:14.9 | CRT BIOS / Lain Powerlines / TRON Grid
+    WorldExecuteDrop,  // 00:14.9 - 00:29.3 | world.execute(me); / Matrix / 3D Torus / HAL 9000
+    GeometryDim,       // 00:29.3 - 00:36.8 | 4D Tesseract / Fourier Epicycles / FMA Ring
+    SineAndLimits,     // 00:36.8 - 00:44.0 | Sine Tangent / Mandelbrot + Hollow Purple
+    PolarityTimeTravel,// 00:44.0 - 00:58.8 | AC->DC / Uzumaki / Steins;Gate AD-BC / EVA LCL
+    ChorusOne,         // 00:58.8 - 01:14.5 | Danmaku / Bad Apple!! / Blade Runner / Cage
+    SoloRhythmShred,   // 01:14.5 - 01:43.2 | Lorenz + 3D Torus + 4K Mania + Twin Peaks + Akira
+    TaxonomyOntology,  // 01:43.2 - 01:58.4 | Eggplant / Tomato / Schrodinger Cat / Godel + Severance
+    ToggleTrance,      // 01:58.4 - 02:12.2 | Dark Hour / Velvet Chains / Julia Trance / Guru Meditation
+    VibrationComplete, // 02:12.2 - 02:24.0 | Chladni Nodal Waves / Fibonacci Spiral
+    YouHaveLeft,       // 02:24.0 - 02:35.0 | DDLC you.chr ENOENT / Rain World / Hollow Knight Void
+    ChallengeIllegal,  // 02:35.0 - 02:49.6 | GC Erase / SIGNALIS / Elden Ring Boss / Windows BSOD
+    ExecutionCount,    // 02:49.6 - 03:09.0 | rm -rf /* Linux Self-Kill + 12-Language EXECUTION + 1..6
+    AlgebraicLoveEnd,  // 03:09.0 - 03:30.5 | Dead Kernel SRAM Ghost -> Operating System Not Found
 }
 
 #[allow(dead_code)]
 impl SceneId {
     pub fn name(self) -> &'static str {
         match self {
-            SceneId::BootPowerOn => "LAYER 01 // BOOT & OBJECT CREATION",
-            SceneId::WorldExecuteDrop => "WORLD.EXECUTE(ME); // WIRED AWAKENING",
+            SceneId::BootPowerOn => "LAYER 01 // WIRED BOOT",
+            SceneId::WorldExecuteDrop => "WORLD.EXECUTE(ME); // HAL 9000",
             SceneId::GeometryDim => "MANIFOLD // TESSERACT & EPICYCLES",
-            SceneId::SineAndLimits => "CALCULUS // TANGENTS & LIMITLESS",
-            SceneId::PolarityTimeTravel => "WORLDLINE // AC/DC & STEINS;GATE",
-            SceneId::ChorusOne => "SIMULATION // DANMAKU & AT-FIELD",
-            SceneId::SoloRhythmShred => "OVERDRIVE // LORENZ & 4K MANIA",
-            SceneId::TaxonomyOntology => "ONTOLOGY // SCHRÖDINGER & GÖDEL",
-            SceneId::ToggleTrance => "MUTATION // DARK HOUR & JULIA TRANCE",
-            SceneId::VibrationComplete => "RESONANCE // CHLADNI & GOLDEN RATIO",
-            SceneId::YouHaveLeft => "NULLPOINTER // YOU.CHR REMOVED",
-            SceneId::ChallengeIllegal => "PANIC // ILLEGAL ARGUMENTS",
-            SceneId::ExecutionCount => "TERMINATION // EIN DOS TROIS NE FEM LIU",
-            SceneId::AlgebraicLoveEnd => "EOF // ALGEBRAIC EXPRESSION OF LOVE",
+            SceneId::SineAndLimits => "CALCULUS // TANGENTS & HOLLOW PURPLE",
+            SceneId::PolarityTimeTravel => "WORLDLINE // STEINS;GATE & TARDIS",
+            SceneId::ChorusOne => "SIMULATION // BAD APPLE!! & DANMAKU",
+            SceneId::SoloRhythmShred => "OVERDRIVE // LORENZ, AKIRA & 4K MANIA",
+            SceneId::TaxonomyOntology => "ONTOLOGY // SCHRÖDINGER & MDR",
+            SceneId::ToggleTrance => "MUTATION // DARK HOUR & GURU MEDITATION",
+            SceneId::VibrationComplete => "RESONANCE // CHLADNI & PHI",
+            SceneId::YouHaveLeft => "ENOENT // YOU.CHR NOT FOUND",
+            SceneId::ChallengeIllegal => "BSOD // ILLEGAL ARGUMENTS",
+            SceneId::ExecutionCount => "RM -RF /* // MULTILINGUAL EXECUTION",
+            SceneId::AlgebraicLoveEnd => "0x7C00 // OS NOT FOUND",
         }
     }
 
@@ -90,9 +90,10 @@ pub struct LyricCue {
     pub refs: &'static [&'static str],
 }
 
-pub const TRACK_DURATION_MS: u64 = 213_000; // 03:33
+pub const TRACK_DURATION_MS: u64 = 211_000;
 pub const BPM: f32 = 130.0;
 
+// Calibrated directly to the real 212.3s Miracle Milk waveform milestones
 pub const CUES: &[LyricCue] = &[
     LyricCue {
         start_ms: 0,
@@ -156,7 +157,7 @@ pub const CUES: &[LyricCue] = &[
     },
     LyricCue {
         start_ms: 11_095,
-        end_ms: 13_890,
+        end_ms: 13_700,
         text: "Set up our new world",
         keyword: None,
         scene: SceneId::BootPowerOn,
@@ -165,8 +166,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["GODDRINKSJAVA", "TRON_GRID"],
     },
     LyricCue {
-        start_ms: 13_890,
-        end_ms: 16_000,
+        start_ms: 13_700,
+        end_ms: 14_900,
         text: "And let's begin the SIMULATION",
         keyword: Some("SIMULATION"),
         scene: SceneId::BootPowerOn,
@@ -175,8 +176,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["THE_MATRIX", "GITS_1995", "HGTTG_42"],
     },
     LyricCue {
-        start_ms: 16_000,
-        end_ms: 29_709,
+        start_ms: 14_900,
+        end_ms: 29_300,
         text: "world.execute(me);",
         keyword: Some("WORLD.EXECUTE(ME);"),
         scene: SceneId::WorldExecuteDrop,
@@ -185,8 +186,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["KEY_INGREDIENT", "THE_MATRIX", "GITS_1995", "NAVIER_STOKES"],
     },
     LyricCue {
-        start_ms: 29_709,
-        end_ms: 33_412,
+        start_ms: 29_300,
+        end_ms: 33_000,
         text: "If I'm a set of points, then I will give you my DIMENSION",
         keyword: Some("DIMENSION"),
         scene: SceneId::GeometryDim,
@@ -195,8 +196,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["TESSERACT_4D", "GODDRINKSJAVA"],
     },
     LyricCue {
-        start_ms: 33_412,
-        end_ms: 37_067,
+        start_ms: 33_000,
+        end_ms: 36_800,
         text: "If I'm a circle, then I will give you my CIRCUMFERENCE",
         keyword: Some("CIRCUMFERENCE"),
         scene: SceneId::GeometryDim,
@@ -205,8 +206,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["FOURIER_3B1B", "FMA_CIRCLE"],
     },
     LyricCue {
-        start_ms: 37_067,
-        end_ms: 40_706,
+        start_ms: 36_800,
+        end_ms: 40_400,
         text: "If I'm a sine wave, then you can sit on all my TANGENTS",
         keyword: Some("TANGENTS"),
         scene: SceneId::SineAndLimits,
@@ -215,8 +216,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["FOURIER_3B1B", "LAIN_WIRED"],
     },
     LyricCue {
-        start_ms: 40_706,
-        end_ms: 44_452,
+        start_ms: 40_400,
+        end_ms: 44_000,
         text: "If I approach infinity, then you can be my LIMITATIONS",
         keyword: Some("LIMITATIONS"),
         scene: SceneId::SineAndLimits,
@@ -225,8 +226,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["MANDELBROT_JULIA", "JJK_LIMITLESS"],
     },
     LyricCue {
-        start_ms: 44_452,
-        end_ms: 47_672,
+        start_ms: 44_000,
+        end_ms: 47_500,
         text: "Switch my current to AC to DC",
         keyword: Some("AC ⇄ DC"),
         scene: SceneId::PolarityTimeTravel,
@@ -235,8 +236,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["RAILGUN_TESLA", "GODDRINKSJAVA"],
     },
     LyricCue {
-        start_ms: 47_672,
-        end_ms: 51_363,
+        start_ms: 47_500,
+        end_ms: 51_200,
         text: "And then blind my vision — so dizzy, so dizzy",
         keyword: Some("SO DIZZY"),
         scene: SceneId::PolarityTimeTravel,
@@ -245,8 +246,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["UZUMAKI", "SANDEVISTAN"],
     },
     LyricCue {
-        start_ms: 51_363,
-        end_ms: 55_083,
+        start_ms: 51_200,
+        end_ms: 54_900,
         text: "Oh, we can travel to A.D. to B.C.",
         keyword: Some("617 AD ⇄ 3691 BC"),
         scene: SceneId::PolarityTimeTravel,
@@ -255,8 +256,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["STEINS_GATE", "TIME_617_3691"],
     },
     LyricCue {
-        start_ms: 55_083,
-        end_ms: 59_223,
+        start_ms: 54_900,
+        end_ms: 58_800,
         text: "And we can unite — so deeply, so deeply",
         keyword: Some("UNITE"),
         scene: SceneId::PolarityTimeTravel,
@@ -265,8 +266,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["EVA_MAGI_LCL", "NAVIER_STOKES"],
     },
     LyricCue {
-        start_ms: 59_223,
-        end_ms: 62_589,
+        start_ms: 58_800,
+        end_ms: 62_400,
         text: "If I can, if I can give you all the STIMULATIONS",
         keyword: Some("STIMULATIONS"),
         scene: SceneId::ChorusOne,
@@ -275,8 +276,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["TOUHOU_DANMAKU", "CONWAY_LIFE"],
     },
     LyricCue {
-        start_ms: 62_589,
-        end_ms: 66_601,
+        start_ms: 62_400,
+        end_ms: 66_200,
         text: "Then I can, then I can be your only SATISFACTION",
         keyword: Some("SATISFACTION"),
         scene: SceneId::ChorusOne,
@@ -285,8 +286,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["PORTAL_APERTURE", "GODDRINKSJAVA"],
     },
     LyricCue {
-        start_ms: 66_601,
-        end_ms: 70_963,
+        start_ms: 66_200,
+        end_ms: 70_400,
         text: "If I can make you happy, I will run the EXECUTION",
         keyword: Some("EXECUTION"),
         scene: SceneId::ChorusOne,
@@ -295,8 +296,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["EVA_MAGI_LCL", "NIER_YORHA", "UNDERTALE_DETERMINATION"],
     },
     LyricCue {
-        start_ms: 70_963,
-        end_ms: 76_200,
+        start_ms: 70_400,
+        end_ms: 74_500,
         text: "Though we are trapped in this strange, strange SIMULATION",
         keyword: Some("TRAPPED"),
         scene: SceneId::ChorusOne,
@@ -305,18 +306,18 @@ pub const CUES: &[LyricCue] = &[
         refs: &["THE_MATRIX", "PROJECT_MOON", "HARUHI_CLOSED_SPACE"],
     },
     LyricCue {
-        start_ms: 76_200,
-        end_ms: 105_000,
+        start_ms: 74_500,
+        end_ms: 103_200,
         text: "[ INSTRUMENTAL // 130 BPM PIANO & GUITAR OVERDRIVE ]",
-        keyword: Some("130 BPM // OVERDRIVE"),
+        keyword: Some("OVERDRIVE"),
         scene: SceneId::SoloRhythmShred,
         java_line: 94,
         energy: 0.94,
         refs: &["LORENZ_CHAOS", "RHYTHM_OSU_BMS", "KEY_INGREDIENT", "NAVIER_STOKES"],
     },
     LyricCue {
-        start_ms: 105_000,
-        end_ms: 108_600,
+        start_ms: 103_200,
+        end_ms: 106_900,
         text: "If I'm an eggplant, then I will give you my NUTRIENTS",
         keyword: Some("NUTRIENTS"),
         scene: SceneId::TaxonomyOntology,
@@ -325,8 +326,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["GODDRINKSJAVA", "FEYNMAN_137"],
     },
     LyricCue {
-        start_ms: 108_600,
-        end_ms: 112_300,
+        start_ms: 106_900,
+        end_ms: 110_600,
         text: "If I'm a tomato, then I will give you ANTIOXIDANTS",
         keyword: Some("ANTIOXIDANTS"),
         scene: SceneId::TaxonomyOntology,
@@ -335,8 +336,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["GODDRINKSJAVA", "NAVIER_STOKES"],
     },
     LyricCue {
-        start_ms: 112_300,
-        end_ms: 116_000,
+        start_ms: 110_600,
+        end_ms: 114_300,
         text: "If I'm a tabby cat, then I will purr for your ENJOYMENT",
         keyword: Some("PURR // |ALIVE⟩+|DEAD⟩"),
         scene: SceneId::TaxonomyOntology,
@@ -345,8 +346,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["SCHRODINGER_CAT", "RAIN_WORLD"],
     },
     LyricCue {
-        start_ms: 116_000,
-        end_ms: 120_000,
+        start_ms: 114_300,
+        end_ms: 118_400,
         text: "If I'm the only God, then you're the proof of my EXISTENCE",
         keyword: Some("PROOF OF EXISTENCE"),
         scene: SceneId::TaxonomyOntology,
@@ -355,8 +356,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["GODEL_PROOF", "DESCARTES_COGITO", "HARUHI_CLOSED_SPACE"],
     },
     LyricCue {
-        start_ms: 120_000,
-        end_ms: 123_700,
+        start_ms: 118_400,
+        end_ms: 122_100,
         text: "Switch my gender to F to M, and then do whatever from AM to PM",
         keyword: Some("F ⇄ M // AM ⇄ PM"),
         scene: SceneId::ToggleTrance,
@@ -365,8 +366,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["STEINS_GATE", "PERSONA_DARK_HOUR"],
     },
     LyricCue {
-        start_ms: 123_700,
-        end_ms: 128_000,
+        start_ms: 122_100,
+        end_ms: 126_000,
         text: "Oh, switch my role to S to M — so we can enter the TRANCE",
         keyword: Some("S ⇄ M // THE TRANCE"),
         scene: SceneId::ToggleTrance,
@@ -375,8 +376,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["PERSONA_DARK_HOUR", "MANDELBROT_JULIA", "SANDEVISTAN"],
     },
     LyricCue {
-        start_ms: 128_000,
-        end_ms: 135_000,
+        start_ms: 126_000,
+        end_ms: 132_200,
         text: "[ SYNTHESIS // TRANCE MODULATION ]",
         keyword: Some("THE TRANCE"),
         scene: SceneId::ToggleTrance,
@@ -385,8 +386,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["MANDELBROT_JULIA", "TOUHOU_DANMAKU"],
     },
     LyricCue {
-        start_ms: 135_000,
-        end_ms: 139_500,
+        start_ms: 132_200,
+        end_ms: 137_200,
         text: "If I can, if I can feel your VIBRATIONS",
         keyword: Some("VIBRATIONS"),
         scene: SceneId::VibrationComplete,
@@ -395,8 +396,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["CHLADNI_PLATES", "NAVIER_STOKES"],
     },
     LyricCue {
-        start_ms: 139_500,
-        end_ms: 145_500,
+        start_ms: 137_200,
+        end_ms: 144_000,
         text: "Then I can, then I can finally be COMPLETION",
         keyword: Some("COMPLETION"),
         scene: SceneId::VibrationComplete,
@@ -405,8 +406,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["PORTAL_APERTURE", "CARDIOID_LOVE", "PROJECT_MOON"],
     },
     LyricCue {
-        start_ms: 145_500,
-        end_ms: 151_500,
+        start_ms: 144_000,
+        end_ms: 148_200,
         text: "Though you have left... you have left... you have left... me in ISOLATION",
         keyword: Some("ISOLATION // 404"),
         scene: SceneId::YouHaveLeft,
@@ -415,28 +416,28 @@ pub const CUES: &[LyricCue] = &[
         refs: &["DDLC_MONIKA", "DEADBEEF_404", "RAIN_WORLD", "HOLLOW_KNIGHT"],
     },
     LyricCue {
-        start_ms: 151_500,
-        end_ms: 159_500,
+        start_ms: 148_200,
+        end_ms: 155_200,
         text: "If I can, if I can erase all the pointless fragments",
-        keyword: Some("GC.ERASE()"),
+        keyword: Some("ERASE"),
         scene: SceneId::ChallengeIllegal,
         java_line: 147,
         energy: 0.72,
         refs: &["GC_MARK_SWEEP", "OMORI_WHITESPACE", "NIER_YORHA"],
     },
     LyricCue {
-        start_ms: 159_500,
-        end_ms: 165_500,
+        start_ms: 155_200,
+        end_ms: 162_200,
         text: "Then maybe, then maybe you won't leave me so disheartened",
-        keyword: Some("SIGNALIS // PROMISE"),
+        keyword: Some("ACHTUNG"),
         scene: SceneId::ChallengeIllegal,
         java_line: 150,
         energy: 0.80,
         refs: &["SIGNALIS_ACHTUNG", "MADOKA_RUNES"],
     },
     LyricCue {
-        start_ms: 165_500,
-        end_ms: 170_500,
+        start_ms: 162_200,
+        end_ms: 169_600,
         text: "CHALLENGING YOUR GOD — you have made some ILLEGAL ARGUMENTS",
         keyword: Some("ILLEGAL ARGUMENTS"),
         scene: SceneId::ChallengeIllegal,
@@ -445,8 +446,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["ELDEN_GOD_SLAIN", "GURREN_DRILL", "FORK_BOMB", "SCP_079", "TEMPLEOS_NOD"],
     },
     LyricCue {
-        start_ms: 170_500,
-        end_ms: 178_500,
+        start_ms: 169_600,
+        end_ms: 177_000,
         text: "EXECUTION! EXECUTION! EXECUTION! EXECUTION!",
         keyword: Some("EXECUTION"),
         scene: SceneId::ExecutionCount,
@@ -455,18 +456,18 @@ pub const CUES: &[LyricCue] = &[
         refs: &["ULTRAKILL_STYLE", "UNDERTALE_DETERMINATION", "ELDEN_GOD_SLAIN"],
     },
     LyricCue {
-        start_ms: 178_500,
-        end_ms: 184_500,
+        start_ms: 177_000,
+        end_ms: 184_600,
         text: "EXECUTION! EXECUTION! EXECUTION! EXECUTION!",
-        keyword: Some("SIGKILL // 999999"),
+        keyword: Some("RM -RF /*"),
         scene: SceneId::ExecutionCount,
         java_line: 156,
         energy: 1.00,
         refs: &["ULTRAKILL_STYLE", "SANDEVISTAN", "FORK_BOMB"],
     },
     LyricCue {
-        start_ms: 184_500,
-        end_ms: 190_500,
+        start_ms: 184_600,
+        end_ms: 189_200,
         text: "EIN · DOS · TROIS · NE · FEM · LIU — EXECUTION!",
         keyword: Some("EIN DOS TROIS NE FEM LIU"),
         scene: SceneId::ExecutionCount,
@@ -475,8 +476,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["MULTILINGUAL_COUNT", "PROJECT_MOON", "EVA_MAGI_LCL"],
     },
     LyricCue {
-        start_ms: 190_500,
-        end_ms: 195_500,
+        start_ms: 189_200,
+        end_ms: 194_600,
         text: "If I can, if I can give them all the EXECUTION",
         keyword: Some("EXECUTION"),
         scene: SceneId::AlgebraicLoveEnd,
@@ -485,8 +486,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["NIER_YORHA", "PROJECT_MOON"],
     },
     LyricCue {
-        start_ms: 195_500,
-        end_ms: 201_500,
+        start_ms: 194_600,
+        end_ms: 199_200,
         text: "I've studied, I've studied how to properly LO-O-OVE",
         keyword: Some("LO-O-OVE"),
         scene: SceneId::AlgebraicLoveEnd,
@@ -495,8 +496,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["CARDIOID_LOVE", "CHOBITS_BOOT", "PORTAL_APERTURE"],
     },
     LyricCue {
-        start_ms: 201_500,
-        end_ms: 206_500,
+        start_ms: 199_200,
+        end_ms: 203_600,
         text: "Question me, question me — I know the algebraic expression of LO-O-OVE",
         keyword: Some("(x²+y²-1)³ = x²y³"),
         scene: SceneId::AlgebraicLoveEnd,
@@ -505,8 +506,8 @@ pub const CUES: &[LyricCue] = &[
         refs: &["CARDIOID_LOVE", "GODEL_PROOF", "FEYNMAN_137"],
     },
     LyricCue {
-        start_ms: 206_500,
-        end_ms: 210_500,
+        start_ms: 203_600,
+        end_ms: 206_800,
         text: "Though you are free, I am trapped — trapped in LO-O-OVE",
         keyword: Some("TRAPPED IN LOVE"),
         scene: SceneId::AlgebraicLoveEnd,
@@ -515,13 +516,13 @@ pub const CUES: &[LyricCue] = &[
         refs: &["NIER_YORHA", "PROJECT_MOON", "DDLC_MONIKA"],
     },
     LyricCue {
-        start_ms: 210_500,
-        end_ms: 213_000,
-        text: "... EXECUTION.",
-        keyword: Some("me."),
+        start_ms: 206_800,
+        end_ms: 211_000,
+        text: "... EXECUTION.  [OPERATING SYSTEM NOT FOUND]",
+        keyword: Some("OS NOT FOUND"),
         scene: SceneId::AlgebraicLoveEnd,
         java_line: 166,
-        energy: 0.20,
+        energy: 0.15,
         refs: &["GODDRINKSJAVA", "LAIN_WIRED", "DEADBEEF_404"],
     },
 ];

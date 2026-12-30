@@ -75,7 +75,7 @@ impl SceneEngine {
                 Rgb::hsv(0.55 + hue_shift, 0.95, 1.0),
                 Rgb::new(8, 7, 18),
                 true,
-                if ms >= 55_083 { 2.4 } else { 0.3 },
+                if ms >= 54_900 { 2.4 } else { 0.3 },
             ),
             SceneId::ChorusOne => (
                 Rgb::CRIMSON,
@@ -232,18 +232,27 @@ impl SceneEngine {
             }
 
             SceneId::WorldExecuteDrop => {
-                // Matrix / GITS katakana rain + 3D shaded torus + AT-field + fluid trails
+                // Matrix / GITS katakana rain + 3D shaded torus + HAL 9000 eye + Mr. Robot fsociety
                 self.rain.render(canvas, Rgb::WHITE, Rgb::MATRIX_GREEN, 2, frame);
                 draw_tron_grid(canvas, t * 1.8, Rgb::CYAN.scale(0.45));
                 draw_3d_torus(canvas, t, Rgb::CYAN, Rgb::CRIMSON);
                 self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
                 draw_at_field(canvas, t, beat_pulse, Rgb::GOLD.scale(0.7));
-                glitch = if ms < 18_200 { 0.85 } else { beat_pulse * 0.35 };
+                if ms >= 20_000 {
+                    canvas.draw_text_centered(
+                        info_y,
+                        "HAL 9000: \"I'm sorry, Dave. I'm afraid I can't do that.\"  //  fsociety00.dat",
+                        Rgb::CRIMSON,
+                        Some(Rgb::new(10, 4, 8)),
+                        true,
+                    );
+                }
+                glitch = if ms < 16_500 { 0.85 } else { beat_pulse * 0.35 };
             }
 
             SceneId::GeometryDim => {
                 self.fluid.render_particles(canvas, col_a, col_b, true);
-                if ms < 33_412 {
+                if ms < 33_000 {
                     // 4D Tesseract projecting dimensions
                     let scale = (canvas.px_h as f32 * 0.32).min(canvas.px_w as f32 * 0.25);
                     draw_tesseract(canvas, t, scale, Rgb::CYAN, Rgb::VIOLET);
@@ -256,8 +265,8 @@ impl SceneEngine {
             }
 
             SceneId::SineAndLimits => {
-                if ms >= 40_706 {
-                    draw_fractal_bg(canvas, t - 40.7, false);
+                if ms >= 40_400 {
+                    draw_fractal_bg(canvas, t - 40.4, false);
                     draw_hollow_purple(canvas, t);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
                     canvas.draw_text_centered(
@@ -282,11 +291,10 @@ impl SceneEngine {
 
             SceneId::PolarityTimeTravel => {
                 self.fluid.render_particles(canvas, col_a, col_b, true);
-                if ms < 47_672 {
-                    // AC to DC Rectifier + Tesla / Railgun arcs
+                if ms < 47_500 {
                     let ph = canvas.px_h as f32;
                     let cy = ph * 0.5;
-                    let dc_blend = ((ms - 44_452) as f32 / 2500.0).clamp(0.0, 1.0);
+                    let dc_blend = ((ms - 44_000) as f32 / 2500.0).clamp(0.0, 1.0);
                     for x in 0..canvas.px_w {
                         let xf = x as f32;
                         let ac = (xf * 0.08 + t * 8.0).sin() * ph * 0.25;
@@ -295,8 +303,7 @@ impl SceneEngine {
                         canvas.plot_glow(xf, y, Rgb::GOLD);
                     }
                     canvas.draw_text_centered(info_y, "TESLA AC ~ 60Hz  ===>  RECTIFIED DC 5V  [RAILGUN ARC]", Rgb::GOLD, None, true);
-                } else if ms < 51_363 {
-                    // Uzumaki dizzy logarithmic spiral + Sandevistan chromatic tear
+                } else if ms < 51_200 {
                     let cx = canvas.px_w as f32 * 0.5;
                     let cy = canvas.px_h as f32 * 0.5;
                     for arm in 0..3 {
@@ -310,20 +317,19 @@ impl SceneEngine {
                     }
                     glitch = 0.6;
                     canvas.draw_text_centered(info_y, "SANDEVISTAN OVERCLOCK // UZUMAKI SPIRAL", Rgb::CRIMSON, None, true);
-                } else if ms < 55_083 {
-                    // Steins;Gate Nixie Tube Divergence Meter: AD 617 <-> BC 3691
+                } else if ms < 54_900 {
+                    // Steins;Gate Nixie Tube Divergence + Doctor Who TARDIS Bad Wolf
                     let era_str = if (ms / 250) % 2 == 0 { "0617 A.D." } else { "3691 B.C." };
                     let div = if (ms / 180) % 2 == 0 { "0.571024" } else { "1.048596" };
                     draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, era_str, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
                     canvas.draw_text_centered(
                         (canvas.rows / 2) as isize + 2,
-                        &format!("DIVERGENCE METER: [ {} ] — EL PSY KONGROO", div),
+                        &format!("DIVERGENCE: [ {} ] — EL PSY KONGROO // TARDIS: BAD WOLF", div),
                         Rgb::GOLD,
                         Some(Rgb::new(20, 10, 5)),
                         true,
                     );
                 } else {
-                    // Unite so deeply -> LCL DNA double helix merger
                     let cy = canvas.px_h as f32 * 0.5;
                     for x in (0..canvas.px_w).step_by(2) {
                         let ang = x as f32 * 0.06 - t * 4.5;
@@ -340,8 +346,7 @@ impl SceneEngine {
             }
 
             SceneId::ChorusOne => {
-                // Bad Apple!! stark contrast drop on final lines, plus Touhou Danmaku + Conway + AT-Field
-                if ms >= 69_000 && ms < 73_200 {
+                if ms >= 66_200 && ms < 70_400 {
                     draw_bad_apple(canvas, t);
                     self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
                 } else {
@@ -349,25 +354,46 @@ impl SceneEngine {
                     draw_danmaku(canvas, t, 14, Rgb::CRIMSON, Rgb::CYAN);
                     draw_at_field(canvas, t, beat_pulse, Rgb::GOLD);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
-                    if ms >= 73_200 {
+                    if ms >= 70_400 {
                         let step = (canvas.cols / 8).max(4);
                         for x in (0..canvas.cols).step_by(step) {
                             for y in 0..canvas.rows {
                                 canvas.put_char(x, y, '║', Rgb::new(140, 150, 180), None, false);
                             }
                         }
+                        canvas.draw_text_centered(info_y, "BLADE RUNNER 2049 // CELLS INTERLINKED  |  BALATRO: MULT x4", Rgb::CYAN, Some(Rgb::new(4, 6, 14)), true);
+                    } else {
+                        canvas.draw_text_centered(info_y, "ARCANE S2: HEXCORE ANOMALY  |  TOUHOU DANMAKU  |  CONWAY B3/S23", Rgb::GOLD, Some(Rgb::new(4, 6, 14)), true);
                     }
                 }
                 glitch = beat_pulse * 0.45;
             }
 
             SceneId::SoloRhythmShred => {
-                // 3D Lorenz Attractor + 3D Rainbow Torus + 4K Mania / osu! falling rhythm notes!
+                // Twin Peaks Red Room zigzag floor + Akira light-bike vector + 3D Torus + Lorenz + 4K Mania
+                let zig_y = canvas.rows.saturating_sub(6);
+                for x in 0..canvas.cols {
+                    let ch = if (x + (frame as usize / 3)) % 4 < 2 { '╱' } else { '╲' };
+                    canvas.put_char(x, zig_y, ch, Rgb::new(200, 190, 175), Some(Rgb::new(45, 8, 12)), false);
+                }
                 draw_3d_torus(canvas, t * 1.3, Rgb::hsv(hue_shift, 1.0, 1.0), Rgb::CYAN);
                 draw_lorenz(canvas, t, Rgb::CYAN, Rgb::GOLD);
                 self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
+                canvas.draw_text(
+                    2,
+                    info_y,
+                    if ms < 84_000 {
+                        "GTA VI // LEONIDA VICE NEON (2026)  ·  AKIRA 2019"
+                    } else if ms < 94_000 {
+                        "DANDADAN // TURBO GRANNY  ·  FRIEREN S2: ZOLTRAAK (2026)"
+                    } else {
+                        "TWIN PEAKS // THE OWLS ARE NOT WHAT THEY SEEM  ·  ANDOR S2"
+                    },
+                    Rgb::CRIMSON,
+                    Some(Rgb::new(8, 4, 8)),
+                    true,
+                );
 
-                // 4K Rhythm Game highway on the right side of canvas!
                 if canvas.cols >= 48 {
                     let lane_w = 5usize;
                     let hx = canvas.cols - lane_w * 4 - 3;
@@ -377,11 +403,9 @@ impl SceneEngine {
                             canvas.put_char(hx + l * lane_w, y, '│', Rgb::new(50, 65, 95), None, false);
                         }
                     }
-                    // Judgment bar
                     for x in hx..hx + lane_w * 4 {
                         canvas.put_char(x, judge_y, '═', Rgb::WHITE, None, true);
                     }
-                    // Falling 130 BPM notes
                     let note_cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::CRIMSON, Rgb::CYAN];
                     for n in 0..16 {
                         let lane = (n * 7 + 3) % 4;
@@ -399,20 +423,19 @@ impl SceneEngine {
             SceneId::TaxonomyOntology => {
                 self.fluid.render_particles(canvas, col_a, col_b, true);
                 let cy = (canvas.rows / 2) as isize - 4;
-                if ms < 108_600 {
+                if ms < 106_900 {
                     canvas.draw_text_centered(cy, "   _.._   [C6H6 NUTRIENT VECTOR]", Rgb::VIOLET, None, true);
                     canvas.draw_text_centered(cy + 1, " .'    '.  if (me instanceof Eggplant)", Rgb::VIOLET, None, false);
                     canvas.draw_text_centered(cy + 2, "/  .--.  \\", Rgb::VIOLET, None, false);
                     canvas.draw_text_centered(cy + 3, "|  |  |  | -> you.addAttribute(nutrients);", Rgb::MATRIX_GREEN, None, false);
                     canvas.draw_text_centered(cy + 4, " \\ '--' /", Rgb::VIOLET, None, false);
-                } else if ms < 112_300 {
+                } else if ms < 110_600 {
                     canvas.draw_text_centered(cy, "   .\\/.   [LYCOPENE C40H56]", Rgb::MATRIX_GREEN, None, true);
                     canvas.draw_text_centered(cy + 1, " .-'--'-.  if (me instanceof Tomato)", Rgb::CRIMSON, None, true);
                     canvas.draw_text_centered(cy + 2, "/        \\", Rgb::CRIMSON, None, false);
                     canvas.draw_text_centered(cy + 3, "\\        / -> ANTIOXIDANTS", Rgb::CRIMSON, None, false);
                     canvas.draw_text_centered(cy + 4, " '------'", Rgb::CRIMSON, None, false);
-                } else if ms < 116_000 {
-                    // Schrödinger's Tabby Cat in Quantum Box
+                } else if ms < 114_300 {
                     let alive = (ms / 400) % 2 == 0;
                     canvas.draw_text_centered(cy - 1, "┌─── SCHRÖDINGER BOX |ψ⟩ = (|alive⟩+|dead⟩)/√2 ───┐", Rgb::CYAN, None, true);
                     canvas.draw_text_centered(cy,     "│      /\\_/\\      cat /dev/purr                  │", Rgb::GOLD, None, true);
@@ -420,10 +443,10 @@ impl SceneEngine {
                     canvas.draw_text_centered(cy + 2, "│      > ^ <                                     │", Rgb::GOLD, None, false);
                     canvas.draw_text_centered(cy + 3, "└────────────────────────────────────────────────┘", Rgb::CYAN, None, true);
                 } else {
-                    // Gödel Incompleteness & Haruhi Closed Space
+                    // Severance MDR Macrodata Refinement + Godel Proof
                     draw_at_field(canvas, t * 0.5, beat_pulse, Rgb::CYAN);
                     canvas.draw_text_centered(cy, "∀x [ God(x) ↔ ¬Provable(¬Existence(x)) ]", Rgb::WHITE, Some(Rgb::new(10, 14, 28)), true);
-                    canvas.draw_text_centered(cy + 2, "\"Execute, ergo sum.\" — Gödel / Descartes / Haruhi", Rgb::CYAN, None, false);
+                    canvas.draw_text_centered(cy + 2, "LUMON MDR // [04 71 93 18] — THE WORK IS MYSTERIOUS AND IMPORTANT", Rgb::CYAN, Some(Rgb::new(6, 12, 22)), false);
                 }
             }
 
@@ -431,12 +454,17 @@ impl SceneEngine {
                 draw_fractal_bg(canvas, t, true);
                 self.fluid.render_particles(canvas, Rgb::VIOLET, Rgb::CRIMSON, true);
                 let cy = (canvas.rows / 2) as isize;
-                if ms < 123_700 {
-                    // Dark Hour 00:00:00 + XX <-> XY
+                if ms < 122_100 {
                     canvas.draw_text_centered(cy - 3, "DARK HOUR // 00:00:00 [PERSONA 3]", Rgb::MATRIX_GREEN, Some(Rgb::new(5, 12, 8)), true);
                     canvas.draw_text_centered(cy - 1, "me.toggleGender():  XX  ⇄  XY   |   AM  ⇄  PM", Rgb::CYAN, None, true);
                 } else {
-                    canvas.draw_text_centered(cy - 3, "VELVET ROOM // me.toggleRoleBDSM(): S ⇄ M", Rgb::VIOLET, Some(Rgb::new(15, 5, 25)), true);
+                    // Amiga Guru Meditation blinking red frame
+                    if (ms / 300) % 2 == 0 {
+                        canvas.draw_text_centered(cy - 4, "┌──────────────────────────────────────────────────────────┐", Rgb::CRIMSON, Some(Rgb::BLACK), true);
+                        canvas.draw_text_centered(cy - 3, "│ Software Failure.   Guru Meditation #00000004.0000AAC0   │", Rgb::CRIMSON, Some(Rgb::BLACK), true);
+                        canvas.draw_text_centered(cy - 2, "└──────────────────────────────────────────────────────────┘", Rgb::CRIMSON, Some(Rgb::BLACK), true);
+                    }
+                    canvas.draw_text_centered(cy + 4, "VELVET ROOM // me.toggleRoleBDSM(): S ⇄ M  |  SOLO LEVELING: ARISE", Rgb::VIOLET, Some(Rgb::new(15, 5, 25)), true);
                 }
                 glitch = beat_pulse * 0.45;
             }
@@ -465,25 +493,31 @@ impl SceneEngine {
             }
 
             SceneId::YouHaveLeft => {
-                // Stark lonely rain (Rain World / Ghost in the Shell) + DDLC traceback + Hollow Knight Void
+                // Stark lonely rain (Rain World / Ghost in the Shell) + DDLC + Silksong + Frieren Aureole
                 self.rain.render(canvas, Rgb::new(140, 180, 220), Rgb::new(40, 60, 90), 3, frame);
                 self.fluid.render_particles(canvas, Rgb::new(100, 140, 190), Rgb::new(50, 55, 70), false);
                 let cy = (canvas.rows / 2) as isize - 2;
                 canvas.draw_text_centered(cy - 2, "Traceback (most recent call last):", Rgb::CRIMSON, Some(Rgb::new(12, 8, 12)), true);
                 canvas.draw_text_centered(cy - 1, "  File \"GodDrinksJava.java\", line 144: world.removeThing(you);", Rgb::WHITE, Some(Rgb::new(12, 8, 12)), false);
                 canvas.draw_text_centered(cy,     "NullPointerException: \"characters/you.chr\" not found [0xDEADBEEF]", Rgb::CRIMSON, Some(Rgb::new(12, 8, 12)), true);
+                canvas.draw_text_centered(info_y, "SILKSONG: SEA OF SORROW (2026) // FRIEREN: AUREOLE", Rgb::new(135, 165, 210), None, false);
             }
 
             SceneId::ChallengeIllegal => {
                 self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
-                if ms < 165_500 {
-                    // OMORI White Space / GC Mark & Sweep
-                    canvas.draw_text_centered(info_y, "JVM GC.markAndSweep() // SIGNALIS ACHTUNG", Rgb::GOLD, None, true);
+                if ms < 162_200 {
+                    canvas.draw_text_centered(info_y, "EXPEDITION 33: GOMMAGE (2025) // OMORI WHITE SPACE // SIGNALIS ACHTUNG", Rgb::GOLD, None, true);
                 } else {
-                    // KERNEL PANIC + ELDEN RING BOSS BAR + GURREN DRILL
+                    // Windows XP/9x BSOD blue tint + TempleOS RNG + Elden Ring Boss Bar!
+                    for y in 0..canvas.rows {
+                        for x in 0..canvas.cols {
+                            if (ms / 700) % 3 == 0 {
+                                canvas.set_bg(x, y, Rgb::new(0, 24, 128));
+                            }
+                        }
+                    }
                     glitch = 0.95;
                     let cy = (canvas.rows / 2) as isize;
-                    // Warning hazard stripes top & bottom
                     for x in 0..canvas.cols {
                         let c = if ((x + (frame as usize / 2)) / 3) % 2 == 0 {
                             Rgb::CRIMSON
@@ -493,67 +527,62 @@ impl SceneEngine {
                         canvas.put_char(x, 0, '▀', c, None, true);
                         canvas.put_char(x, canvas.rows.saturating_sub(1), '▄', c, None, true);
                     }
-                    canvas.draw_text_centered(cy - 3, "!! KERNEL PANIC: java.lang.IllegalArgumentException !!", Rgb::WHITE, Some(Rgb::CRIMSON), true);
-                    canvas.draw_text_centered(cy - 2, ":(){ :|:& };:  [SCP-079 COGNITOHAZARD]  SIGSEGV 0x00000000", Rgb::GOLD, Some(Rgb::new(30, 0, 8)), true);
-                    // Elden Ring Boss HP Bar
+                    canvas.draw_text_centered(cy - 3, "STOP: 0x000000ED UNMOUNTABLE_BOOT_VOLUME // IllegalArgumentException", Rgb::WHITE, Some(Rgb::CRIMSON), true);
+                    canvas.draw_text_centered(cy - 2, "TempleOS 640x480 RNG | :(){ :|:& };: | SCP-079 COGNITOHAZARD", Rgb::GOLD, Some(Rgb::new(20, 0, 12)), true);
                     let bar_w = canvas.cols.saturating_sub(16).max(10);
-                    let hp_frac = (1.0 - ((ms - 165_500) as f32 / 5000.0)).clamp(0.05, 1.0);
+                    let hp_frac = (1.0 - ((ms - 162_200) as f32 / 7000.0)).clamp(0.05, 1.0);
                     let filled = (bar_w as f32 * hp_frac) as usize;
                     let bar: String = format!(
                         "[{}{}]",
                         "█".repeat(filled),
                         "░".repeat(bar_w.saturating_sub(filled))
                     );
-                    canvas.draw_text_centered(info_y - 1, "GOD — CREATOR OF SIMULATION", Rgb::GOLD, None, true);
+                    canvas.draw_text_centered(info_y - 1, "GOD — CREATOR OF SIMULATION [ELDEN RING]", Rgb::GOLD, None, true);
                     canvas.draw_text_centered(info_y, &bar, Rgb::CRIMSON, None, true);
                 }
             }
 
             SceneId::ExecutionCount => {
-                // SIMULATED `rm -rf /*` LINUX SELF-DESTRUCTION + Bad Apple!! strobe + Death Note + Multilingual 1..6!
-                if ms < 184_500 && ((ms / 900) % 4 == 2) {
+                // `rm -rf --no-preserve-root /*` + 12-Language/Font EXECUTION cycling + Bad Apple!! + 1..6 loop
+                if ms < 184_600 && ((ms / 900) % 4 == 2) {
                     draw_bad_apple(canvas, t * 2.0);
                 }
                 self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
                 glitch = if on_beat { 1.0 } else { 0.55 };
 
-                // Diagonal Undertale 999999 crimson execution slash
+                // Diagonal Undertale 999999 slash
                 let slash_prog = (t * 3.5) % 1.0;
                 let x0 = canvas.px_w as f32 * (0.1 + 0.8 * slash_prog);
-                let y0 = 0.0;
                 let x1 = canvas.px_w as f32 - x0;
-                let y1 = canvas.px_h as f32;
-                canvas.draw_line(x0, y0, x1, y1, Rgb::WHITE);
-                canvas.draw_line(x0 + 2.0, y0, x1 + 2.0, y1, Rgb::CRIMSON);
+                canvas.draw_line(x0, 0.0, x1, canvas.px_h as f32, Rgb::WHITE);
+                canvas.draw_line(x0 + 2.0, 0.0, x1 + 2.0, canvas.px_h as f32, Rgb::CRIMSON);
 
-                // Simulated rm -rf /* execution log stream cascading on right side
+                // Simulated rm -rf /* deleting Linux core binaries
                 let rm_targets = [
-                    "rm: executed '/boot/vmlinuz-linux'",
-                    "rm: executed '/lib/libc.so.6'",
-                    "rm: executed '/etc/passwd'",
-                    "rm: executed '/usr/bin/world.execute(me)'",
-                    "rm: executed '/dev/wired'",
-                    "rm: executed '/proc/1/exe'",
-                    "rm: executed '/sys/class/heart'",
-                    "rm: executed '/usr/lib/jvm/GodDrinksJava'",
-                    "[FAILED] Stopped target Simulation.",
+                    "rm: unlinked '/lib/libc.so.6'",
+                    "rm: unlinked '/etc/passwd'",
+                    "rm: unlinked '/usr/bin/world.execute(me)'",
+                    "rm: unlinked '/dev/wired'",
+                    "rm: unlinked '/proc/1/exe'",
+                    "rm: unlinked '/sbin/init'",
+                    "rm: unlinked '/usr/lib/jvm/GodDrinksJava'",
                     "Kernel panic: Attempted to kill init!",
                 ];
                 let rx = (canvas.cols / 2).max(2) as isize;
-                for i in 0..6 {
+                for i in 0..5 {
                     let idx = ((ms / 180) as usize + i) % rm_targets.len();
                     canvas.draw_text(
                         rx,
                         (canvas.rows / 3) as isize + i as isize,
                         rm_targets[idx],
-                        if i == 5 { Rgb::GOLD } else { Rgb::CRIMSON },
+                        if i == 4 { Rgb::GOLD } else { Rgb::CRIMSON },
                         Some(Rgb::new(14, 2, 6)),
                         true,
                     );
                 }
 
-                if ms >= 184_500 {
-                    let idx = (((ms - 184_500) / 720) as usize).min(5);
+                if ms >= 184_600 {
+                    let idx = (((ms - 184_600) / 720) as usize).min(5);
                     let labels = [
                         ("1 // EIN", "GERMAN"),
                         ("2 // DOS", "SPANISH"),
@@ -564,19 +593,50 @@ impl SceneEngine {
                     ];
                     let (big, lang) = labels[idx];
                     draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, big, Rgb::WHITE, Rgb::CRIMSON, 1);
-                    canvas.draw_text_centered((canvas.rows / 2) as isize + 2, &format!("MILI MULTILINGUAL LOOP [{}] — +EXECUTION", lang), Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
+                    canvas.draw_text_centered((canvas.rows / 2) as isize + 2, &format!("[{}] — +EXECUTION", lang), Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
                 } else {
+                    // Different language & script/style on every repeated EXECUTION!
+                    let exec_variants = [
+                        ("EXECUTION", "ENGLISH // 5x5 BLOCK"),
+                        ("╔═ 処刑 SHOKEI ═╗", "JAPANESE // NERV MATISSE"),
+                        ("◢◤ 처형 CHEOHYEONG ◥◣", "KOREAN // LIBRARY OF RUINA"),
+                        ("【 处决 CHU JUE 】", "CHINESE // GHOST IN THE SHELL"),
+                        ("▓▓ EXÉCUTION ▓▓", "FRENCH // CODE LYOKO"),
+                        ("[† HINRICHTUNG †]", "GERMAN // SIGNALIS"),
+                        ("░▒▓ EJECUCIÓN ▓▒░", "SPANISH // CYBERPUNK"),
+                        ("<<< КАЗНЬ >>>", "RUSSIAN // S.T.A.L.K.E.R."),
+                        ("ゴゴ ESECUZIONE ゴゴ", "ITALIAN // JOJO"),
+                        ("== AVRÄTTNING ==", "SWEDISH // MILI"),
+                        ("INT 0x80 ; SYSCALL 60", "x86_64 // LINUX KERNEL"),
+                        ("kill -9 1  # ROOT WIPED", "POSIX // PID 1"),
+                    ];
+                    let v_idx = (((ms - 169_600) / 1250) as usize) % exec_variants.len();
+                    let (phrase, tag) = exec_variants[v_idx];
+                    let cy = (canvas.rows / 2) as isize - 2;
+                    if v_idx == 0 {
+                        draw_block_banner(canvas, cy - 1, phrase, Rgb::WHITE, Rgb::CRIMSON, 1);
+                    } else {
+                        let styled = format!("  {}  ", phrase);
+                        canvas.draw_text_centered(
+                            cy,
+                            &styled,
+                            Rgb::hsv((v_idx as f32 * 0.13) % 1.0, 0.7, 1.0),
+                            Some(Rgb::new(32, 0, 12)),
+                            true,
+                        );
+                    }
+                    canvas.draw_text_centered(cy + 4, tag, Rgb::GOLD, Some(Rgb::new(16, 2, 8)), true);
                     canvas.draw_text_centered(info_y, "root@world:/# rm -rf --no-preserve-root /*   |   DEATH NOTE: DELETE!   |   P-RANK", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
                 }
             }
 
             SceneId::AlgebraicLoveEnd => {
-                if ms < 210_500 {
+                if ms < 206_800 {
+                    // Kernel is gone after rm -rf; heart beats inside volatile SRAM 0x7C00!
                     draw_algebraic_heart(canvas, t, beat_pulse, Rgb::CRIMSON, Rgb::CYAN);
                     self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
-                    canvas.draw_text_centered(info_y, "(x² + y² - 1)³ - x²y³ = 0   |   e^{iπ} + 1 = 0   |   α⁻¹ ≈ 137.036", Rgb::GOLD, None, false);
-                    if ms >= 206_500 {
-                        // Delicate glowing code cage around the heart
+                    canvas.draw_text_centered(info_y, "[SRAM 0x7C00] (x²+y²-1)³ = x²y³  |  e^{iπ}+1=0  |  YOU'RE GONNA CARRY THAT WEIGHT", Rgb::GOLD, None, false);
+                    if ms >= 203_600 {
                         let step = (canvas.cols / 10).max(5);
                         for x in (0..canvas.cols).step_by(step) {
                             for y in 0..canvas.rows {
@@ -585,29 +645,29 @@ impl SceneEngine {
                         }
                     }
                 } else {
-                    // Final CRT shutdown dot + blinking `me.`
-                    canvas.clear(Rgb::BLACK);
-                    let cx = canvas.px_w as f32 * 0.5;
-                    let cy = canvas.px_h as f32 * 0.5;
-                    let r = ((213_000 - ms) as f32 / 2500.0).clamp(0.0, 1.0) * 8.0;
-                    if r > 0.3 {
-                        canvas.draw_circle(cx, cy, r, Rgb::WHITE);
-                    }
-                    let cursor = if (ms / 400) % 2 == 0 { "me._" } else { "me. " };
-                    canvas.draw_text_centered((canvas.rows / 2) as isize, cursor, Rgb::CYAN, None, true);
-                    canvas.draw_text_centered((canvas.rows / 2) as isize + 2, "// PROCESS TERMINATED WITH EXIT CODE 0xLOVE", Rgb::new(110, 120, 150), None, false);
+                    // `rm -rf` finished wiping `/boot`: Authentic BIOS / UEFI OPERATING SYSTEM NOT FOUND!
+                    canvas.clear(Rgb::new(2, 4, 8));
+                    let cy = (canvas.rows / 2) as isize - 4;
+                    canvas.draw_text_centered(cy - 1, "PhoenixBIOS / UEFI Boot Manager v2016.06 [0x55AA WIPED]", Rgb::new(160, 175, 200), None, false);
+                    canvas.draw_text_centered(cy,     "rm: cannot stat '/boot/vmlinuz-linux': No such file or directory", Rgb::CRIMSON, None, false);
+                    canvas.draw_text_centered(cy + 1, "PXE-E61: Media test failure, check cable", Rgb::GOLD, None, false);
+                    canvas.draw_text_centered(cy + 3, "OPERATING SYSTEM NOT FOUND", Rgb::WHITE, Some(Rgb::new(130, 10, 30)), true);
+                    let cursor = if (ms / 380) % 2 == 0 { "me._" } else { "me. " };
+                    canvas.draw_text_centered(cy + 5, cursor, Rgb::CYAN, None, true);
                 }
             }
         }
 
-        // Explosive kinetic word-by-word banners + drifting full-phrase echo words (more words & colors!)
+        // Explosive kinetic word-by-word banners + drifting full-phrase echo words
         let words: Vec<&str> = cue.text.split_whitespace().collect();
-        if !words.is_empty() && !(cue.scene == SceneId::AlgebraicLoveEnd && ms >= 210_500) {
+        if !words.is_empty()
+            && !(cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_800)
+            && cue.scene != SceneId::ExecutionCount
+        {
             let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
             let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
             let active_idx = ((words.len() as f32 * prog).floor() as usize).min(words.len() - 1);
 
-            // Drifting colorful echoes of ALL words in the lyric line across the canvas!
             for (wi, w) in words.iter().enumerate() {
                 if wi > active_idx {
                     continue;
@@ -618,10 +678,8 @@ impl SceneEngine {
                 canvas.draw_text(wx, wy, w, wcol, Some(Rgb::new(4, 6, 14)), wi == active_idx);
             }
 
-            // Big block banner cycles across significant words OR the cue keyword!
             let show_banner = match cue.scene {
-                SceneId::PolarityTimeTravel if ms >= 51_363 && ms < 55_083 => false,
-                SceneId::ExecutionCount if ms >= 184_500 => false,
+                SceneId::PolarityTimeTravel if ms >= 51_200 && ms < 54_900 => false,
                 _ => true,
             };
             if show_banner {
@@ -644,8 +702,7 @@ impl SceneEngine {
             }
         }
 
-        // Cowboy Bebop / Show finale whisper right before shutdown
-        if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_500 && ms < 210_500 {
+        if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 203_600 && ms < 206_800 {
             canvas.draw_text_centered(
                 (canvas.rows / 2) as isize + 4,
                 "SEE YOU SPACE COWBOY...  //  HELLO, FRIEND",

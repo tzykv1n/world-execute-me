@@ -78,28 +78,39 @@ ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/world.execute"
 ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/GodDrinksJava"
 ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/world.execute(me)"
 
-# Configure interactive zsh/bash so unquoted `world.execute(me)` works directly!
+# Configure interactive zsh/bash so `world.execute(me)` runs directly as a function taking an argument (zero substitution!)
 ZSHRC="$HOME/.zshrc"
 if [ -f "$ZSHRC" ] && ! grep -q '# >>> world.execute(me) >>>' "$ZSHRC"; then
     cat >> "$ZSHRC" <<'EOF'
 
 # >>> world.execute(me) >>>
+world.execute() {
+    local subj="${1:-me}"
+    shift 2>/dev/null || true
+    command world-execute-me --subject "$subj" "$@"
+}
 _world_execute_accept_line() {
-    if [[ "$BUFFER" =~ '^[[:space:]]*world\.execute\(([^)]*)\)[[:space:]]*(.*)$' ]]; then
+    if [[ "$BUFFER" =~ '^[[:space:]]*world\.execute\(([^)]*)\);?[[:space:]]*(.*)$' ]]; then
         local arg="${match[1]}"
         local rest="${match[2]}"
-        if [[ -z "$arg" || "$arg" == "me" ]]; then
-            BUFFER="world-execute-me ${rest}"
+        [[ -z "$arg" ]] && arg="me"
+        print -s -- "$BUFFER"
+        print ""
+        if [[ -n "$rest" ]]; then
+            eval "world.execute ${(q)arg} ${rest}" </dev/tty >/dev/tty
         else
-            BUFFER="world-execute-me ${arg} ${rest}"
+            world.execute "$arg" </dev/tty >/dev/tty
         fi
+        BUFFER=""
+        zle reset-prompt
+        return 0
     fi
     zle .accept-line
 }
 zle -N accept-line _world_execute_accept_line
 # <<< world.execute(me) <<<
 EOF
-    echo "✔ Added unquoted \`world.execute(me)\` hook to $ZSHRC"
+    echo "✔ Added \`world.execute()\` function & hook to $ZSHRC"
 fi
 
 BASHRC="$HOME/.bashrc"
@@ -107,17 +118,22 @@ if [ -f "$BASHRC" ] && ! grep -q '# >>> world.execute(me) >>>' "$BASHRC"; then
     cat >> "$BASHRC" <<'EOF'
 
 # >>> world.execute(me) >>>
+world.execute() {
+    local subj="${1:-me}"
+    shift 2>/dev/null || true
+    command world-execute-me --subject "$subj" "$@"
+}
 if [[ $- == *i* ]]; then
     _world_execute_bash_enter() {
-        if [[ "$READLINE_LINE" =~ ^[[:space:]]*world\.execute\(([^)]*)\)[[:space:]]*(.*)$ ]]; then
+        if [[ "$READLINE_LINE" =~ ^[[:space:]]*world\.execute\(([^)]*)\)\;?[[:space:]]*(.*)$ ]]; then
             local arg="${BASH_REMATCH[1]}"
             local rest="${BASH_REMATCH[2]}"
-            if [[ -z "$arg" || "$arg" == "me" ]]; then
-                READLINE_LINE="world-execute-me ${rest}"
-            else
-                READLINE_LINE="world-execute-me ${arg} ${rest}"
-            fi
-            READLINE_POINT=${#READLINE_LINE}
+            [[ -z "$arg" ]] && arg="me"
+            history -s -- "$READLINE_LINE"
+            printf '\n'
+            eval "world.execute $(printf '%q' "$arg") $rest"
+            READLINE_LINE=""
+            READLINE_POINT=0
         fi
     }
     bind -x '"\C-x\C-w": _world_execute_bash_enter'
@@ -125,7 +141,7 @@ if [[ $- == *i* ]]; then
 fi
 # <<< world.execute(me) <<<
 EOF
-    echo "✔ Added unquoted \`world.execute(me)\` hook to $BASHRC"
+    echo "✔ Added \`world.execute()\` function & hook to $BASHRC"
 fi
 
 echo ""
