@@ -1,0 +1,360 @@
+use std::fmt::Write as _;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgb {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Rgb {
+    pub const BLACK: Self = Self { r: 0, g: 0, b: 0 };
+    pub const WHITE: Self = Self { r: 245, g: 248, b: 255 };
+    pub const CYAN: Self = Self { r: 0, g: 245, b: 212 };
+    pub const CRIMSON: Self = Self { r: 255, g: 42, b: 109 };
+    pub const VIOLET: Self = Self { r: 157, g: 78, b: 221 };
+    pub const GOLD: Self = Self { r: 255, g: 209, b: 102 };
+    pub const MATRIX_GREEN: Self = Self { r: 57, g: 255, b: 20 };
+    pub const DEEP_BG: Self = Self { r: 6, g: 8, b: 16 };
+
+    #[inline]
+    pub const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    #[inline]
+    pub fn lerp(self, other: Self, t: f32) -> Self {
+        let t = t.clamp(0.0, 1.0);
+        Self {
+            r: (self.r as f32 + (other.r as f32 - self.r as f32) * t) as u8,
+            g: (self.g as f32 + (other.g as f32 - self.g as f32) * t) as u8,
+            b: (self.b as f32 + (other.b as f32 - self.b as f32) * t) as u8,
+        }
+    }
+
+    #[inline]
+    pub fn add_clamp(self, other: Self) -> Self {
+        Self {
+            r: self.r.saturating_add(other.r),
+            g: self.g.saturating_add(other.g),
+            b: self.b.saturating_add(other.b),
+        }
+    }
+
+    #[inline]
+    pub fn scale(self, s: f32) -> Self {
+        let s = s.max(0.0);
+        Self {
+            r: ((self.r as f32) * s).min(255.0) as u8,
+            g: ((self.g as f32) * s).min(255.0) as u8,
+            b: ((self.b as f32) * s).min(255.0) as u8,
+        }
+    }
+
+    #[inline]
+    pub fn hsv(h: f32, s: f32, v: f32) -> Self {
+        let h = ((h % 1.0) + 1.0) % 1.0;
+        let i = (h * 6.0).floor();
+        let f = h * 6.0 - i;
+        let p = v * (1.0 - s);
+        let q = v * (1.0 - f * s);
+        let t = v * (1.0 - (1.0 - f) * s);
+        let (r, g, b) = match (i as i32) % 6 {
+            0 => (v, t, p),
+            1 => (q, v, p),
+            2 => (p, v, t),
+            3 => (p, q, v),
+            4 => (t, p, v),
+            _ => (v, p, q),
+        };
+        Self {
+            r: (r.clamp(0.0, 1.0) * 255.0) as u8,
+            g: (g.clamp(0.0, 1.0) * 255.0) as u8,
+            b: (b.clamp(0.0, 1.0) * 255.0) as u8,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct TextCell {
+    ch: char,
+    fg: Rgb,
+    bg: Option<Rgb>,
+    bold: bool,
+}
+
+/// High-resolution hybrid terminal canvas:
+/// - Background RGB per character cell (for fluid density, fractals, Chladni fields, CRT scanlines)
+/// - 2x4 Braille subpixel mask per character cell (gives 2*W x 4*H crisp vector/particle resolution!)
+/// - Foreground ASCII/Unicode text overlay layer (for katakana rain, equations, code, big typography)
+pub struct Canvas {
+    pub cols: usize,
+    pub rows: usize,
+    pub px_w: usize,
+    pub px_h: usize,
+    braille_bits: Vec<u8>,
+    braille_r: Vec<u16>,
+    braille_g: Vec<u16>,
+    braille_b: Vec<u16>,
+    braille_hits: Vec<u8>,
+    bg_cells: Vec<Rgb>,
+    text_layer: Vec<Option<TextCell>>,
+}
+
+// Standard Unicode Braille dot bit layout:
+// (0,0)=0x01  (1,0)=0x08
+// (0,1)=0x02  (1,1)=0x10
+// (0,2)=0x04  (1,2)=0x20
+// (0,3)=0x40  (1,3)=0x80
+const BRAILLE_MAP: [[u8; 4]; 2] = [
+    [0x01, 0x02, 0x04, 0x40],
+    [0x08, 0x10, 0x20, 0x80],
+];
+
+impl Canvas {
+    pub fn new(cols: usize, rows: usize) -> Self {
+        let cols = cols.max(1);
+        let rows = rows.max(1);
+        let len = cols * rows;
+        Self {
+            cols,
+            rows,
+            px_w: cols * 2,
+            px_h: rows * 4,
+            braille_bits: vec![0; len],
+            braille_r: vec![0; len],
+            braille_g: vec![0; len],
+            braille_b: vec![0; len],
+            braille_hits: vec![0; len],
+            bg_cells: vec![Rgb::DEEP_BG; len],
+            text_layer: vec![None; len],
+        }
+    }
+
+    pub fn resize(&mut self, cols: usize, rows: usize) {
+        let cols = cols.max(1);
+        let rows = rows.max(1);
+        if self.cols == cols && self.rows == rows {
+            return;
+        }
+        self.cols = cols;
+        self.rows = rows;
+        self.px_w = cols * 2;
+        self.px_h = rows * 4;
+        let len = cols * rows;
+        self.braille_bits.resize(len, 0);
+        self.braille_r.resize(len, 0);
+        self.braille_g.resize(len, 0);
+        self.braille_b.resize(len, 0);
+        self.braille_hits.resize(len, 0);
+        self.bg_cells.resize(len, Rgb::DEEP_BG);
+        self.text_layer.resize(len, None);
+    }
+
+    pub fn clear(&mut self, bg: Rgb) {
+        self.braille_bits.fill(0);
+        self.braille_r.fill(0);
+        self.braille_g.fill(0);
+        self.braille_b.fill(0);
+        self.braille_hits.fill(0);
+        self.bg_cells.fill(bg);
+        self.text_layer.fill(None);
+    }
+
+    #[inline]
+    pub fn set_bg(&mut self, cx: usize, cy: usize, color: Rgb) {
+        if cx < self.cols && cy < self.rows {
+            self.bg_cells[cy * self.cols + cx] = color;
+        }
+    }
+
+    #[inline]
+    pub fn add_bg(&mut self, cx: usize, cy: usize, color: Rgb) {
+        if cx < self.cols && cy < self.rows {
+            let idx = cy * self.cols + cx;
+            self.bg_cells[idx] = self.bg_cells[idx].add_clamp(color);
+        }
+    }
+
+    #[inline]
+    pub fn plot_px(&mut self, x: i32, y: i32, color: Rgb) {
+        if x < 0 || y < 0 || x >= self.px_w as i32 || y >= self.px_h as i32 {
+            return;
+        }
+        let ux = x as usize;
+        let uy = y as usize;
+        let cx = ux >> 1;
+        let cy = uy >> 2;
+        let idx = cy * self.cols + cx;
+        self.braille_bits[idx] |= BRAILLE_MAP[ux & 1][uy & 3];
+        self.braille_r[idx] = self.braille_r[idx].saturating_add(color.r as u16);
+        self.braille_g[idx] = self.braille_g[idx].saturating_add(color.g as u16);
+        self.braille_b[idx] = self.braille_b[idx].saturating_add(color.b as u16);
+        self.braille_hits[idx] = self.braille_hits[idx].saturating_add(1);
+    }
+
+    /// Plot a thick glowing subpixel point (radius 1)
+    #[inline]
+    pub fn plot_glow(&mut self, x: f32, y: f32, color: Rgb) {
+        let ix = x.round() as i32;
+        let iy = y.round() as i32;
+        self.plot_px(ix, iy, color);
+        let dim = color.scale(0.55);
+        self.plot_px(ix + 1, iy, dim);
+        self.plot_px(ix - 1, iy, dim);
+        self.plot_px(ix, iy + 1, dim);
+        self.plot_px(ix, iy - 1, dim);
+    }
+
+    pub fn draw_line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: Rgb) {
+        let dx = x1 - x0;
+        let dy = y1 - y0;
+        let steps = dx.abs().max(dy.abs()).ceil() as i32;
+        if steps <= 0 {
+            self.plot_px(x0.round() as i32, y0.round() as i32, color);
+            return;
+        }
+        let steps = steps.min(800);
+        let sx = dx / steps as f32;
+        let sy = dy / steps as f32;
+        let mut x = x0;
+        let mut y = y0;
+        for _ in 0..=steps {
+            self.plot_px(x.round() as i32, y.round() as i32, color);
+            x += sx;
+            y += sy;
+        }
+    }
+
+    pub fn draw_circle(&mut self, cx: f32, cy: f32, radius: f32, color: Rgb) {
+        if radius < 0.5 {
+            return;
+        }
+        let steps = (radius * 6.5).clamp(16.0, 360.0) as usize;
+        for i in 0..steps {
+            let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
+            let x = cx + a.cos() * radius;
+            let y = cy + a.sin() * radius;
+            self.plot_px(x.round() as i32, y.round() as i32, color);
+        }
+    }
+
+    pub fn put_char(&mut self, cx: usize, cy: usize, ch: char, fg: Rgb, bg: Option<Rgb>, bold: bool) {
+        if cx < self.cols && cy < self.rows {
+            self.text_layer[cy * self.cols + cx] = Some(TextCell { ch, fg, bg, bold });
+        }
+    }
+
+    pub fn draw_text(&mut self, cx: isize, cy: isize, s: &str, fg: Rgb, bg: Option<Rgb>, bold: bool) {
+        if cy < 0 || cy >= self.rows as isize {
+            return;
+        }
+        let uy = cy as usize;
+        for (i, ch) in s.chars().enumerate() {
+            let x = cx + i as isize;
+            if x >= 0 && (x as usize) < self.cols {
+                self.put_char(x as usize, uy, ch, fg, bg, bold);
+            }
+        }
+    }
+
+    pub fn draw_text_centered(&mut self, cy: isize, s: &str, fg: Rgb, bg: Option<Rgb>, bold: bool) {
+        let len = s.chars().count() as isize;
+        let x = (self.cols as isize - len) / 2;
+        self.draw_text(x, cy, s, fg, bg, bold);
+    }
+
+    /// Post-process subtle CRT scanlines & optional glitch row displacement / chromatic split
+    pub fn apply_post_fx(&mut self, scanlines: bool, glitch: f32, frame: u64) {
+        if scanlines {
+            for y in 0..self.rows {
+                if y % 2 == 1 {
+                    let row_start = y * self.cols;
+                    for x in 0..self.cols {
+                        let c = self.bg_cells[row_start + x];
+                        self.bg_cells[row_start + x] = Rgb::new(
+                            (c.r as f32 * 0.86) as u8,
+                            (c.g as f32 * 0.86) as u8,
+                            (c.b as f32 * 0.88) as u8,
+                        );
+                    }
+                }
+            }
+        }
+        if glitch > 0.05 {
+            let mut rng = frame.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let tear_rows = ((glitch * 8.0) as usize).min(self.rows / 3);
+            for _ in 0..tear_rows {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                let y = (rng as usize) % self.rows;
+                let shift = ((rng >> 16) % 9) as isize - 4;
+                if shift == 0 {
+                    continue;
+                }
+                let start = y * self.cols;
+                let row_bg: Vec<Rgb> = self.bg_cells[start..start + self.cols].to_vec();
+                let row_bits: Vec<u8> = self.braille_bits[start..start + self.cols].to_vec();
+                let row_txt: Vec<Option<TextCell>> = self.text_layer[start..start + self.cols].to_vec();
+                for x in 0..self.cols {
+                    let sx = (x as isize - shift).rem_euclid(self.cols as isize) as usize;
+                    // Chromatic channel shear: shift red channel while keeping blue anchored!
+                    self.bg_cells[start + x].r = row_bg[sx].r;
+                    self.braille_bits[start + x] = row_bits[sx];
+                    if row_txt[sx].is_some() {
+                        self.text_layer[start + x] = row_txt[sx];
+                    }
+                }
+            }
+        }
+    }
+
+    /// Render the canvas into an ANSI string buffer starting at terminal `(origin_x, origin_y)` (0-indexed)
+    pub fn render_into(&self, out: &mut String, origin_x: usize, origin_y: usize) {
+        let mut prev_fg: Option<Rgb> = None;
+        let mut prev_bg: Option<Rgb> = None;
+        let mut prev_bold = false;
+
+        for y in 0..self.rows {
+            let _ = write!(out, "\x1b[{};{}H", origin_y + y + 1, origin_x + 1);
+            let row_off = y * self.cols;
+            for x in 0..self.cols {
+                let idx = row_off + x;
+                let (ch, fg, bg, bold) = if let Some(tc) = self.text_layer[idx] {
+                    (tc.ch, tc.fg, tc.bg.unwrap_or(self.bg_cells[idx]), tc.bold)
+                } else if self.braille_bits[idx] != 0 {
+                    let hits = self.braille_hits[idx].max(1) as u16;
+                    let fg = Rgb::new(
+                        (self.braille_r[idx] / hits).min(255) as u8,
+                        (self.braille_g[idx] / hits).min(255) as u8,
+                        (self.braille_b[idx] / hits).min(255) as u8,
+                    );
+                    let ch = char::from_u32(0x2800 + self.braille_bits[idx] as u32).unwrap_or(' ');
+                    (ch, fg, self.bg_cells[idx], false)
+                } else {
+                    (' ', Rgb::BLACK, self.bg_cells[idx], false)
+                };
+
+                if bold != prev_bold {
+                    if bold {
+                        out.push_str("\x1b[1m");
+                    } else {
+                        out.push_str("\x1b[22m");
+                    }
+                    prev_bold = bold;
+                }
+                if prev_bg != Some(bg) {
+                    let _ = write!(out, "\x1b[48;2;{};{};{}m", bg.r, bg.g, bg.b);
+                    prev_bg = Some(bg);
+                }
+                if ch != ' ' && prev_fg != Some(fg) {
+                    let _ = write!(out, "\x1b[38;2;{};{};{}m", fg.r, fg.g, fg.b);
+                    prev_fg = Some(fg);
+                }
+                out.push(ch);
+            }
+        }
+        out.push_str("\x1b[0m");
+    }
+}

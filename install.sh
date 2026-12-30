@@ -1,0 +1,93 @@
+#!/usr/bin/env sh
+set -eu
+
+REPO="tzykv1n/world-execute-me"
+BIN_NAME="world-execute-me"
+
+if [ "$(id -u)" -eq 0 ]; then
+    INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
+else
+    INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
+fi
+
+mkdir -p "$INSTALL_DIR"
+
+ARCH="$(uname -m)"
+OS="$(uname -s)"
+
+if [ "$OS" != "Linux" ]; then
+    echo "error: this installer targets Linux (detected: $OS). Try: cargo install --git https://github.com/$REPO"
+    exit 1
+fi
+
+case "$ARCH" in
+    x86_64|amd64)
+        TARGET_GNU="x86_64-unknown-linux-gnu"
+        TARGET_MUSL="x86_64-unknown-linux-musl"
+        ;;
+    aarch64|arm64)
+        TARGET_GNU="aarch64-unknown-linux-gnu"
+        TARGET_MUSL="aarch64-unknown-linux-musl"
+        ;;
+    *)
+        TARGET_GNU=""
+        TARGET_MUSL=""
+        ;;
+esac
+
+echo "[world.execute(me);] Installing for Linux ($ARCH) into $INSTALL_DIR ..."
+
+DOWNLOADED=0
+if [ -n "$TARGET_GNU" ] && command -v curl >/dev/null 2>&1; then
+    LATEST_URL="https://api.github.com/repos/$REPO/releases/latest"
+    TAG="$(curl -fsSL "$LATEST_URL" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1 || true)"
+    if [ -n "$TAG" ]; then
+        TMPDIR="$(mktemp -d)"
+        trap 'rm -rf "$TMPDIR"' EXIT INT TERM
+        for TGT in "$TARGET_GNU" "$TARGET_MUSL"; do
+            ARCHIVE="world-execute-me-${TAG}-${TGT}.tar.gz"
+            URL="https://github.com/$REPO/releases/download/${TAG}/${ARCHIVE}"
+            if curl -fsSL "$URL" -o "$TMPDIR/$ARCHIVE" 2>/dev/null; then
+                tar -xzf "$TMPDIR/$ARCHIVE" -C "$TMPDIR"
+                if [ -f "$TMPDIR/$BIN_NAME" ]; then
+                    install -m 755 "$TMPDIR/$BIN_NAME" "$INSTALL_DIR/$BIN_NAME"
+                    DOWNLOADED=1
+                    break
+                fi
+            fi
+        done
+    fi
+fi
+
+if [ "$DOWNLOADED" -eq 0 ]; then
+    if command -v cargo >/dev/null 2>&1; then
+        echo "[world.execute(me);] Prebuilt release unavailable; building from source via cargo..."
+        cargo install --git "https://github.com/$REPO" --force
+        CARGO_BIN="${CARGO_HOME:-$HOME/.cargo}/bin/$BIN_NAME"
+        if [ -f "$CARGO_BIN" ] && [ "$INSTALL_DIR" != "${CARGO_HOME:-$HOME/.cargo}/bin" ]; then
+            ln -sf "$CARGO_BIN" "$INSTALL_DIR/$BIN_NAME"
+        fi
+    else
+        echo "error: could not download prebuilt binary and 'cargo' is not installed."
+        echo "Install Rust via https://rustup.rs and run: cargo install --git https://github.com/$REPO"
+        exit 1
+    fi
+fi
+
+ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/world.execute"
+ln -sf "$INSTALL_DIR/$BIN_NAME" "$INSTALL_DIR/GodDrinksJava"
+
+echo ""
+echo "✔ Installed:"
+echo "  - $INSTALL_DIR/$BIN_NAME"
+echo "  - $INSTALL_DIR/world.execute"
+echo "  - $INSTALL_DIR/GodDrinksJava"
+echo ""
+case ":$PATH:" in
+    *":$INSTALL_DIR:"*) ;;
+    *)
+        echo "Note: add $INSTALL_DIR to your PATH:"
+        echo "  export PATH=\"$INSTALL_DIR:\$PATH\""
+        ;;
+esac
+echo "Run now:  world.execute   (or world-execute-me)"

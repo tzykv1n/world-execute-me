@@ -1,0 +1,30 @@
+[package]
+name = "world-execute-me"
+version = "0.1.0"
+edition = "2024"
+authors = ["tzykv1n"]
+description = "world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"
+license = "MIT"
+repository = "https://github.com/tzykv1n/world-execute-me"
+homepage = "https://github.com/tzykv1n/world-execute-me"
+keywords = ["ascii", "terminal", "physics", "animation", "mili"]
+categories = ["command-line-utilities", "multimedia", "visualization"]
+
+[[bin]]
+name = "world-execute-me"
+path = "src/main.rs"
+
+[features]
+default = ["audio-native"]
+audio-native = ["dep:rodio"]
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+crossterm = "0.28"
+rodio = { version = "0.20", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
