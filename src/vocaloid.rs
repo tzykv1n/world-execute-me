@@ -286,23 +286,23 @@ pub fn cue_phoneme_plan(cue: &LyricCue) -> Vec<TimedPhoneme> {
         return Vec::new();
     }
 
-    // D-minor vocal contour per section (in Hz, bright Hatsune Miku / soprano range)
+    // D-minor vocal contour per section (in Hz, clear alto/mezzo range 261-494 Hz so F1/F2 formants resolve cleanly!)
     let contour: &[f32] = match cue.scene {
-        SceneId::BootPowerOn => &[440.0, 523.25, 587.33, 659.25, 587.33, 523.25, 440.0, 587.33],
-        SceneId::WorldExecuteDrop => &[587.33, 698.46, 659.25, 587.33, 523.25, 440.0],
+        SceneId::BootPowerOn => &[293.66, 329.63, 349.23, 392.00, 349.23, 329.63, 293.66, 349.23],
+        SceneId::WorldExecuteDrop => &[293.66, 349.23, 329.63, 293.66, 261.63, 220.00],
         SceneId::GeometryDim | SceneId::SineAndLimits => {
-            &[587.33, 587.33, 659.25, 698.46, 659.25, 587.33, 523.25, 587.33]
+            &[293.66, 293.66, 329.63, 349.23, 329.63, 293.66, 261.63, 293.66]
         }
-        SceneId::PolarityTimeTravel => &[523.25, 587.33, 698.46, 659.25, 587.33, 523.25, 466.16, 440.0],
-        SceneId::ChorusOne => &[587.33, 698.46, 783.99, 880.0, 783.99, 698.46, 659.25, 587.33],
-        SceneId::TaxonomyOntology => &[523.25, 587.33, 659.25, 587.33, 523.25, 466.16, 440.0],
-        SceneId::ToggleTrance => &[587.33, 659.25, 783.99, 698.46, 659.25, 587.33],
-        SceneId::VibrationComplete => &[587.33, 698.46, 880.0, 783.99, 698.46, 587.33],
-        SceneId::YouHaveLeft => &[440.0, 415.30, 392.0, 349.23],
-        SceneId::ChallengeIllegal => &[659.25, 698.46, 783.99, 880.0, 783.99, 698.46],
-        SceneId::ExecutionCount => &[880.0, 783.99, 880.0, 932.33, 880.0, 698.46, 587.33],
-        SceneId::AlgebraicLoveEnd => &[587.33, 659.25, 698.46, 659.25, 587.33, 523.25, 440.0],
-        SceneId::SoloRhythmShred => &[587.33],
+        SceneId::PolarityTimeTravel => &[261.63, 293.66, 349.23, 329.63, 293.66, 261.63, 233.08, 220.00],
+        SceneId::ChorusOne => &[293.66, 349.23, 392.00, 440.00, 392.00, 349.23, 329.63, 293.66],
+        SceneId::TaxonomyOntology => &[261.63, 293.66, 329.63, 293.66, 261.63, 233.08, 220.00],
+        SceneId::ToggleTrance => &[293.66, 329.63, 392.00, 349.23, 329.63, 293.66],
+        SceneId::VibrationComplete => &[293.66, 349.23, 440.00, 392.00, 349.23, 293.66],
+        SceneId::YouHaveLeft => &[220.00, 207.65, 196.00, 174.61],
+        SceneId::ChallengeIllegal => &[329.63, 349.23, 392.00, 440.00, 392.00, 349.23],
+        SceneId::ExecutionCount => &[440.00, 392.00, 440.00, 466.16, 440.00, 349.23, 293.66],
+        SceneId::AlgebraicLoveEnd => &[293.66, 329.63, 349.23, 329.63, 293.66, 261.63, 220.00],
+        SceneId::SoloRhythmShred => &[293.66],
     };
 
     let total_dur = ((cue.end_ms.saturating_sub(cue.start_ms)) as f64 / 1000.0).max(0.25);

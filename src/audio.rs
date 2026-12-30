@@ -332,20 +332,20 @@ impl SynthDsp {
 
         let p1 = (self.phase_vox as f32) * std::f32::consts::TAU;
         let p2 = (self.phase_vox_detune as f32) * std::f32::consts::TAU;
-        let mut sum = p1.sin() * 0.58 + p2.sin() * 0.18;
-        let mut norm = 0.76f32;
-        for k in 2..=10 {
+        let mut sum = p1.sin() * 0.50 + p2.sin() * 0.16;
+        let mut norm = 0.66f32;
+        for k in 2..=14 {
             let kf = f0 * k as f32;
-            if kf > 9200.0 {
+            if kf > 6500.0 {
                 break;
             }
-            let d1 = (kf - self.cur_f1) / 210.0;
-            let d2 = (kf - self.cur_f2) / 290.0;
-            let d3 = (kf - self.cur_f3) / 400.0;
-            let w = (-d1 * d1).exp() * 0.90
-                + (-d2 * d2).exp() * 0.75
-                + (-d3 * d3).exp() * 0.38
-                + 0.06 / (k as f32);
+            let d1 = (kf - self.cur_f1) / 140.0;
+            let d2 = (kf - self.cur_f2) / 210.0;
+            let d3 = (kf - self.cur_f3) / 320.0;
+            let w = (-d1 * d1).exp() * 1.15
+                + (-d2 * d2).exp() * 0.90
+                + (-d3 * d3).exp() * 0.35
+                + 0.03 / (k as f32);
             sum += (p1 * k as f32).sin() * w;
             norm += w;
         }
@@ -370,12 +370,12 @@ impl SynthDsp {
             return 0.0;
         }
 
-        // Smooth portamento + bright Vocaloid 5.5 Hz vibrato
+        // Smooth portamento + natural 5.2 Hz vibrato
         self.vox_freq_smooth += (target_hz as f64 - self.vox_freq_smooth) * 0.015;
-        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.5).sin() * 0.0065;
+        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.2).sin() * 0.0055;
         let f0 = (self.vox_freq_smooth * vibrato) as f32;
         self.phase_vox = (self.phase_vox + f0 as f64 * dt) % 1.0;
-        self.phase_vox_detune = (self.phase_vox_detune + (f0 as f64 * 1.0035) * dt) % 1.0;
+        self.phase_vox_detune = (self.phase_vox_detune + (f0 as f64 * 1.003) * dt) % 1.0;
 
         let n = self.noise();
         self.fricative_lp1 += (n - self.fricative_lp1) * 0.35;
@@ -383,18 +383,17 @@ impl SynthDsp {
         let high_sibilant = n - self.fricative_lp1;
         let mid_fricative = self.fricative_lp1 - self.fricative_lp2;
 
-        let env = (1.0 - (-frac * 18.0).exp()) * (1.0 - (frac * 0.35).powi(3)).max(0.2);
+        // Smooth Bell envelope so transitions never click/pop
+        let env = (frac * std::f32::consts::PI).sin().powf(0.45);
 
         match ph {
-            // Voiceless sibilants & fricatives
-            Phoneme::S => high_sibilant * 0.36 * env,
-            Phoneme::SH | Phoneme::CH => mid_fricative * 0.34 * env,
-            Phoneme::F | Phoneme::TH => (high_sibilant * 0.5 + mid_fricative * 0.5) * 0.24 * env,
-            Phoneme::H => (self.fricative_lp1 * 0.35 + self.formant_voice(f0, 560.0, 1500.0, 2500.0) * 0.35) * env,
-            // Voiced fricatives (mix sibilance + vocal buzz)
-            Phoneme::Z => (high_sibilant * 0.22 + self.formant_voice(f0, 320.0, 1650.0, 2550.0) * 0.55) * env,
-            Phoneme::V => (mid_fricative * 0.16 + self.formant_voice(f0, 320.0, 1100.0, 2250.0) * 0.65) * env,
-            // Voiceless plosives (brief closure gap -> crisp burst)
+            // Soft, non-harsh sibilants & fricatives
+            Phoneme::S => high_sibilant * 0.14 * env,
+            Phoneme::SH | Phoneme::CH => mid_fricative * 0.16 * env,
+            Phoneme::F | Phoneme::TH => (high_sibilant * 0.4 + mid_fricative * 0.6) * 0.10 * env,
+            Phoneme::H => (self.fricative_lp1 * 0.15 + self.formant_voice(f0, 560.0, 1500.0, 2500.0) * 0.35) * env,
+            Phoneme::Z => (high_sibilant * 0.08 + self.formant_voice(f0, 320.0, 1650.0, 2550.0) * 0.55) * env,
+            Phoneme::V => (mid_fricative * 0.08 + self.formant_voice(f0, 320.0, 1100.0, 2250.0) * 0.65) * env,
             Phoneme::P | Phoneme::T | Phoneme::K => {
                 if frac < 0.45 {
                     0.0
@@ -405,27 +404,25 @@ impl SynthDsp {
                         Phoneme::K => mid_fricative,
                         _ => self.fricative_lp2,
                     };
-                    tone * burst * 0.42
+                    tone * burst * 0.18
                 }
             }
-            // Voiced plosives (soft low hum -> burst)
             Phoneme::B | Phoneme::D | Phoneme::G => {
                 if frac < 0.35 {
                     self.formant_voice(f0 * 0.5, 240.0, 900.0, 2200.0) * 0.18
                 } else {
                     let burst = (-((frac - 0.35) * 14.0)).exp();
-                    (mid_fricative * burst * 0.28)
+                    (mid_fricative * burst * 0.12)
                         + self.formant_voice(f0, 380.0, 1400.0, 2400.0) * 0.55
                 }
             }
-            // Vowels, diphthongs, nasals, liquids
             _ => {
                 let ((f1a, f2a, f3a), (f1b, f2b, f3b)) = ph.formants();
                 let glide = ((frac - 0.2) / 0.65).clamp(0.0, 1.0);
                 let f1 = f1a + (f1b - f1a) * glide;
                 let f2 = f2a + (f2b - f2a) * glide;
                 let f3 = f3a + (f3b - f3a) * glide;
-                let gain = if ph.is_vowel() { 0.85 } else { 0.58 };
+                let gain = if ph.is_vowel() { 0.88 } else { 0.58 };
                 self.formant_voice(f0, f1, f2, f3) * gain * env
             }
         }
