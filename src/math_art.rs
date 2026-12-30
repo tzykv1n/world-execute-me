@@ -211,6 +211,7 @@ pub fn draw_tesseract(canvas: &mut Canvas, t: f32, scale: f32, col_outer: Rgb, c
 }
 
 /// Fourier Epicycles + Fullmetal Alchemist hexagram transmutation circle
+#[allow(dead_code)]
 pub fn draw_fourier_circle(canvas: &mut Canvas, t: f32, col_ring: Rgb, col_arm: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -269,6 +270,7 @@ pub fn draw_fourier_circle(canvas: &mut Canvas, t: f32, col_ring: Rgb, col_arm: 
 }
 
 /// Coupled Sine Wave + Moving Tangent Slope df/dx
+#[allow(dead_code)]
 pub fn draw_sine_tangent(canvas: &mut Canvas, t: f32, col_wave: Rgb, col_tan: Rgb) {
     let pw = canvas.px_w as f32;
     let ph = canvas.px_h as f32;
@@ -425,6 +427,7 @@ pub fn draw_danmaku(canvas: &mut Canvas, t: f32, arms: usize, col_a: Rgb, col_b:
 }
 
 /// Evangelion Hexagonal AT-Field Lattice
+#[allow(dead_code)]
 pub fn draw_at_field(canvas: &mut Canvas, t: f32, pulse: f32, col: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -534,6 +537,7 @@ pub fn draw_3d_torus(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Serial Experiments Lain: Overhead power-lines, telephone poles & humming electric arcs
+#[allow(dead_code)]
 pub fn draw_lain_powerlines(canvas: &mut Canvas, t: f32) {
     let pw = canvas.px_w as f32;
     let ph = canvas.px_h as f32;
@@ -564,6 +568,7 @@ pub fn draw_lain_powerlines(canvas: &mut Canvas, t: f32) {
 }
 
 /// Jujutsu Kaisen: Gojo's Hollow Purple (Azure Blue + Reversal Red -> Purple Singularity)
+#[allow(dead_code)]
 pub fn draw_hollow_purple(canvas: &mut Canvas, t: f32) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -947,6 +952,7 @@ pub fn draw_double_pendulum(canvas: &mut Canvas, t: f32) {
 }
 
 /// Quantum Bloch Sphere |ψ⟩ = cos(θ/2)|0⟩ + e^{iφ}sin(θ/2)|1⟩
+#[allow(dead_code)]
 pub fn draw_bloch_sphere(canvas: &mut Canvas, t: f32) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -999,6 +1005,7 @@ pub fn draw_plasma_metaballs(canvas: &mut Canvas, t: f32) {
 }
 
 /// Maurer Rose: r = sin(n * k * d), straight chords linking polar vertices
+#[allow(dead_code)]
 pub fn draw_maurer_rose(canvas: &mut Canvas, t: f32, n: f32, d_deg: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -1126,6 +1133,7 @@ pub fn draw_barnsley_fern(canvas: &mut Canvas, t: f32, col: Rgb) {
 }
 
 /// Heighway Dragon Fractal Curve folding live
+#[allow(dead_code)]
 pub fn draw_dragon_curve(canvas: &mut Canvas, t: f32, order: u32, col_a: Rgb, col_b: Rgb) {
     let segs = 1usize << order.min(10);
     let mut dir = 0i32; // 0=+x, 1=+y, 2=-x, 3=-y
@@ -1199,6 +1207,7 @@ pub fn draw_phyllotaxis(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Rotating 3D Wireframe Mobius Strip / Twisted Manifold
+#[allow(dead_code)]
 pub fn draw_klein_mobius(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -1264,6 +1273,7 @@ pub fn draw_euler_spiral(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Radial Hyperspace Starfield Warp streaking outward
+#[allow(dead_code)]
 pub fn draw_hyperspace_stars(canvas: &mut Canvas, t: f32, speed: f32, col: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -1314,6 +1324,7 @@ pub fn draw_red_room_floor(canvas: &mut Canvas, t: f32) {
 }
 
 /// Live Animated Voronoi Cellular Mosaic on background
+#[allow(dead_code)]
 pub fn draw_voronoi_bg(canvas: &mut Canvas, t: f32) {
     let mut seeds = [(0.0f32, 0.0f32); 7];
     for (i, s) in seeds.iter_mut().enumerate() {
@@ -1349,6 +1360,7 @@ pub fn draw_voronoi_bg(canvas: &mut Canvas, t: f32) {
 }
 
 /// Burning Ship Chaos Fractal background (ChallengeIllegal / Hell mode!)
+#[allow(dead_code)]
 pub fn draw_burning_ship_bg(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols.max(1) as f32;
     let rows = canvas.rows.max(1) as f32;
@@ -1376,6 +1388,7 @@ pub fn draw_burning_ship_bg(canvas: &mut Canvas, t: f32) {
 }
 
 /// Turing-Complete Rule 110 Elementary Cellular Automaton strip along a row
+#[allow(dead_code)]
 pub fn draw_rule110_strip(canvas: &mut Canvas, y: usize, frame: u64, col: Rgb) {
     if y >= canvas.rows || canvas.cols < 8 {
         return;
@@ -1860,6 +1873,7 @@ pub fn draw_apollonian_gasket(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rg
 }
 
 /// Newton Fractal for z^3 - 1 = 0 basins of attraction!
+#[allow(dead_code)]
 pub fn draw_newton_fractal_bg(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols.max(1) as f32;
     let rows = canvas.rows.max(1) as f32;
@@ -2157,6 +2171,7 @@ pub fn draw_wave_3source(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Magnetic Dipole Field Lines (r = R sin^2(theta))
+#[allow(dead_code)]
 pub fn draw_magnetic_dipole(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -2207,6 +2222,7 @@ pub fn draw_em_wave_3d(canvas: &mut Canvas, t: f32, col_e: Rgb, col_b: Rgb) {
 }
 
 /// Quantum Double-Slit Diffraction Fringe Pattern
+#[allow(dead_code)]
 pub fn draw_double_slit(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cols = canvas.cols;
     let rows = canvas.rows;

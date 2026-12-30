@@ -272,9 +272,8 @@ impl ShellSandbox {
     /// Other layers (center banners, falling glyphs, widgets) stay clear of this box!
     pub fn pane_width(cols: usize, ms: u64) -> usize {
         if cols < 58
-            || (ms >= 66_170 && ms < 70_020)
-            || (ms >= 91_440 && ms < 95_280)
-            || (ms >= 169_610 && ms < 173_110)
+            || (ms >= 67_990 && ms < 70_020)
+            || (ms >= 91_440 && ms < 93_520)
             || ms >= 206_850
         {
             return 0;

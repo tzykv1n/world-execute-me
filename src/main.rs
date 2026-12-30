@@ -8,6 +8,7 @@ mod recorder;
 mod references;
 mod scenes;
 mod shell_fs;
+mod song_visuals;
 mod sprites;
 mod theme;
 mod typography;
@@ -619,13 +620,22 @@ mod tests {
             canvas.render_into(&mut out, 0, 0);
             assert!(!out.is_empty());
         }
+        // Sweep across every 1.5s of the entire 212s song to verify every custom beat renders cleanly
+        for (frame, ms) in (0..=TRACK_DURATION_MS).step_by(1_500).enumerate() {
+            let cue = cue_at(ms);
+            engine.update_and_render(&mut canvas, ms, 0.016, frame as u64, cue);
+            sandbox.render_overlay(&mut canvas, ms);
+            out.clear();
+            canvas.render_into(&mut out, 0, 0);
+            assert!(!out.is_empty());
+        }
     }
 
     #[test]
     fn code_pane_hides_on_cameos_and_world_execute_readable() {
-        assert_eq!(ShellSandbox::pane_width(140, 67_000), 0); // Bad Apple!!
-        assert_eq!(ShellSandbox::pane_width(140, 92_000), 0); // Rick Astley 1
-        assert_eq!(ShellSandbox::pane_width(140, 170_000), 0); // Rick Astley 2
+        assert_eq!(ShellSandbox::pane_width(140, 68_500), 0); // Bad Apple!! ("run the execution")
+        assert_eq!(ShellSandbox::pane_width(140, 92_000), 0); // Rick Astley ("do whatever")
+        assert!(ShellSandbox::pane_width(140, 170_000) > 0); // Code pane stays for "have you back"
         assert_eq!(ShellSandbox::pane_width(140, 207_000), 0); // Halt CRT
         assert!(ShellSandbox::pane_width(140, 18_000) > 0);
 

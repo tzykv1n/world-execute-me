@@ -360,6 +360,7 @@ pub fn draw_space_invader(canvas: &mut Canvas, ox: isize, oy: isize, frame_bit: 
 }
 
 /// Bouncing DVD-style neon logo hitting screen boundaries
+#[allow(dead_code)]
 pub fn draw_dvd_bounce(canvas: &mut Canvas, t: f32) {
     let w = 9isize;
     let h = 3isize;
@@ -488,6 +489,7 @@ impl DoomFire {
 }
 
 /// Floating playing card suit pop (Balatro-style visual, zero prose!)
+#[allow(dead_code)]
 pub fn draw_card_suit(canvas: &mut Canvas, x: isize, y: isize, idx: usize, mult: usize) {
     let (suit, col) = match idx % 4 {
         0 => ('♠', Rgb::WHITE),
@@ -521,6 +523,7 @@ pub fn draw_aperture_iris(canvas: &mut Canvas, cx: f32, cy: f32, radius: f32, t:
 }
 
 /// Severance MDR swaying digit matrix with pulsing cluster reticle (zero labels)
+#[allow(dead_code)]
 pub fn draw_mdr_grid(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols;
     let rows = canvas.rows;
@@ -564,6 +567,7 @@ pub fn draw_nixie_tube(canvas: &mut Canvas, cx: isize, cy: isize, text: &str) {
 }
 
 /// Persona 3 Midnight Analog Clock striking 00:00 (turns emerald!)
+#[allow(dead_code)]
 pub fn draw_analog_clock(canvas: &mut Canvas, cx: f32, cy: f32, radius: f32, t: f32, col: Rgb) {
     canvas.draw_circle(cx, cy, radius, col);
     for h in 0..12 {
@@ -644,6 +648,7 @@ pub fn draw_floating_window(
 }
 
 /// Win95/XP diagonal recursive ghost-window cascade trail inside the canvas
+#[allow(dead_code)]
 pub fn draw_cascade_windows(
     canvas: &mut Canvas,
     x0: isize,
@@ -840,6 +845,7 @@ pub fn draw_tetris_mini(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
 }
 
 /// Animated scrambling mini 3x3 Rubik's Cube face
+#[allow(dead_code)]
 pub fn draw_rubik_mini(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
     let palette = [
         Rgb::CRIMSON,
@@ -859,6 +865,7 @@ pub fn draw_rubik_mini(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
 }
 
 /// Chrome Dino hopping pixel cacti during boot!
+#[allow(dead_code)]
 pub fn draw_dino_jump(canvas: &mut Canvas, oy: isize, t: f32) {
     if canvas.cols < 24 || oy < 0 || oy as usize >= canvas.rows {
         return;
@@ -994,6 +1001,7 @@ pub fn draw_maxwell_spin(canvas: &mut Canvas, cx: isize, oy: isize, t: f32) {
 }
 
 /// Happy bouncing pink pixel puffball
+#[allow(dead_code)]
 pub fn draw_kirby_bounce(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
     let hop = ((t * 5.2).sin().abs() * 2.0) as isize;
     const KIRBY: &[&str] = &[
@@ -1015,6 +1023,7 @@ pub fn draw_kirby_bounce(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
 }
 
 /// Minimalist geometric | || || |_ blink cameo
+#[allow(dead_code)]
 pub fn draw_loss_minimal(canvas: &mut Canvas, ox: isize, oy: isize, col: Rgb) {
     canvas.draw_text(ox, oy,     "│  ││", col, None, true);
     canvas.draw_text(ox, oy + 1, "─────", col.scale(0.6), None, false);
@@ -1031,6 +1040,7 @@ pub fn draw_red_blue_pill(canvas: &mut Canvas, cx: isize, cy: isize, t: f32) {
 }
 
 /// Brief glitch-frame internet kaomoji flash
+#[allow(dead_code)]
 pub fn draw_meme_kaomoji_flash(canvas: &mut Canvas, cy: isize, idx: usize) {
     const KAOMOJIS: &[&str] = &[
         "¯\\_(ツ)_/¯",
