@@ -2,6 +2,7 @@ mod audio;
 mod canvas;
 mod lyrics;
 mod math_art;
+mod notif_ui;
 mod physics;
 mod popups;
 mod recorder;
@@ -255,26 +256,90 @@ fn story_progress(ms: u64) -> f32 {
     1.0
 }
 
-/// High-resolution TrueColor story-driven progress bar ending cleanly at 100% (no verbose labels!)
-fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame: u64) {
-    if canvas.rows < 4 || canvas.cols < 28 {
+/// AerynOS (`moss`) style bottom installation bar:
+/// Chronological reference packages (oldest -> newest) + non-linear progress + `EST` decaying `1y -> 0s`!
+fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, _frame: u64) {
+    if canvas.rows < 4 || canvas.cols < 36 {
         return;
     }
-    // Keep pure visual moments (Bad Apple!!, Rick Astley dance, halted CRT) completely spotless!
-    if (ms >= 67_990 && ms < 70_020)
-        || (ms >= 91_440 && ms < 93_520)
-        || ms >= 206_850
-    {
+    if (ms >= 67_990 && ms < 70_020) || ms >= 206_850 {
         return;
     }
+    const PKGS: &[&str] = &[
+        "1950 turing",
+        "1957 fortran",
+        "1959 cobol",
+        "1962 spacewar",
+        "1966 chladni",
+        "1970 conway-life",
+        "1972 pong",
+        "1977 mandelbrot",
+        "1980 pac-man",
+        "1984 amiga-boing",
+        "1984 tetris",
+        "1987 rickroll",
+        "1991 lorenz",
+        "1993 doom-fire",
+        "1993 brainfuck",
+        "1995 ghost-shell",
+        "1995 evangelion",
+        "1998 lain-wired",
+        "1999 the-matrix",
+        "2001 hal-9000",
+        "2004 touhou",
+        "2007 portal",
+        "2007 osu-std",
+        "2008 bad-apple",
+        "2009 dafny",
+        "2010 steins-gate",
+        "2011 nyan-cat",
+        "2015 rust-1.0",
+        "2015 undertale",
+        "2016 world.exec",
+        "2017 ddlc-you.chr",
+        "2017 nier-yorha",
+        "2020 among-us",
+        "2021 lean4",
+        "2023 balatro",
+        "2024 uiua",
+        "2025 severance",
+        "2026 silksong",
+    ];
     let y = canvas.rows.saturating_sub(1) as isize;
     let cols = canvas.cols;
-    let t = ms as f32 / 1000.0;
     let prog = story_progress(ms);
     let pct = (prog * 100.0).round().clamp(0.0, 100.0) as u32;
-    let left_txt = format!("{:3}%", pct);
-    let right_txt = format!("{:02}:{:02}", ms / 60000, (ms / 1000) % 60);
-    let bar_w = cols.saturating_sub(left_txt.len() + right_txt.len() + 4);
+    let pkg_idx = ((prog * (PKGS.len() as f32)).floor() as usize).min(PKGS.len() - 1);
+
+    // Non-linear EST countdown starting at 1y -> 0s!
+    let rem = (1.0 - prog).clamp(0.0, 1.0);
+    let est = if rem >= 0.96 {
+        "1y"
+    } else if rem >= 0.88 {
+        "8mo"
+    } else if rem >= 0.78 {
+        "3mo"
+    } else if rem >= 0.68 {
+        "3w"
+    } else if rem >= 0.56 {
+        "6d"
+    } else if rem >= 0.44 {
+        "18h"
+    } else if rem >= 0.32 {
+        "4h12m"
+    } else if rem >= 0.22 {
+        "48m"
+    } else if rem >= 0.14 {
+        "7m"
+    } else if rem >= 0.08 {
+        "42s"
+    } else if rem >= 0.04 {
+        "9s"
+    } else if rem >= 0.01 {
+        "2s"
+    } else {
+        "0s"
+    };
 
     let accent = match cue.scene {
         SceneId::ChallengeIllegal | SceneId::ExecutionCount => Rgb::CRIMSON,
@@ -284,50 +349,43 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
         _ => Rgb::CYAN,
     };
 
-    canvas.draw_text(1, y, &left_txt, accent, Some(Rgb::new(3, 5, 10)), true);
+    let bg = Rgb::new(3, 5, 10);
+    let left_txt = if cols >= 92 {
+        format!("Installing [{:02}/{}] {} ", pkg_idx + 1, PKGS.len(), PKGS[pkg_idx])
+    } else {
+        format!("[{:02}/{}] ", pkg_idx + 1, PKGS.len())
+    };
+    let right_txt = format!(" {:3}% EST {:>5}", pct, est);
+    let bar_w = cols.saturating_sub(left_txt.chars().count() + right_txt.chars().count() + 4);
 
+    canvas.draw_text(1, y, &left_txt, accent, Some(bg), true);
     if bar_w >= 8 {
-        let bx = left_txt.len() + 2;
-        let exact = prog * bar_w as f32;
+        let bx = 1 + left_txt.chars().count();
+        canvas.put_char(bx, y as usize, '[', Rgb::new(72, 92, 122), Some(bg), false);
+        let inner = bar_w.saturating_sub(2);
+        let exact = prog * inner as f32;
         let full = exact.floor() as usize;
-        let frac = ((exact - full as f32) * 8.0) as usize;
         let partials = [' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
-        let chaotic = matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount);
-        let beat_glow = (1.0 - (t * (lyrics::BPM / 60.0)).fract() * 2.5).max(0.0);
-
-        for i in 0..bar_w {
-            let fx = i as f32 / bar_w.max(1) as f32;
-            let (ch, fg, bold) = if i < full {
-                let wave_col = Rgb::hsv(((fx * 0.55) + t * 0.14) % 1.0, 0.85, 0.88 + 0.12 * beat_glow);
-                let c = if chaotic && (i + frame as usize) % 7 == 0 {
-                    Rgb::CRIMSON.lerp(Rgb::GOLD, 0.4)
-                } else {
-                    wave_col.lerp(accent, 0.35)
-                };
-                let ch = if i + 1 == full {
-                    '█'
-                } else if chaotic && (i * 13 + frame as usize) % 11 == 0 {
-                    '▓'
-                } else {
-                    '━'
-                };
-                (ch, c, i + 4 >= full)
+        let frac = ((exact - full as f32) * 8.0) as usize;
+        for i in 0..inner {
+            let (ch, fg) = if i < full {
+                ('━', accent.lerp(Rgb::MATRIX_GREEN, i as f32 / inner.max(1) as f32))
             } else if i == full && frac > 0 {
-                (partials[frac.min(7)], Rgb::WHITE, true)
+                (partials[frac.min(7)], Rgb::WHITE)
             } else {
-                ('─', Rgb::new(34, 44, 68), false)
+                ('─', Rgb::new(36, 46, 68))
             };
-            canvas.put_char(bx + i, y as usize, ch, fg, Some(Rgb::new(3, 5, 10)), bold);
+            canvas.put_char(bx + 1 + i, y as usize, ch, fg, Some(bg), i <= full);
         }
+        canvas.put_char(bx + 1 + inner, y as usize, ']', Rgb::new(72, 92, 122), Some(bg), false);
     }
-
     canvas.draw_text(
-        cols.saturating_sub(right_txt.len() + 1) as isize,
+        cols.saturating_sub(right_txt.chars().count() + 1) as isize,
         y,
         &right_txt,
-        Rgb::WHITE.scale(0.85),
-        Some(Rgb::new(3, 5, 10)),
-        false,
+        Rgb::GOLD,
+        Some(bg),
+        true,
     );
 }
 
@@ -715,8 +773,9 @@ fn main() -> io::Result<()> {
             if let Some(ams) = audio.audio_time_ms() {
                 song_ms = ams;
             } else {
-                // Wall-clock elapsed time prevents 60fps millisecond truncation drift (~8s saved!)
-                song_ms = start_offset_ms + play_origin.elapsed().as_millis() as u64;
+                // Compensate ~120ms for external ffmpeg|pw-play startup buffer so visuals lock tightly to audio!
+                let pipe_lag = if audio_path.is_some() && !cli.mute { 120u64 } else { 0u64 };
+                song_ms = start_offset_ms + play_origin.elapsed().as_millis().saturating_sub(pipe_lag as u128) as u64;
             }
             if song_ms >= TRACK_DURATION_MS {
                 if cli.loop_forever {
@@ -738,6 +797,7 @@ fn main() -> io::Result<()> {
             _popups.sync_to(song_ms);
             engine.update_and_render(&mut canvas, song_ms, dt, frame_idx, cue);
             sandbox.render_overlay(&mut canvas, song_ms);
+            notif_ui::render_custom_notification(&mut canvas, song_ms);
             render_bottom_glitch_bar(&mut canvas, song_ms, cue, frame_idx);
 
             frame_buf.clear();
@@ -841,7 +901,7 @@ mod tests {
     #[test]
     fn code_pane_hides_on_cameos_and_world_execute_readable() {
         assert_eq!(ShellSandbox::pane_width(140, 68_500), 0); // Bad Apple!! ("run the execution")
-        assert_eq!(ShellSandbox::pane_width(140, 92_000), 0); // Rick Astley ("do whatever")
+        assert!(ShellSandbox::pane_width(140, 92_000) > 0); // Rick Astley lives in subshell popup!
         assert!(ShellSandbox::pane_width(140, 170_000) > 0); // Code pane stays for "have you back"
         assert_eq!(ShellSandbox::pane_width(140, 207_000), 0); // Halt CRT
         assert!(ShellSandbox::pane_width(140, 18_000) > 0);
@@ -871,7 +931,7 @@ mod tests {
                 }
             }
             assert!(
-                plain.contains("jvm.java"),
+                plain.contains("exe.java"),
                 "missing code editor tab at {}x{}",
                 cols,
                 rows

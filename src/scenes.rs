@@ -22,8 +22,8 @@ use crate::song_visuals::{
 use crate::sprites::{
     draw_aperture_iris, draw_bad_apple_apple, draw_dino_once, draw_floating_window, draw_hal_eye,
     draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
-    draw_pacman_cars_once, draw_red_blue_pill, draw_rick_astley_side, draw_rm_french_pack,
-    draw_twitch_chat, draw_youtube_bar, DoomFire,
+    draw_pacman_cars_once, draw_red_blue_pill, draw_rm_french_pack, draw_twitch_chat,
+    draw_youtube_bar, DoomFire,
 };
 use crate::typography::{
     draw_exec_multilang_art_at, draw_styled_banner_at, BannerStyle,
@@ -185,10 +185,9 @@ impl SceneEngine {
         let info_y = canvas.rows.saturating_sub(4) as isize;
         let mut glitch = 0.0f32;
         let bad_apple_now = cue.scene == SceneId::ChorusOne && ms >= 67_990 && ms < 70_020;
-        let rick_1 = cue.scene == SceneId::SoloRhythmShred && ms >= 91_440 && ms < 93_520;
         let pane_w = ShellSandbox::pane_width(canvas.cols, ms);
         let min_banner_y = if pane_w > 0 {
-            if canvas.rows >= 26 { 14isize } else { 11isize }
+            (ShellSandbox::pane_height(canvas.rows) + 1) as isize
         } else {
             2isize
         };
@@ -367,9 +366,9 @@ impl SceneEngine {
                     draw_red_room_floor(canvas, t);
                     draw_simulation_cage(canvas, pane_w, t, frac(70_020, 73_530));
                 }
-                // Play-once Pac-Man running from ghost-CARS -> eats power pellet -> chases BLUE cars back!
-                if !bad_apple_now && ms >= 58_900 && ms < 65_200 {
-                    draw_pacman_cars_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(58_900, 65_200));
+                // Snappy single-pass Pac-Man chased by ghost-CARS -> pellet -> blue cars flee -> CHERRY +100!
+                if !bad_apple_now && ms >= 59_200 && ms < 63_600 {
+                    draw_pacman_cars_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(59_200, 63_600));
                 }
                 // Live scrolling Twitch chat cameo on the far right rail!
                 if !bad_apple_now && ms >= 60_000 && ms < 65_900 && canvas.cols >= 100 && canvas.rows >= 24 {
@@ -395,13 +394,8 @@ impl SceneEngine {
             }
 
             SceneId::SoloRhythmShred => {
-                if rick_1 {
-                    // Compact crisp recognizable Rick Astley portrait on right side (NO full-screen takeover!)
-                    draw_red_room_floor(canvas, t * 0.6);
-                    let rx = (canvas.cols as isize - 26).max(pane_w as isize + 4);
-                    let ry = ((canvas.rows as isize / 2) - 7).max(2);
-                    draw_rick_astley_side(canvas, rx, ry, ms);
-                } else if ms < 91_440 {
+                // Rick Astley now shines in his own dedicated iconic right-rail subshell popup!
+                if ms < 91_440 {
                     draw_osu_gameplay(canvas, ms, t, BPM);
                     draw_gender_glyph(canvas, pane_w, t, ms >= 90_650);
                 } else if ms < 95_280 {
@@ -524,13 +518,21 @@ impl SceneEngine {
                         draw_matrix_skull(canvas, (canvas.cols - 18) as isize, canvas.rows.saturating_sub(14) as isize, if (ms / 160) % 2 == 0 { Rgb::CRIMSON } else { Rgb::WHITE });
                     }
                     self.fire.render_bottom(canvas, (canvas.rows / 3).max(6));
-                    glitch = 0.58;
 
-                    for s_off in [0.0f32, 0.5] {
-                        let slash_prog = (t * 4.0 + s_off) % 1.0;
-                        let x0 = canvas.px_w as f32 * (0.1 + 0.8 * slash_prog);
-                        canvas.draw_line(x0, 0.0, canvas.px_w as f32 - x0, canvas.px_h as f32, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.5));
+                    // Extra chaotic radial shockwave & cross-slashes on every EXECUTION hit!
+                    let beat_burst = ((ms.saturating_sub(147_520)) % 923) as f32 / 923.0;
+                    if beat_burst < 0.35 {
+                        let cx_px = canvas.px_w as f32 * 0.52;
+                        let cy_px = canvas.px_h as f32 * 0.48;
+                        let rad = (beat_burst / 0.35) * (canvas.px_h as f32 * 0.55);
+                        canvas.draw_circle(cx_px, cy_px, rad, Rgb::CRIMSON.lerp(Rgb::WHITE, 1.0 - beat_burst * 2.5));
                     }
+                    for s_off in [0.0f32, 0.33, 0.66] {
+                        let slash_prog = (t * 4.8 + s_off) % 1.0;
+                        let x0 = canvas.px_w as f32 * (0.08 + 0.84 * slash_prog);
+                        canvas.draw_line(x0, 0.0, canvas.px_w as f32 - x0, canvas.px_h as f32, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.55));
+                    }
+                    glitch = 0.72;
 
                     let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
                     if ms >= 158_790 && ms < 162_230 {
@@ -587,9 +589,54 @@ impl SceneEngine {
                     // "Though you are free / I am trapped / Trapped in lo-o-ove"
                     draw_free_vs_trapped(canvas, pane_w, t, frac(187_970, 193_460), ms >= 189_260);
                 } else if ms < 205_560 {
-                    // Outro fade — cracked heart slowly splitting & flatlining
-                    draw_cracked_heart(canvas, pane_w, t, frac(193_460, 205_560), true);
+                    // Cinematic pre-end shutdown: cracked heart embers + decelerating ECG -> flatline + systemd teardown!
+                    let p = frac(193_460, 205_560);
+                    draw_cracked_heart(canvas, pane_w, t, p, true);
+
+                    // Rising glowing embers drifting away from heart
+                    for i in 0..24 {
+                        let fi = i as f32;
+                        let ex = canvas.px_w as f32 * (0.34 + 0.42 * ((fi * 0.618).fract()));
+                        let ey = (canvas.px_h as f32 * (0.72 - ((t * 0.25 + fi * 0.13).fract()) * 0.58)).clamp(4.0, canvas.px_h as f32 - 4.0);
+                        canvas.plot_glow(ex + (t * 2.0 + fi).sin() * 4.0, ey, Rgb::CRIMSON.lerp(Rgb::GOLD, (i % 3) as f32 * 0.4).scale(1.0 - p * 0.5));
+                    }
+
+                    // Decelerating ECG heartbeat trace slowing into flatline!
+                    let ecg_y = canvas.px_h as f32 * 0.78;
+                    let x0 = (pane_w as f32 * 2.0 + 12.0).min(canvas.px_w as f32 * 0.4);
+                    let x1 = canvas.px_w as f32 - 12.0;
+                    let amp = (1.0 - p * 1.15).max(0.0) * 18.0;
+                    let mut prev = (x0, ecg_y);
+                    for s in 1..=120 {
+                        let u = s as f32 / 120.0;
+                        let px = x0 + u * (x1 - x0);
+                        let ph = (u * (5.0 - p * 2.5) - t * (1.6 - p * 1.2)).rem_euclid(1.0);
+                        let spike = if ph > 0.45 && ph < 0.48 { -amp * 0.9 } else if ph >= 0.48 && ph < 0.51 { amp * 0.55 } else if ph > 0.53 && ph < 0.56 { -amp * 0.22 } else { 0.0 };
+                        let py = ecg_y + spike;
+                        canvas.draw_line(prev.0, prev.1, px, py, if p > 0.78 { Rgb::CRIMSON } else { Rgb::CYAN });
+                        prev = (px, py);
+                    }
+
+                    // Soft shutdown log lines appearing sequentially
+                    const SD: &[&str] = &[
+                        "[  OK  ] Stopped target Love.",
+                        "[  OK  ] Unmounted /home/you.",
+                        "[  OK  ] Stopped memory.service.",
+                        "[  OK  ] Reached target Final Execution.",
+                    ];
+                    let shown = ((p * 5.0).ceil() as usize).min(SD.len());
+                    for (i, ln) in SD.iter().enumerate().take(shown) {
+                        let ly = (canvas.rows as isize - 7 + i as isize).max(2);
+                        canvas.draw_text((pane_w + 4) as isize, ly, ln, if i == 3 { Rgb::CRIMSON } else { Rgb::new(140, 165, 198) }, None, i == 3);
+                    }
                 } else if ms < 206_850 {
+                    // Final shattering EXECUTION impact + radial fracture lines!
+                    for i in 0..10 {
+                        let a = i as f32 * 0.628 + t * 0.4;
+                        let cx = canvas.px_w as f32 * 0.55;
+                        let cy = canvas.px_h as f32 * 0.48;
+                        canvas.draw_line(cx, cy, cx + a.cos() * 140.0, cy + a.sin() * 100.0, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.5));
+                    }
                     draw_danmaku(canvas, t * 2.0, 20, Rgb::WHITE, Rgb::CRIMSON);
                     let end_y = ((canvas.rows / 2) as isize - 3).max(min_banner_y);
                     let end_x = stage_x_slot(canvas.cols, pane_w, 0);
@@ -608,8 +655,8 @@ impl SceneEngine {
             }
         }
 
-        // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & cameos!)
-        if !bad_apple_now && !rick_1 && !(ms >= 158_790 && ms < 162_230) && ms < 206_850 {
+        // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & Bad Apple!)
+        if !bad_apple_now && !(ms >= 158_790 && ms < 162_230) && ms < 206_850 {
             self.fluid.render_glyphs(canvas);
             draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);
             draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);

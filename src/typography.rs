@@ -18,11 +18,17 @@ pub enum BannerStyle {
     ShadeGradient,
     SparkleStars,
     BinaryFill,
+    NeonOutline,
+    PlasmaWave,
+    CrossHatch,
+    BrickWall,
+    MosaicBlock,
+    LaserScan,
 }
 
 impl BannerStyle {
     pub fn from_idx(i: usize) -> Self {
-        match i % 16 {
+        match i % 22 {
             0 => BannerStyle::BlockNeon,
             1 => BannerStyle::CyberSlant,
             2 => BannerStyle::HollowBevel,
@@ -38,7 +44,13 @@ impl BannerStyle {
             12 => BannerStyle::DiagonalHatch,
             13 => BannerStyle::ShadeGradient,
             14 => BannerStyle::SparkleStars,
-            _ => BannerStyle::BinaryFill,
+            15 => BannerStyle::BinaryFill,
+            16 => BannerStyle::NeonOutline,
+            17 => BannerStyle::PlasmaWave,
+            18 => BannerStyle::CrossHatch,
+            19 => BannerStyle::BrickWall,
+            20 => BannerStyle::MosaicBlock,
+            _ => BannerStyle::LaserScan,
         }
     }
 }
@@ -635,6 +647,12 @@ pub fn draw_styled_banner(
                             _ => '█',
                         },
                         BannerStyle::BinaryFill => if ((ci * 7 + rx * 3 + ry) ^ (glitch_shift as usize)) & 1 == 0 { '1' } else { '0' },
+                        BannerStyle::NeonOutline => if rx == 0 || rx == 4 || ry == 0 || ry == 4 { '█' } else { '░' },
+                        BannerStyle::PlasmaWave => match (ci + rx + ry + glitch_shift as usize) % 4 { 0 => '▓', 1 => '█', 2 => '▒', _ => '≈' },
+                        BannerStyle::CrossHatch => if (rx + ry) % 2 == 0 { '╳' } else { '┼' },
+                        BannerStyle::BrickWall => if ry % 2 == 0 { '▄' } else { '▀' },
+                        BannerStyle::MosaicBlock => match (ci * 3 + rx + ry * 2) % 4 { 0 => '▛', 1 => '▜', 2 => '▙', _ => '▟' },
+                        BannerStyle::LaserScan => if ry == ((glitch_shift.unsigned_abs() as usize) % 5) { '═' } else { '█' },
                         BannerStyle::PlasmaBraille | BannerStyle::HalfBlock3D => '█',
                     };
                     if x + 1 >= 0 && (x + 1) < canvas.cols as isize && y + 1 < canvas.rows as isize {
@@ -700,6 +718,12 @@ pub fn draw_styled_banner_at(
                         BannerStyle::DotMatrix => if (rx + ry) % 2 == 0 { '●' } else { '◆' },
                         BannerStyle::HatchMatrix => if ry % 2 == 0 { '▓' } else { '▒' },
                         BannerStyle::CircuitBoard => if rx == 2 { '╬' } else { '═' },
+                        BannerStyle::NeonOutline => if rx == 0 || rx == 4 || ry == 0 || ry == 4 { '█' } else { '░' },
+                        BannerStyle::PlasmaWave => match (ci + rx + ry) % 3 { 0 => '▓', 1 => '█', _ => '≈' },
+                        BannerStyle::CrossHatch => if (rx + ry) % 2 == 0 { '╳' } else { '┼' },
+                        BannerStyle::BrickWall => if ry % 2 == 0 { '▄' } else { '▀' },
+                        BannerStyle::MosaicBlock => match (ci + rx + ry) % 4 { 0 => '▛', 1 => '▜', 2 => '▙', _ => '▟' },
+                        BannerStyle::LaserScan => if ry == 2 { '═' } else { '█' },
                         _ => '█',
                     };
                     if x + 1 >= 0 && x + 1 < canvas.cols as isize && y + 1 < canvas.rows as isize {
@@ -728,23 +752,23 @@ pub fn draw_exec_multilang_art_at(
     ms: u64,
 ) {
     let variants: &[(&str, BannerStyle)] = &[
-        ("EXÉCUTION", BannerStyle::GlitchSlice),
+        ("EXÉCUTION", BannerStyle::LaserScan),
         ("EXECUTION", BannerStyle::BlockNeon),
         ("処刑", BannerStyle::HalfBlock3D),
         ("처형", BannerStyle::HatchMatrix),
         ("处决", BannerStyle::CircuitBoard),
         ("處決", BannerStyle::DotMatrix),
         ("إعدام", BannerStyle::BlockNeon),
-        ("दण्ड", BannerStyle::SparkleStars),
+        ("SIGKILL", BannerStyle::NeonOutline),
         ("קטל", BannerStyle::ShadeGradient),
-        ("ประหาร", BannerStyle::BinaryFill),
+        ("EXIT(1)", BannerStyle::PlasmaWave),
         ("КАЗНЬ", BannerStyle::CyberSlant),
         ("ΕΚΤΕΛΕΣΗ", BannerStyle::HollowBevel),
-        ("HINRICHTUNG", BannerStyle::HatchMatrix),
+        ("HINRICHTUNG", BannerStyle::CrossHatch),
         ("EJECUCIÓN", BannerStyle::PlasmaBraille),
-        ("ESECUZIONE", BannerStyle::AsciiClassic),
+        ("ESECUZIONE", BannerStyle::MosaicBlock),
         ("EXECUÇÃO", BannerStyle::DoubleStroke),
-        ("AVRÄTTNING", BannerStyle::WaveSine),
+        ("AVRÄTTNING", BannerStyle::BrickWall),
         ("EGZEKUCJA", BannerStyle::DiagonalHatch),
         ("İDAM", BannerStyle::HalfBlock3D),
         ("TELOITUS", BannerStyle::DotMatrix),
@@ -753,11 +777,11 @@ pub fn draw_exec_multilang_art_at(
         ("SUPPLICIUM", BannerStyle::ShadeGradient),
         ("EKZEKUTO", BannerStyle::BinaryFill),
         ("AFTAKA", BannerStyle::CyberSlant),
-        ("KILL -9 1", BannerStyle::HalfBlock3D),
-        ("RM -RF /*", BannerStyle::GlitchSlice),
-        ("0xDEADBEEF", BannerStyle::CircuitBoard),
-        ("01000101", BannerStyle::BinaryFill),
-        ("HALT", BannerStyle::AsciiClassic),
+        ("KILL -9 1", BannerStyle::NeonOutline),
+        ("RM -FR /*", BannerStyle::GlitchSlice),
+        ("0xDEADBEEF", BannerStyle::PlasmaWave),
+        ("VERDICT", BannerStyle::CrossHatch),
+        ("HALT", BannerStyle::LaserScan),
     ];
 
     let (word, style) = variants[variant_idx % variants.len()];

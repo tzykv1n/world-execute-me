@@ -792,61 +792,110 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     canvas.draw_text(hud_x + 7, hud_y, if acc >= 99.4 { "SS" } else { " S" }, Rgb::GOLD, None, true);
 
     // -------------------------------------------------------------------------
-    // FALLING FLASHING PIANO-TILE LYRICS (Middle -> Bottom Receptor ONLY!)
+    // 4K OSU!MANIA FALLING PIANO-TILE HIGHWAY (cleanly framed, hold tails, hit beams, beat grid!)
     // -------------------------------------------------------------------------
-    if canvas.rows >= 14 && canvas.cols >= 48 {
+    if canvas.rows >= 14 && canvas.cols >= 52 {
         let num_lanes = 4usize;
-        let lane_w = 11usize.min((canvas.cols - 8) / num_lanes);
+        let lane_w = 12usize.min((canvas.cols.saturating_sub(14)) / num_lanes);
         let total_lane_w = lane_w * num_lanes + (num_lanes - 1);
-        let board_x0 = (canvas.cols - total_lane_w) / 2;
+        let board_x0 = ((canvas.cols as f32 * 0.56) as usize)
+            .saturating_sub(total_lane_w / 2)
+            .clamp(2, canvas.cols.saturating_sub(total_lane_w + 1));
         let mid_y = (canvas.rows / 2).saturating_sub(1);
         let receptor_y = canvas.rows.saturating_sub(2);
-        let travel_rows = receptor_y.saturating_sub(mid_y).max(3) as f32;
+        let travel_rows = receptor_y.saturating_sub(mid_y).max(4) as f32;
+        let highway_bg = Rgb::new(4, 6, 13);
 
-        // Draw subtle vertical lane guides
-        for l in 0..=num_lanes {
-            let rx = board_x0 + l * (lane_w + 1);
-            if rx > 0 && rx <= canvas.cols {
-                let gx = rx.saturating_sub(1);
-                for y in mid_y..receptor_y {
-                    canvas.put_char(gx, y, '│', Rgb::new(42, 58, 92), Some(Rgb::new(4, 6, 14)), false);
+        // Dark translucent highway backdrop + crisp outer border
+        for y in mid_y..=receptor_y {
+            for x in board_x0..board_x0 + total_lane_w {
+                canvas.put_char(x, y, ' ', Rgb::WHITE, Some(highway_bg), false);
+            }
+            if board_x0 > 0 {
+                canvas.put_char(board_x0 - 1, y, '┃', Rgb::CYAN.scale(0.65), Some(highway_bg), true);
+            }
+            if board_x0 + total_lane_w < canvas.cols {
+                canvas.put_char(board_x0 + total_lane_w, y, '┃', Rgb::CYAN.scale(0.65), Some(highway_bg), true);
+            }
+        }
+
+        // 130 BPM scrolling horizontal measure lines
+        let beat_ms = 60_000.0 / bpm.max(60.0);
+        let lead_ms = 1_350.0f32;
+        let phase = (ms as f32 % beat_ms) / beat_ms;
+        for b in 0..4 {
+            let line_frac = (phase * 0.25 + b as f32 * 0.25).clamp(0.0, 1.0);
+            let gy = (mid_y as f32 + line_frac * travel_rows) as usize;
+            if gy >= mid_y && gy < receptor_y {
+                for x in board_x0..board_x0 + total_lane_w {
+                    canvas.put_char(x, gy, '┄', Rgb::new(34, 48, 76), Some(highway_bg), false);
                 }
             }
         }
 
-        let lead_ms = 1_350.0f32;
-        let slots = words_in_window(ms.saturating_sub(220), ms + lead_ms as u64);
+        // Crisp vertical lane dividers
+        for l in 1..num_lanes {
+            let gx = board_x0 + l * (lane_w + 1) - 1;
+            for y in mid_y..receptor_y {
+                canvas.put_char(gx, y, '│', Rgb::new(42, 60, 96), Some(highway_bg), false);
+            }
+        }
+
+        let slots = words_in_window(ms.saturating_sub(240), ms + lead_ms as u64);
         let mut lane_flash = [false; 4];
 
         for (_cue, slot) in slots {
             let lane = ((slot.start_ms / 190) as usize) % num_lanes;
             let lx = board_x0 + lane * (lane_w + 1);
             let dt_to_hit = slot.start_ms as f32 - ms as f32;
-            let frac = (1.0 - (dt_to_hit / lead_ms)).clamp(0.0, 1.05);
+            let frac = (1.0 - (dt_to_hit / lead_ms)).clamp(0.0, 1.04);
             let tile_y = (mid_y as f32 + frac * travel_rows).round() as isize;
-            let hitting = dt_to_hit <= 90.0 && dt_to_hit >= -190.0;
+            let hitting = dt_to_hit <= 85.0 && dt_to_hit >= -190.0;
             if hitting {
                 lane_flash[lane] = true;
             }
 
             let lane_col = match lane {
                 0 => Rgb::CYAN,
-                1 => Rgb::WHITE,
+                1 => Rgb::new(190, 120, 255),
                 2 => Rgb::GOLD,
                 _ => Rgb::CRIMSON,
             };
+
+            // Glowing vertical impact beam shooting up the lane when hit!
+            if hitting {
+                for by in mid_y..receptor_y {
+                    let fade = (by - mid_y) as f32 / travel_rows.max(1.0);
+                    let beam_col = lane_col.scale(0.18 + 0.35 * fade);
+                    for bx in 0..lane_w {
+                        canvas.put_char(lx + bx, by, '▒', beam_col, Some(highway_bg), false);
+                    }
+                }
+            }
+
+            // Long-note hold tail for emphasized words (`slot.emph`)!
+            if slot.emph {
+                let tail_rows = ((slot.end_ms.saturating_sub(slot.start_ms)) as f32 / 140.0).clamp(1.0, 4.0) as isize;
+                for tr in 1..=tail_rows {
+                    let ty = tile_y - tr;
+                    if ty >= mid_y as isize && ty < receptor_y as isize {
+                        let pad = lane_w.saturating_sub(4) / 2;
+                        let tail = format!("{}████{}", " ".repeat(pad), " ".repeat(lane_w.saturating_sub(4 + pad)));
+                        canvas.draw_text(lx as isize, ty, &tail, lane_col.scale(0.65), Some(highway_bg), false);
+                    }
+                }
+            }
+
             let tile_bg = if hitting {
-                if (ms / 60) % 2 == 0 { Rgb::WHITE } else { lane_col }
+                if (ms / 55) % 2 == 0 { Rgb::WHITE } else { lane_col }
             } else {
-                lane_col.scale(0.32)
+                lane_col.scale(0.45)
             };
             let tile_fg = if hitting { Rgb::new(4, 6, 12) } else { Rgb::WHITE };
 
-            // Format word centered inside a solid piano key tile
             let mut label: String = slot.text.chars().take(lane_w).collect();
             while label.chars().count() < lane_w {
-                let pad_left = (lane_w - label.chars().count()) % 2 == 0;
-                if pad_left {
+                if (lane_w - label.chars().count()) % 2 == 0 {
                     label.insert(0, ' ');
                 } else {
                     label.push(' ');
@@ -855,14 +904,20 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
             if tile_y >= mid_y as isize && tile_y <= receptor_y as isize {
                 canvas.draw_text(lx as isize, tile_y, &label, tile_fg, Some(tile_bg), true);
             }
-            // Add trailing tail glow one row above hitting tile
-            if hitting && tile_y - 1 >= mid_y as isize {
-                let flash_bar = "▀".repeat(lane_w);
-                canvas.draw_text(lx as isize, tile_y - 1, &flash_bar, lane_col, None, true);
-            }
         }
 
-        // Draw flashing piano key receptors at receptor_y (bottom above glitch bar)
+        // Judgment banner floating cleanly above highway when a key triggers!
+        if lane_flash.iter().any(|&f| f) {
+            let (j_txt, j_col) = match (ms / 240) % 3 {
+                0 => ("MARVELOUS", Rgb::GOLD),
+                1 => ("PERFECT", Rgb::CYAN),
+                _ => ("GREAT", Rgb::MATRIX_GREEN),
+            };
+            let jx = board_x0 + total_lane_w / 2;
+            canvas.draw_text(jx as isize - j_txt.len() as isize / 2, mid_y.saturating_sub(1) as isize, j_txt, j_col, None, true);
+        }
+
+        // Flashing piano key receptors
         for lane in 0..num_lanes {
             let lx = board_x0 + lane * (lane_w + 1);
             let flash = lane_flash[lane];
@@ -880,14 +935,14 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
                 2 => "[ J ]",
                 _ => "[ K ]",
             };
-            let mut box_s = "═".repeat(lane_w);
-            if lane_w >= 5 && !flash {
+            let box_s = if flash {
+                "▀".repeat(lane_w)
+            } else if lane_w >= 5 {
                 let pad = (lane_w - 5) / 2;
-                box_s = format!("{}{}{}", "─".repeat(pad), key_label, "─".repeat(lane_w - 5 - pad));
-            } else if flash {
-                let pad = (lane_w.saturating_sub(3)) / 2;
-                box_s = format!("{}300{}", "█".repeat(pad), "█".repeat(lane_w.saturating_sub(3 + pad)));
-            }
+                format!("{}{}{}", "═".repeat(pad), key_label, "═".repeat(lane_w - 5 - pad))
+            } else {
+                "═".repeat(lane_w)
+            };
             canvas.draw_text(lx as isize, receptor_y as isize, &box_s, rec_fg, Some(rec_bg), flash);
         }
     }

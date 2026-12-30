@@ -22,9 +22,9 @@ use crate::math_art::{
 };
 use crate::sprites::{
     draw_amiga_boing, draw_among_us, draw_bad_apple_apple, draw_bongo_cat, draw_hal_eye,
-    draw_hornet_mask, draw_matrix_skull, draw_maxwell_spin, draw_nixie_tube, draw_nyan_rainbow,
-    draw_pacman_chase, draw_red_blue_pill, draw_rick_astley, draw_soul_heart, draw_tetris_mini,
-    DoomFire,
+    draw_hornet_moving, draw_matrix_skull, draw_maxwell_spin, draw_nixie_tube, draw_nyan_rainbow,
+    draw_pacman_chase, draw_red_blue_pill, draw_rick_astley_popup, draw_soul_heart,
+    draw_tetris_mini, DoomFire,
 };
 use crate::theme::detect_hypr_lua;
 use crate::typography::{draw_exec_multilang_art, draw_styled_banner, BannerStyle};
@@ -64,12 +64,10 @@ const POPUP_CUES: &[PopupCue] = &[
     PopupCue { id: 12, open_ms: 40_300, close_ms: 43_900, kind: "hopf", fx: 0.80, fy: 0.02, w: 285, h: 205, seed: 12 },
     // Polarity / Time Travel
     PopupCue { id: 13, open_ms: 43_940, close_ms: 49_800, kind: "emwave", fx: 0.79, fy: 0.02, w: 350, h: 175, seed: 13 },
-    PopupCue { id: 14, open_ms: 47_200, close_ms: 50_600, kind: "nyan", fx: 0.79, fy: 0.76, w: 360, h: 155, seed: 14 },
     PopupCue { id: 15, open_ms: 50_850, close_ms: 54_700, kind: "div_ad", fx: 0.01, fy: 0.76, w: 310, h: 145, seed: 15 },
     PopupCue { id: 16, open_ms: 51_250, close_ms: 54_700, kind: "div_bc", fx: 0.80, fy: 0.76, w: 310, h: 145, seed: 16 },
     PopupCue { id: 17, open_ms: 54_950, close_ms: 58_400, kind: "trefoil", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 17 },
-    // Chorus 1 + Bad Apple!!
-    PopupCue { id: 18, open_ms: 58_700, close_ms: 65_600, kind: "pacman", fx: 0.01, fy: 0.76, w: 350, h: 150, seed: 18 },
+    // Chorus 1 + Bad Apple!! (no duplicate pacman!)
     PopupCue { id: 19, open_ms: 60_500, close_ms: 65_600, kind: "clifford", fx: 0.80, fy: 0.04, w: 285, h: 205, seed: 19 },
     PopupCue { id: 20, open_ms: 67_900, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.02, w: 290, h: 210, seed: 20 },
     PopupCue { id: 21, open_ms: 67_960, close_ms: 70_020, kind: "badapple", fx: 0.81, fy: 0.72, w: 290, h: 210, seed: 21 },
@@ -78,18 +76,14 @@ const POPUP_CUES: &[PopupCue] = &[
     // Taxonomy
     PopupCue { id: 24, open_ms: 73_430, close_ms: 80_400, kind: "fern", fx: 0.80, fy: 0.70, w: 275, h: 220, seed: 24 },
     PopupCue { id: 25, open_ms: 80_830, close_ms: 84_500, kind: "maxwell", fx: 0.80, fy: 0.72, w: 280, h: 190, seed: 25 },
-    PopupCue { id: 26, open_ms: 81_200, close_ms: 84_500, kind: "cat", fx: 0.01, fy: 0.72, w: 280, h: 190, seed: 26 },
     PopupCue { id: 27, open_ms: 84_500, close_ms: 88_100, kind: "poincare", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 27 },
     // Solo (Rick Astley stage at 91_440..93_520 stays 100% popup-free!)
     PopupCue { id: 28, open_ms: 88_240, close_ms: 91_200, kind: "tetris", fx: 0.01, fy: 0.64, w: 260, h: 250, seed: 28 },
     PopupCue { id: 29, open_ms: 88_500, close_ms: 91_200, kind: "bongo", fx: 0.80, fy: 0.70, w: 280, h: 185, seed: 29 },
-    PopupCue { id: 30, open_ms: 95_300, close_ms: 102_500, kind: "amiga", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 30 },
+    PopupCue { id: 30, open_ms: 91_350, close_ms: 95_200, kind: "rick", fx: 0.77, fy: 0.22, w: 380, h: 350, seed: 30 },
     PopupCue { id: 31, open_ms: 96_000, close_ms: 102_500, kind: "bongo", fx: 0.80, fy: 0.72, w: 270, h: 180, seed: 31 },
-    // Vibration
-    PopupCue { id: 32, open_ms: 102_930, close_ms: 110_000, kind: "phyllotaxis", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 32 },
-    PopupCue { id: 33, open_ms: 103_400, close_ms: 110_000, kind: "harmonograph", fx: 0.01, fy: 0.68, w: 285, h: 215, seed: 33 },
-    // You have left
-    PopupCue { id: 34, open_ms: 110_300, close_ms: 117_600, kind: "void", fx: 0.80, fy: 0.70, w: 285, h: 205, seed: 34 },
+    // You have left -> moving Hornet / Silksong Void!
+    PopupCue { id: 34, open_ms: 110_300, close_ms: 117_600, kind: "void", fx: 0.79, fy: 0.60, w: 320, h: 240, seed: 34 },
     // Illegal Arguments / BSOD perimeter swarm (NO overlap on center crown or top-left code!)
     PopupCue { id: 35, open_ms: 125_200, close_ms: 133_600, kind: "bsod", fx: 0.79, fy: 0.02, w: 380, h: 190, seed: 35 },
     PopupCue { id: 36, open_ms: 126_200, close_ms: 133_200, kind: "lsblk", fx: 0.79, fy: 0.34, w: 370, h: 180, seed: 36 },
@@ -341,27 +335,12 @@ impl PopupDirector {
         let y = ((cue.fy * self.mon_h as f32).round() as u32).min(max_y);
 
         if self.hypr_lua {
-            // Register per-class rule SYNCHRONOUSLY before launch so Hyprland ALWAYS places on edge!
-            let rule_lua = format!(
-                "hl.window_rule({{ name = \"wem-r-{}\", match = {{ class = \"^{}$\" }}, float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
-                cue.id, cls, x, y, w, h,
+            let combined_lua = format!(
+                "hl.window_rule({{ name = \"wem-r-{}\", match = {{ class = \"^{}$\" }}, float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }}); hl.exec_cmd({}, {{ float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
+                cue.id, cls, x, y, w, h, lua_quote(&full_cmd), x, y, w, h,
             );
             let _ = Command::new("hyprctl")
-                .args(["eval", &rule_lua])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-            let lua = format!(
-                "hl.exec_cmd({}, {{ float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
-                lua_quote(&full_cmd),
-                x,
-                y,
-                w,
-                h,
-            );
-            let _ = Command::new("hyprctl")
-                .args(["eval", &lua])
+                .args(["eval", &combined_lua])
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -596,10 +575,7 @@ pub fn run_popup(
                     draw_red_blue_pill(&mut canvas, (cols / 2) as isize, (rows / 2) as isize, t);
                 }
                 "rick" => {
-                    canvas.clear(Rgb::new(5, 7, 14));
-                    let ox = (cols as isize - 16) / 2;
-                    let oy = (rows as isize - 8) / 2;
-                    draw_rick_astley(&mut canvas, ox, oy, elapsed_ms);
+                    draw_rick_astley_popup(&mut canvas, elapsed_ms);
                 }
                 "amiga" => {
                     canvas.clear(Rgb::new(6, 6, 14));
@@ -610,8 +586,8 @@ pub fn run_popup(
                     draw_phyllotaxis(&mut canvas, t * 1.2, Rgb::CYAN, Rgb::GOLD);
                 }
                 "void" => {
-                    canvas.clear(Rgb::new(2, 2, 6));
-                    draw_hornet_mask(&mut canvas, (cols as isize - 16) / 2, (rows as isize - 6) / 2);
+                    canvas.clear(Rgb::new(3, 2, 8));
+                    draw_hornet_moving(&mut canvas, t);
                 }
                 "bsod" => {
                     canvas.clear(Rgb::new(0, 28, 148));

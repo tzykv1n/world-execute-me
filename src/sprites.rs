@@ -48,6 +48,7 @@ pub fn draw_halfblock_sprite<F>(
 }
 
 /// 4-frame Smooth Dancing Rick Astley half-block pixel sprite (pure dance, zero lyrics/captions!)
+#[allow(dead_code)]
 pub fn draw_rick_astley(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
     const RICK_FRAMES: &[&[&str]] = &[
         // Frame 0: arms out left, hip right
@@ -143,10 +144,8 @@ pub fn draw_rick_astley(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
     });
 }
 
-/// BIG crisp 2x-scaled Rick Astley on a clean spotlight stage (zero text, zero clutter, unmistakable!)
-#[allow(dead_code)]
-pub fn draw_rick_astley_large(canvas: &mut Canvas, ms: u64) {
-    // Clean spotlight warm stage backdrop (brick/curtain bars reminiscent of the iconic video!)
+/// Crisp iconic Rick Astley subshell renderer (warm spotlight curtains + pompadour + coat + tie + mic sway!)
+pub fn draw_rick_astley_popup(canvas: &mut Canvas, ms: u64) {
     let cols = canvas.cols;
     let rows = canvas.rows;
     let cx_f = cols as f32 * 0.5;
@@ -154,129 +153,54 @@ pub fn draw_rick_astley_large(canvas: &mut Canvas, ms: u64) {
         let fy = y as f32 / rows.max(1) as f32;
         for x in 0..cols {
             let fx = (x as f32 - cx_f) / (cols.max(1) as f32 * 0.45);
-            let spot = (1.0 - (fx * fx * 0.9 + (fy - 0.52) * (fy - 0.52) * 0.7)).clamp(0.0, 1.0);
-            let curtain = if (x % 6) < 2 { 0.85 } else { 1.0 };
-            let r = (20.0 + spot * 62.0 * curtain) as u8;
-            let g = (14.0 + spot * 44.0 * curtain) as u8;
-            let b = (18.0 + spot * 36.0 * curtain) as u8;
-            canvas.set_bg(x, y, Rgb::new(r, g, b));
+            let spot = (1.0 - (fx * fx * 0.8 + (fy - 0.5) * (fy - 0.5) * 0.6)).clamp(0.0, 1.0);
+            let curtain = if (x % 4) < 2 { 0.82 } else { 1.0 };
+            canvas.set_bg(
+                x,
+                y,
+                Rgb::new(
+                    (22.0 + spot * 68.0 * curtain) as u8,
+                    (14.0 + spot * 42.0 * curtain) as u8,
+                    (20.0 + spot * 36.0 * curtain) as u8,
+                ),
+            );
         }
     }
+    let ox = (cols as isize - 23) / 2;
+    let oy = (rows as isize - 15) / 2;
+    draw_rick_astley_side(canvas, ox, oy, ms);
+}
 
-    const BIG_RICK: &[&[&str]] = &[
-        &[
-            ".....OOOOOO.....",
-            "....OOOOOOOO....",
-            "....OSSSSSSO....",
-            "....OSESESSO....",
-            ".....SSMMSS.....",
-            "...BBBBBBBBBB...",
-            ".BB.BWWWWWBB.BB.",
-            "S...BWWWRWWB...S",
-            "....BBBBBBBB....",
-            "....BBBBBBBB....",
-            ".....DDDDDD.....",
-            ".....DD..DD.....",
-            "....DD....DD....",
-            "....DD....DD....",
-            "...KK......KK...",
-            "................",
-        ],
-        &[
-            "................",
-            ".....OOOOOO.....",
-            "....OOOOOOOO....",
-            "....OSSSSSSO....",
-            "....OSESESSO....",
-            ".....SSMMSS.....",
-            "..BBBBBBBBBBBB..",
-            ".S.BBWWWWWWBB.S.",
-            "...BBWWWRWWBB...",
-            "....BBBBBBBB....",
-            "....DDDDDDDD....",
-            ".....DD..DD.....",
-            ".....DD..DD.....",
-            ".....DD..DD.....",
-            "....KKK..KKK....",
-            "................",
-        ],
-        &[
-            "......OOOOOO....",
-            ".....OOOOOOOO...",
-            ".....OSSSSSSO...",
-            ".....OSESESSO...",
-            "......SSMMSS....",
-            "...BBBBBBBBBB...",
-            ".BB.BBWWWWW.BB..",
-            ".S..BWWWRWWB...S",
-            "....BBBBBBBB....",
-            "....BBBBBBBB....",
-            "....DDDDDD......",
-            "....DD..DD......",
-            "...DD....DD.....",
-            "...DD....DD.....",
-            "..KK......KK....",
-            "................",
-        ],
-        &[
-            "................",
-            "....OOOOOO..M...",
-            "...OOOOOOOO.G...",
-            "...OSSSSSSO.G...",
-            "...OSESESSO.G...",
-            "....SSMMSS..G...",
-            "..BBBBBBBBBSG...",
-            ".S.BBWWWWWWBG...",
-            "...BBWWWRWWBG...",
-            "....BBBBBBBBG...",
-            "....DDDDDDDDG...",
-            ".....DD..DD.G...",
-            ".....DD..DD.G...",
-            "....DD...DD.G...",
-            "...KKK...KKKG...",
-            "................",
-        ],
-    ];
-    let frame = BIG_RICK[((ms / 180) as usize) % BIG_RICK.len()];
-    let pal = |c: char| -> Option<Rgb> {
-        match c {
-            'O' => Some(Rgb::new(242, 126, 40)),
-            'S' => Some(Rgb::new(252, 212, 178)),
-            'E' => Some(Rgb::new(28, 22, 34)),
-            'M' => Some(Rgb::new(218, 92, 90)),
-            'B' => Some(Rgb::new(42, 54, 88)),
-            'W' => Some(Rgb::new(244, 248, 255)),
-            'R' => Some(Rgb::new(210, 38, 62)),
-            'D' => Some(Rgb::new(48, 58, 92)),
-            'K' => Some(Rgb::new(16, 16, 22)),
-            'G' => Some(Rgb::new(192, 202, 224)),
-            _ => None,
-        }
-    };
-    let scale = if rows >= 38 && cols >= 76 { 2isize } else { 1isize };
-    let sw = 16 * scale * 2;
-    let sh = 16 * scale;
-    let ox = ((cols as isize - sw) / 2).max(1);
-    let oy = ((rows as isize - sh) / 2).max(1);
-
-    for (ry, row) in frame.iter().enumerate() {
-        for (rx, ch) in row.chars().enumerate() {
-            if let Some(col) = pal(ch) {
-                for dy in 0..scale {
-                    let cy = oy + ry as isize * scale + dy;
-                    if cy < 0 || cy as usize >= rows {
-                        continue;
-                    }
-                    for dx in 0..(scale * 2) {
-                        let cx = ox + rx as isize * (scale * 2) + dx;
-                        if cx >= 0 && (cx as usize) < cols {
-                            canvas.put_char(cx as usize, cy as usize, '█', col, None, false);
-                        }
-                    }
-                }
-            }
-        }
+/// Animated gliding Hornet (Hollow Knight / Silksong) with billowing crimson cloak & glowing silk needle slash!
+pub fn draw_hornet_moving(canvas: &mut Canvas, t: f32) {
+    let pw = canvas.px_w as f32;
+    let ph = canvas.px_h as f32;
+    // Silk threads streaking diagonally across dark void
+    for i in 0..4 {
+        let phase = (t * 1.4 + i as f32 * 0.25).fract();
+        let x0 = phase * pw;
+        let y0 = 0.0;
+        let x1 = (phase - 0.32) * pw;
+        let y1 = ph;
+        canvas.draw_line(x0, y0, x1, y1, Rgb::WHITE.scale(0.55 * (1.0 - phase * 0.4)));
     }
+    // Gliding leaping arc
+    let cols = canvas.cols as f32;
+    let rows = canvas.rows as f32;
+    let gx = ((t * 0.75).sin() * 0.5 + 0.5) * (cols - 18.0).max(2.0);
+    let gy = ((t * 2.1).sin().abs()) * (rows - 9.0).max(2.0) * 0.65 + 1.0;
+    let ox = gx as isize;
+    let oy = gy as isize;
+
+    // Gleaming needle lance sweeping ahead
+    let nx0 = (ox as f32 + 8.0) * 2.0;
+    let ny0 = (oy as f32 + 4.0) * 4.0;
+    let ang = -0.35 + (t * 5.0).sin() * 0.28;
+    let len = (pw * 0.32).max(16.0);
+    canvas.draw_line(nx0, ny0, nx0 + ang.cos() * len, ny0 + ang.sin() * len, Rgb::WHITE);
+    canvas.draw_line(nx0, ny0 + 1.0, nx0 + ang.cos() * len, ny0 + ang.sin() * len + 1.0, Rgb::CYAN.scale(0.7));
+
+    draw_hornet_mask(canvas, ox, oy);
 }
 
 /// Compact crisp ASCII/Unicode portrait silhouette of Rick Astley (no full-screen takeover!)
@@ -542,9 +466,9 @@ pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
     let right_x = canvas.cols as f32 - 14.0;
     let pellet_x = (right_x - 3.0) as isize;
 
-    if prog < 0.48 {
+    if prog < 0.44 {
         // Phase 1: Pac-Man runs LEFT -> RIGHT fleeing two chasing ghost-cars!
-        let u = prog / 0.48;
+        let u = prog / 0.44;
         let px = (-10.0 + u * (right_x + 10.0)) as isize;
         // Pellets + giant flashing power pellet on right
         for tx in (4..canvas.cols.saturating_sub(14)).step_by(5) {
@@ -573,9 +497,9 @@ pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
             'K' => Some(Rgb::new(35, 38, 48)),
             _ => None,
         });
-    } else {
+    } else if prog < 0.80 {
         // Phase 2: Roles REVERSE! Both cars turn frightened flashing BLUE fleeing LEFT as Pac-Man chases!
-        let u = (prog - 0.48) / 0.52;
+        let u = (prog - 0.44) / 0.36;
         let cx = (right_x - u * (right_x + 36.0)) as isize;
         let flash_white = ((prog * 24.0) as usize) % 2 == 0 && u > 0.65;
         let blue_body = if flash_white { Rgb::WHITE } else { Rgb::new(40, 105, 255) };
@@ -599,6 +523,35 @@ pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
             'Y' => Some(Rgb::GOLD),
             _ => None,
         });
+    } else {
+        // Phase 3: Iconic bright red pixel CHERRY pops in -> Pac-Man eats it -> `+100`!
+        const CHERRY: &[&str] = &[
+            "....GGGG..",
+            "...G...GG.",
+            "..G.....G.",
+            ".RRR...RRR",
+            "RRWRR.RRWR",
+            "RRRRR.RRRR",
+            ".RRR...RRR",
+            "..........",
+        ];
+        let u = (prog - 0.80) / 0.20;
+        let cherry_x = (canvas.cols as f32 * 0.54) as isize;
+        let px = ((canvas.cols as f32 * 0.25) + u * (canvas.cols as f32 * 0.34)) as isize;
+        if u < 0.72 {
+            draw_halfblock_sprite(canvas, cherry_x, oy, CHERRY, |c| match c {
+                'G' => Some(Rgb::MATRIX_GREEN),
+                'R' => Some(Rgb::CRIMSON),
+                'W' => Some(Rgb::WHITE),
+                _ => None,
+            });
+            draw_halfblock_sprite(canvas, px, oy, if mouth { PAC_R } else { PAC_SHUT }, |c| match c {
+                'Y' => Some(Rgb::GOLD),
+                _ => None,
+            });
+        } else {
+            canvas.draw_text(cherry_x + 2, oy + 1, "+100", Rgb::CYAN, None, true);
+        }
     }
 }
 

@@ -17,6 +17,7 @@ pub struct ThemeDirector {
     has_hyprland: bool,
     has_noctalia: bool,
     hypr_lua: bool,
+    #[allow(dead_code)]
     has_notify: bool,
     last_term_bg: &'static str,
     last_term_fg: &'static str,
@@ -32,6 +33,7 @@ pub struct ThemeDirector {
 }
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct NotifCue {
     ms: u64,
     urgency: &'static str,
@@ -486,6 +488,7 @@ impl ThemeDirector {
         }
     }
 
+    #[allow(dead_code)]
     fn send_toast(&self, urgency: &str, title: &str, body: &str) {
         if self.has_dms {
             let dms_level = match urgency {
@@ -643,37 +646,8 @@ impl ThemeDirector {
                 spawn_quiet("noctalia", &["msg", "notification-clear-active"]);
             }
         }
-        for (idx, nc) in NOTIF_CUES.iter().enumerate() {
-            if !self.notif_triggered[idx] && ms >= nc.ms {
-                self.notif_triggered[idx] = true;
-                // Skip stale cues if user jumped far ahead with --scene
-                if ms > nc.ms + 1_800 {
-                    continue;
-                }
-                if nc.clear_first && self.has_noctalia {
-                    spawn_quiet("noctalia", &["msg", "notification-clear-active"]);
-                }
-                if self.has_noctalia {
-                    spawn_quiet("noctalia", &["msg", "notification-show", nc.title, nc.body]);
-                } else if self.has_notify {
-                    spawn_quiet(
-                        "notify-send",
-                        &[
-                            "-a",
-                            nc.app,
-                            "-u",
-                            nc.urgency,
-                            "-t",
-                            nc.timeout_ms,
-                            nc.title,
-                            nc.body,
-                        ],
-                    );
-                } else {
-                    self.send_toast(nc.urgency, nc.title, nc.body);
-                }
-            }
-        }
+        // Custom-styled, frame-exact, MP4-recorded notification pills are rendered by `src/notif_ui.rs`
+        // (zero duplicate OS notification spam; desktop theme/border/wallpaper/OSD chaos runs above!).
     }
 }
 
