@@ -104,7 +104,9 @@ fn auto_discover_audio() -> Option<PathBuf> {
     let candidates = [
         "world.execute(me).mp3",
         "world.execute(me).flac",
+        "world.execute(me).opus",
         "world.execute(me).ogg",
+        "world.execute(me).m4a",
         "world.execute(me).wav",
         "world-execute-me.mp3",
     ];
@@ -115,11 +117,36 @@ fn auto_discover_audio() -> Option<PathBuf> {
         }
     }
     if let Ok(home) = std::env::var("HOME") {
-        let dir = PathBuf::from(home).join(".local/share/world-execute-me");
+        let home_p = PathBuf::from(home);
+        let share_dir = home_p.join(".local/share/world-execute-me");
         for name in candidates {
-            let p = dir.join(name);
+            let p = share_dir.join(name);
             if p.exists() {
                 return Some(p);
+            }
+        }
+        // Scan ~/.local/share/world-execute-me, ~/Music, and ~/Downloads for any *world*execute* audio
+        for dir in [share_dir, home_p.join("Music"), home_p.join("Downloads")] {
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if let (Some(name), Some(ext)) = (
+                        path.file_name().and_then(|s| s.to_str()),
+                        path.extension().and_then(|s| s.to_str()),
+                    ) {
+                        let lower = name.to_ascii_lowercase();
+                        let ext_l = ext.to_ascii_lowercase();
+                        if lower.contains("world")
+                            && lower.contains("execute")
+                            && matches!(
+                                ext_l.as_str(),
+                                "mp3" | "flac" | "ogg" | "opus" | "m4a" | "wav" | "webm" | "mp4"
+                            )
+                        {
+                            return Some(path);
+                        }
+                    }
+                }
             }
         }
     }

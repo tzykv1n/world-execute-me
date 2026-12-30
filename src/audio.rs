@@ -24,6 +24,7 @@ pub struct AudioController {
     #[cfg(feature = "audio-native")]
     sink: Option<rodio::Sink>,
     ext_child: Option<Child>,
+    dec_child: Option<Child>,
     synth_thread: Option<thread::JoinHandle<()>>,
 }
 
@@ -37,8 +38,27 @@ impl AudioController {
         let has_seek = Arc::new(AtomicBool::new(start_ms > 0));
         let stop_flag = Arc::new(AtomicBool::new(false));
 
-        // 1. User-supplied audio file (rodio -> ffplay fallback)
+        // 1. User-supplied audio file (prefer ffmpeg -> pw-play/paplay on PipeWire for universal format & PipeWire support, then rodio, then ffplay)
         if let Some(path) = audio_path {
+            if !start_muted {
+                if let Some((dec_child, play_child)) = spawn_ffmpeg_pipe_player(path, start_ms) {
+                    return Self {
+                        clock_ms,
+                        dsp_ms,
+                        seek_req_ms,
+                        has_seek,
+                        stop_flag,
+                        using_pipe_synth: false,
+                        #[cfg(feature = "audio-native")]
+                        _stream: None,
+                        #[cfg(feature = "audio-native")]
+                        sink: None,
+                        ext_child: Some(play_child),
+                        dec_child: Some(dec_child),
+                        synth_thread: None,
+                    };
+                }
+            }
             #[cfg(feature = "audio-native")]
             if let Ok((stream, handle)) = rodio::OutputStream::try_default() {
                 if let Ok(sink) = rodio::Sink::try_new(&handle) {
@@ -62,6 +82,7 @@ impl AudioController {
                                 _stream: Some(stream),
                                 sink: Some(sink),
                                 ext_child: None,
+                                dec_child: None,
                                 synth_thread: None,
                             };
                         }
@@ -88,6 +109,7 @@ impl AudioController {
                     #[cfg(feature = "audio-native")]
                     sink: None,
                     ext_child: Some(child),
+                    dec_child: None,
                     synth_thread: None,
                 };
             }
@@ -115,6 +137,7 @@ impl AudioController {
                 #[cfg(feature = "audio-native")]
                 sink: None,
                 ext_child: None,
+                dec_child: None,
                 synth_thread: Some(handle),
             };
         }
@@ -137,6 +160,7 @@ impl AudioController {
                     _stream: Some(stream),
                     sink: Some(sink),
                     ext_child: None,
+                    dec_child: None,
                     synth_thread: None,
                 };
             }
@@ -154,6 +178,7 @@ impl AudioController {
             #[cfg(feature = "audio-native")]
             sink: None,
             ext_child: None,
+            dec_child: None,
             synth_thread: None,
         }
     }
@@ -181,6 +206,10 @@ impl AudioController {
 impl Drop for AudioController {
     fn drop(&mut self) {
         self.stop_flag.store(true, Ordering::Relaxed);
+        if let Some(ref mut c) = self.dec_child {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
         if let Some(ref mut c) = self.ext_child {
             let _ = c.kill();
             let _ = c.wait();
@@ -193,6 +222,52 @@ impl Drop for AudioController {
             s.stop();
         }
     }
+}
+
+fn spawn_ffmpeg_pipe_player(path: &Path, start_ms: u64) -> Option<(Child, Child)> {
+    let candidates: &[(&str, &[&str])] = &[
+        ("pw-play", &["--raw", "--rate=44100", "--channels=2", "--format=s16", "-"]),
+        ("paplay", &["--raw", "--rate=44100", "--channels=2", "--format=s16le", "-"]),
+        ("aplay", &["-q", "-t", "raw", "-f", "S16_LE", "-r", "44100", "-c", "2", "-"]),
+    ];
+    let mut chosen = None;
+    for &(bin, args) in candidates {
+        if Command::new("sh")
+            .args(["-c", &format!("command -v {} >/dev/null 2>&1", bin)])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            chosen = Some((bin, args));
+            break;
+        }
+    }
+    let (bin, args) = chosen?;
+
+    let start_sec = format!("{:.3}", start_ms as f64 / 1000.0);
+    let mut dec = Command::new("ffmpeg")
+        .args(["-v", "quiet", "-ss", &start_sec, "-i"])
+        .arg(path)
+        .args(["-f", "s16le", "-ac", "2", "-ar", "44100", "-"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let dec_out = dec.stdout.take()?;
+
+    if let Ok(play) = Command::new(bin)
+        .args(args)
+        .stdin(dec_out)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        return Some((dec, play));
+    }
+    let _ = dec.kill();
+    let _ = dec.wait();
+    None
 }
 
 fn spawn_pcm_player() -> Option<Child> {
