@@ -101,27 +101,24 @@ const POPUP_CUES: &[PopupCue] = &[
     PopupCue { id: 41, open_ms: 135_100, close_ms: 147_000, kind: "aizawa", fx: 0.80, fy: 0.36, w: 290, h: 215, seed: 41 },
     PopupCue { id: 42, open_ms: 136_600, close_ms: 147_000, kind: "halvorsen", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 42 },
     PopupCue { id: 43, open_ms: 138_000, close_ms: 147_000, kind: "rossler", fx: 0.80, fy: 0.70, w: 290, h: 215, seed: 43 },
-    // PER-"EXECUTION" rapid perimeter open/close bursts!
-    PopupCue { id: 44, open_ms: 147_420, close_ms: 158_700, kind: "rmrf", fx: 0.79, fy: 0.02, w: 380, h: 190, seed: 44 },
-    PopupCue { id: 45, open_ms: 147_420, close_ms: 149_450, kind: "exec", fx: 0.01, fy: 0.72, w: 310, h: 175, seed: 0 },
-    PopupCue { id: 46, open_ms: 148_340, close_ms: 150_400, kind: "exec", fx: 0.79, fy: 0.72, w: 310, h: 175, seed: 1 },
-    PopupCue { id: 47, open_ms: 149_260, close_ms: 151_350, kind: "exec", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 2 },
-    PopupCue { id: 48, open_ms: 150_180, close_ms: 152_300, kind: "exec", fx: 0.38, fy: 0.82, w: 320, h: 150, seed: 3 },
-    PopupCue { id: 49, open_ms: 150_600, close_ms: 158_700, kind: "htop", fx: 0.01, fy: 0.68, w: 330, h: 185, seed: 49 },
-    PopupCue { id: 50, open_ms: 151_180, close_ms: 153_200, kind: "exec", fx: 0.80, fy: 0.70, w: 310, h: 175, seed: 4 },
-    PopupCue { id: 51, open_ms: 152_320, close_ms: 154_200, kind: "exec", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 5 },
-    PopupCue { id: 52, open_ms: 153_200, close_ms: 155_100, kind: "exec", fx: 0.38, fy: 0.82, w: 310, h: 150, seed: 6 },
-    PopupCue { id: 53, open_ms: 154_200, close_ms: 156_080, kind: "doomfire", fx: 0.79, fy: 0.70, w: 340, h: 190, seed: 53 },
-    PopupCue { id: 54, open_ms: 155_080, close_ms: 157_020, kind: "exec", fx: 0.01, fy: 0.70, w: 300, h: 175, seed: 7 },
-    PopupCue { id: 55, open_ms: 156_060, close_ms: 158_000, kind: "skull", fx: 0.80, fy: 0.36, w: 285, h: 215, seed: 55 },
-    PopupCue { id: 56, open_ms: 157_000, close_ms: 158_700, kind: "exec", fx: 0.79, fy: 0.70, w: 310, h: 175, seed: 8 },
-    // 6-beat Ein / Dos / Trois / Ne / Fem / Liu outer strip!
-    PopupCue { id: 57, open_ms: 158_690, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.02, w: 270, h: 170, seed: 1 },
-    PopupCue { id: 58, open_ms: 159_130, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.28, w: 270, h: 170, seed: 2 },
-    PopupCue { id: 59, open_ms: 159_560, close_ms: 162_230, kind: "count", fx: 0.80, fy: 0.54, w: 270, h: 170, seed: 3 },
-    PopupCue { id: 60, open_ms: 159_980, close_ms: 162_230, kind: "count", fx: 0.01, fy: 0.68, w: 270, h: 170, seed: 4 },
-    PopupCue { id: 61, open_ms: 160_350, close_ms: 162_230, kind: "count", fx: 0.28, fy: 0.80, w: 270, h: 160, seed: 5 },
-    PopupCue { id: 62, open_ms: 160_810, close_ms: 162_230, kind: "count", fx: 0.54, fy: 0.80, w: 270, h: 160, seed: 6 },
+    // PER-"EXECUTION" LEFT-SIDE open/close bursts (keeps RIGHT side open for rm -fr /* French pack!)
+    PopupCue { id: 44, open_ms: 147_420, close_ms: 158_700, kind: "rmrf", fx: 0.01, fy: 0.34, w: 380, h: 195, seed: 44 },
+    PopupCue { id: 45, open_ms: 147_420, close_ms: 149_450, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 0 },
+    PopupCue { id: 46, open_ms: 148_340, close_ms: 150_400, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 1 },
+    PopupCue { id: 47, open_ms: 149_260, close_ms: 151_350, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 2 },
+    PopupCue { id: 48, open_ms: 150_180, close_ms: 152_300, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 3 },
+    PopupCue { id: 49, open_ms: 150_600, close_ms: 158_700, kind: "htop", fx: 0.01, fy: 0.34, w: 350, h: 185, seed: 49 },
+    PopupCue { id: 50, open_ms: 151_180, close_ms: 153_200, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 4 },
+    PopupCue { id: 51, open_ms: 152_320, close_ms: 154_200, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 5 },
+    PopupCue { id: 52, open_ms: 153_200, close_ms: 155_100, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 6 },
+    PopupCue { id: 53, open_ms: 154_200, close_ms: 156_080, kind: "doomfire", fx: 0.01, fy: 0.75, w: 340, h: 175, seed: 53 },
+    PopupCue { id: 54, open_ms: 155_080, close_ms: 157_020, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 7 },
+    PopupCue { id: 55, open_ms: 156_060, close_ms: 158_000, kind: "skull", fx: 0.01, fy: 0.75, w: 285, h: 190, seed: 55 },
+    PopupCue { id: 56, open_ms: 157_000, close_ms: 158_700, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 8 },
+    // 6-beat Ein / Dos / Trois / Ne / Fem / Liu: clean low bottom strip only (ZERO overlap on 2x3 grid!)
+    PopupCue { id: 57, open_ms: 158_690, close_ms: 162_230, kind: "count", fx: 0.02, fy: 0.83, w: 250, h: 135, seed: 1 },
+    PopupCue { id: 58, open_ms: 159_560, close_ms: 162_230, kind: "count", fx: 0.41, fy: 0.83, w: 250, h: 135, seed: 3 },
+    PopupCue { id: 59, open_ms: 160_810, close_ms: 162_230, kind: "count", fx: 0.82, fy: 0.83, w: 250, h: 135, seed: 6 },
     // Poweroff countdown on outer edge
     PopupCue { id: 63, open_ms: 173_200, close_ms: 176_800, kind: "poweroff", fx: 0.79, fy: 0.04, w: 380, h: 185, seed: 63 },
     // Algebraic Love serene outer frame
@@ -315,7 +312,7 @@ impl PopupDirector {
 
         let full_cmd = match term {
             "kitty" => format!(
-                "kitty -1 --instance-group wem-popups --class {} --title {} -o background_opacity=1.0 -o font_size=9 -o window_padding_width=0 -o confirm_os_window_close=0 -o hide_window_decorations=yes -e sh -c {}",
+                "kitty --class {} --title {} -o background_opacity=1.0 -o font_size=9 -o window_padding_width=0 -o confirm_os_window_close=0 -o hide_window_decorations=yes -e sh -c {}",
                 shell_quote(&cls),
                 shell_quote(title),
                 shell_quote(&inner_cmd),
@@ -344,6 +341,17 @@ impl PopupDirector {
         let y = ((cue.fy * self.mon_h as f32).round() as u32).min(max_y);
 
         if self.hypr_lua {
+            // Register per-class rule SYNCHRONOUSLY before launch so Hyprland ALWAYS places on edge!
+            let rule_lua = format!(
+                "hl.window_rule({{ name = \"wem-r-{}\", match = {{ class = \"^{}$\" }}, float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
+                cue.id, cls, x, y, w, h,
+            );
+            let _ = Command::new("hyprctl")
+                .args(["eval", &rule_lua])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
             let lua = format!(
                 "hl.exec_cmd({}, {{ float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
                 lua_quote(&full_cmd),

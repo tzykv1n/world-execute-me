@@ -728,6 +728,7 @@ pub fn draw_exec_multilang_art_at(
     ms: u64,
 ) {
     let variants: &[(&str, BannerStyle)] = &[
+        ("EXÉCUTION", BannerStyle::GlitchSlice),
         ("EXECUTION", BannerStyle::BlockNeon),
         ("処刑", BannerStyle::HalfBlock3D),
         ("처형", BannerStyle::HatchMatrix),
@@ -739,7 +740,6 @@ pub fn draw_exec_multilang_art_at(
         ("ประหาร", BannerStyle::BinaryFill),
         ("КАЗНЬ", BannerStyle::CyberSlant),
         ("ΕΚΤΕΛΕΣΗ", BannerStyle::HollowBevel),
-        ("EXÉCUTION", BannerStyle::GlitchSlice),
         ("HINRICHTUNG", BannerStyle::HatchMatrix),
         ("EJECUCIÓN", BannerStyle::PlasmaBraille),
         ("ESECUZIONE", BannerStyle::AsciiClassic),

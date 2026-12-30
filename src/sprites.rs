@@ -144,6 +144,7 @@ pub fn draw_rick_astley(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
 }
 
 /// BIG crisp 2x-scaled Rick Astley on a clean spotlight stage (zero text, zero clutter, unmistakable!)
+#[allow(dead_code)]
 pub fn draw_rick_astley_large(canvas: &mut Canvas, ms: u64) {
     // Clean spotlight warm stage backdrop (brick/curtain bars reminiscent of the iconic video!)
     let cols = canvas.cols;
@@ -275,6 +276,210 @@ pub fn draw_rick_astley_large(canvas: &mut Canvas, ms: u64) {
                 }
             }
         }
+    }
+}
+
+/// Compact crisp ASCII/Unicode portrait silhouette of Rick Astley (no full-screen takeover!)
+/// Classic side-swept ginger hair, collar/lapels, white shirt, striped tie, shoulder sway, mic hand.
+pub fn draw_rick_astley_side(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
+    let sway = match (ms / 220) % 4 {
+        0 => 0isize,
+        1 => 1,
+        2 => 0,
+        _ => -1,
+    };
+    const PORTRAIT: &[&str] = &[
+        "     ▄▄████████▄▄      ",
+        "   ▄██████████████▄    ",
+        "  █████░░░░░░░░████    ",
+        "  ████░▄▄░░░░▄▄░███    ",
+        "  ████░▀▀░▄▄░▀▀░███    ",
+        "   ███░░░▀▀▀▀░░░██     ",
+        "    ▀██░░░░░░░░██▀     ",
+        "  ▄▄▄████████████▄▄▄   ",
+        " █████▀░░░██░░░▀█████  ",
+        "██████░░░░██░░░░██████ ",
+        "██████░░░████░░░█████▄ ",
+        "██████░░░░██░░░░███▀█▀ ",
+        " ▀████░░░░░░░░░░████   ",
+        "  ████▄▄▄▄▄▄▄▄▄▄████   ",
+        "  ████████  ████████   ",
+    ];
+    let bg = Rgb::new(14, 10, 20);
+    for (r, row) in PORTRAIT.iter().enumerate() {
+        let ry = oy + r as isize;
+        if ry < 0 || ry as usize >= canvas.rows {
+            continue;
+        }
+        let off = if r <= 6 { sway } else { 0 };
+        for (c, ch) in row.chars().enumerate() {
+            if ch == ' ' {
+                continue;
+            }
+            let cx = ox + c as isize + off;
+            if cx < 0 || cx as usize >= canvas.cols {
+                continue;
+            }
+            let col = if r <= 2 {
+                Rgb::new(235, 118, 36) // iconic ginger pompadour
+            } else if r <= 6 {
+                if ch == '█' && (c <= 6 || c >= 15) {
+                    Rgb::new(235, 118, 36)
+                } else if r == 4 && (c == 7 || c == 8 || c == 13 || c == 14) {
+                    Rgb::new(26, 20, 32) // eyes
+                } else if r == 5 && (9..=12).contains(&c) {
+                    Rgb::new(225, 105, 95) // smile
+                } else {
+                    Rgb::new(252, 212, 178) // skin
+                }
+            } else if ch == '░' {
+                Rgb::new(242, 246, 255) // crisp white shirt
+            } else if (9..=12).contains(&c) && (8..=11).contains(&r) {
+                Rgb::CRIMSON // tie
+            } else if r == 10 && c >= 20 {
+                Rgb::new(190, 200, 220) // mic head
+            } else {
+                Rgb::new(48, 62, 102) // trench coat
+            };
+            canvas.put_char(cx as usize, ry as usize, ch, col, Some(bg), r <= 1);
+        }
+    }
+    // Crisp moving microphone stem on right side
+    let mx = (ox + 21).max(0) as usize;
+    for r in 10..15 {
+        let ry = oy + r;
+        if ry >= 0 && (ry as usize) < canvas.rows && mx < canvas.cols {
+            canvas.put_char(mx, ry as usize, '│', Rgb::new(185, 196, 220), Some(bg), true);
+        }
+    }
+}
+
+/// Live scrolling Twitch-style chat cameo (clean right-rail column, zero center overlap!)
+pub fn draw_twitch_chat(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, h: usize, ms: u64) {
+    if w < 18 || h < 5 || ox < 0 || (ox as usize) + w > canvas.cols {
+        return;
+    }
+    const MSGS: &[(&str, &str, Rgb)] = &[
+        ("xQc_07", "PogChamp", Rgb::new(145, 70, 255)),
+        ("mili_fan", "catJAM", Rgb::CYAN),
+        ("lain98", "monkaS", Rgb::MATRIX_GREEN),
+        ("dave9000", "5Head", Rgb::GOLD),
+        ("okabe", "0.571024", Rgb::new(255, 140, 40)),
+        ("monika", "PepeHands", Rgb::new(255, 120, 190)),
+        ("shroud", "727 WYSI", Rgb::CRIMSON),
+        ("gura", "LULW", Rgb::CYAN),
+        ("nero", "Clap", Rgb::GOLD),
+        ("v1_bot", "F o7", Rgb::CRIMSON),
+        ("dante", "gg wp", Rgb::MATRIX_GREEN),
+        ("ada_l", "EZ Clap", Rgb::new(180, 130, 255)),
+    ];
+    let bg = Rgb::new(14, 12, 22);
+    let border = Rgb::new(145, 70, 255);
+    let tick = (ms / 420) as usize;
+    canvas.draw_text(ox, oy, &format!("┌{}┐", "─".repeat(w - 2)), border, Some(bg), false);
+    canvas.draw_text(ox + 2, oy, "● LIVE CHAT", Rgb::new(185, 120, 255), Some(bg), true);
+    for row in 0..(h.saturating_sub(2)) {
+        let ry = oy + 1 + row as isize;
+        if ry < 0 || ry as usize >= canvas.rows {
+            break;
+        }
+        canvas.draw_text(ox, ry, "│", border, Some(bg), false);
+        canvas.draw_text(ox + w as isize - 1, ry, "│", border, Some(bg), false);
+        for x in 1..w.saturating_sub(1) {
+            canvas.put_char(ox as usize + x, ry as usize, ' ', Rgb::WHITE, Some(bg), false);
+        }
+        let (user, msg, ucol) = MSGS[(tick + row) % MSGS.len()];
+        let clipped_u: String = user.chars().take(w.saturating_sub(4) / 2).collect();
+        canvas.draw_text(ox + 1, ry, &clipped_u, ucol, Some(bg), true);
+        let mx = ox + 1 + clipped_u.chars().count() as isize;
+        let rest: String = format!(": {}", msg).chars().take((w - 2).saturating_sub(clipped_u.chars().count())).collect();
+        canvas.draw_text(mx, ry, &rest, Rgb::WHITE, Some(bg), false);
+    }
+    let bot_y = oy + h as isize - 1;
+    if bot_y >= 0 && (bot_y as usize) < canvas.rows {
+        canvas.draw_text(ox, bot_y, &format!("└{}┘", "─".repeat(w - 2)), border, Some(bg), false);
+    }
+}
+
+/// Compact authentic YouTube player overlay (`?v=ESx_hy1n7HA`, `1080p60`, live red scrub bar!)
+pub fn draw_youtube_bar(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, ms: u64, prog: f32) {
+    if w < 24 || oy < 0 || (oy + 2) as usize >= canvas.rows {
+        return;
+    }
+    let bg = Rgb::new(10, 10, 16);
+    let inner = w.saturating_sub(2);
+    let filled = (prog.clamp(0.0, 1.0) * inner as f32).round() as usize;
+    // Red YouTube scrub bar
+    for i in 0..inner {
+        let ch = if i == filled { '●' } else { '━' };
+        let col = if i <= filled { Rgb::new(255, 0, 51) } else { Rgb::new(72, 72, 86) };
+        canvas.put_char(ox as usize + 1 + i, oy as usize, ch, col, Some(bg), i == filled);
+    }
+    let t_cur = format!("{}:{:02}", ms / 60000, (ms / 1000) % 60);
+    let row_txt = format!("▶ {} / 3:32  ?v=ESx_hy1n7HA  1080p60", t_cur);
+    let clipped: String = row_txt.chars().take(inner).collect();
+    for i in 0..w {
+        canvas.put_char(ox as usize + i, (oy + 1) as usize, ' ', Rgb::WHITE, Some(bg), false);
+    }
+    canvas.draw_text(ox + 1, oy + 1, "▶", Rgb::new(255, 0, 51), Some(bg), true);
+    canvas.draw_text(ox + 3, oy + 1, &clipped[clipped.find(' ').map(|p| p + 1).unwrap_or(0)..], Rgb::WHITE, Some(bg), false);
+}
+
+/// Live scrolling `sudo rm -fr --no-preserve-root /*` removing the French pack on opposite side!
+pub fn draw_rm_french_pack(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, h: usize, ms: u64) {
+    if w < 22 || h < 5 || ox < 0 || (ox as usize) + w > canvas.cols {
+        return;
+    }
+    const LINES: &[&str] = &[
+        "$ sudo rm -fr --no-preserve-root /*",
+        "rm: removing /usr/share/locale/fr ...",
+        "rm: removing /usr/share/i18n/fr_FR",
+        "rm: removing glibc-langpack-fr ...",
+        "rm: removing /lib64/libfrench.so.6",
+        "rm: removing /boot/croissant.ko ...",
+        "rm: removing /etc/baguette.conf ...",
+        "rm: removing /usr/bin/oui ...",
+        "rm: removing /dev/bonjour ...",
+        "rm: removing /usr/share/man/fr ...",
+        "rm: /usr/share/locale/fr: WIPED",
+        "rm: removing /var/cache/dnf/fr ...",
+        "rm: removing /lib/modules/honhon",
+        "rm: removing /opt/eiffel.bin ...",
+        "rm: removing /boot/vmlinuz-linux",
+        "rm: 0x4D494C49 0x4C4F5645 GONE",
+    ];
+    let bg = Rgb::new(14, 3, 7);
+    let border = Rgb::CRIMSON;
+    let tick = ((ms.saturating_sub(147_420)) / 360) as usize;
+    let visible = h.saturating_sub(2);
+    let start = (tick + 1).saturating_sub(visible);
+    canvas.draw_text(ox, oy, &format!("┌{}┐", "─".repeat(w - 2)), border, Some(bg), false);
+    canvas.draw_text(ox + 2, oy, " root@fedora:~# ", Rgb::GOLD, Some(bg), true);
+    for r in 0..visible {
+        let ry = oy + 1 + r as isize;
+        if ry < 0 || ry as usize >= canvas.rows {
+            break;
+        }
+        canvas.draw_text(ox, ry, "│", border, Some(bg), false);
+        canvas.draw_text(ox + w as isize - 1, ry, "│", border, Some(bg), false);
+        for x in 1..w.saturating_sub(1) {
+            canvas.put_char(ox as usize + x, ry as usize, ' ', Rgb::WHITE, Some(bg), false);
+        }
+        let line_idx = start + r;
+        let ln = LINES[line_idx % LINES.len()];
+        let clipped: String = ln.chars().take(w.saturating_sub(3)).collect();
+        let col = if ln.starts_with('$') {
+            Rgb::GOLD
+        } else if ln.contains("WIPED") || ln.contains("GONE") || ln.contains("vmlinuz") {
+            Rgb::WHITE
+        } else {
+            Rgb::CRIMSON.lerp(Rgb::GOLD, (line_idx % 3) as f32 * 0.18)
+        };
+        canvas.draw_text(ox + 1, ry, &clipped, col, Some(bg), ln.contains("fr"));
+    }
+    let bot_y = oy + h as isize - 1;
+    if bot_y >= 0 && (bot_y as usize) < canvas.rows {
+        canvas.draw_text(ox, bot_y, &format!("└{}┘", "─".repeat(w - 2)), border, Some(bg), false);
     }
 }
 

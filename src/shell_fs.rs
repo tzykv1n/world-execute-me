@@ -92,7 +92,7 @@ fn code_for_cue(start_ms: u64) -> (&'static str, &'static str) {
         128_420 => ("arg.move", "abort E_ILLEGAL_ARGUMENT;"),
         130_740 => ("halt.cairo", "panic_with_felt252('EINVAL');"),
         133_900 => ("solo.asm", "int 0x80 ; rk4_overclock"),
-        147_520 => ("k1.c", "kill(-1, SIGKILL); // 0xDEAD"),
+        147_520 => ("fr.sh", "rm -fr /usr/share/locale/fr #"),
         148_590 => ("k2.sh", "rm -rf --no-preserve-root /*"),
         149_780 => ("k3.s", "mov rax, 60 ; syscall"),
         150_640 => ("k4.wat", "(unreachable) ;; 0x00"),
@@ -305,14 +305,15 @@ impl ShellSandbox {
             }
         }
 
-        let page_lines = if canvas.rows >= 26 { 9usize } else { 6usize };
-        let page_start = (cur_idx / page_lines) * page_lines;
-        let page_end = (page_start + page_lines).min(CUES.len());
+        // Rolling SCROLLING editor window (lines stay visible & scroll up line-by-line!)
+        let visible_lines = if canvas.rows >= 26 { 9usize } else { 6usize };
+        let win_start = (cur_idx + 1).saturating_sub(visible_lines);
+        let win_end = (win_start + visible_lines).min(CUES.len());
 
         let (fname, _) = code_for_cue(CUES[cur_idx].start_ms);
         let bg = Rgb::new(6, 9, 16);
         let border = Rgb::new(38, 56, 86);
-        let panel_h = page_lines + 3;
+        let panel_h = visible_lines + 3;
 
         for y in 1..panel_h.min(canvas.rows.saturating_sub(2)) {
             for x in 1..pw.min(canvas.cols) {
@@ -333,12 +334,18 @@ impl ShellSandbox {
         if pw < canvas.cols {
             canvas.put_char(pw, 1, '┐', border, Some(bg), false);
             canvas.put_char(pw, bot_y as usize, '┘', border, Some(bg), false);
+            if win_start > 0 {
+                canvas.put_char(pw, 2, '▲', Rgb::GOLD, Some(bg), true);
+            }
+            if win_end < CUES.len() {
+                canvas.put_char(pw, (bot_y - 1).max(2) as usize, '▼', Rgb::CYAN, Some(bg), false);
+            }
         }
 
         let max_code_chars = pw.saturating_sub(8);
         let cursor_blink = (ms / 260) % 2 == 0;
 
-        for (offset, ci) in (page_start..page_end).enumerate() {
+        for (offset, ci) in (win_start..win_end).enumerate() {
             let row_y = 2 + offset as isize;
             if row_y >= bot_y {
                 break;

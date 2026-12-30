@@ -640,43 +640,75 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     // Keep circles strictly clear of the top-left code-lyric pane AND open center stage!
     let pos_for = |idx: i64| -> (f32, f32) {
         let f = idx as f32;
-        let side = if idx % 2 == 0 { 0.38 } else { 0.86 };
-        let nx = (side + 0.05 * (f * 1.13).sin()).clamp(0.32, 0.91);
-        let ny = (0.36 + 0.22 * (f * 1.67).cos()).clamp(0.18, 0.72);
+        let side = if idx % 2 == 0 { 0.40 } else { 0.84 };
+        let nx = (side + 0.08 * (f * 1.13).sin()).clamp(0.32, 0.90);
+        let ny = (0.34 + 0.20 * (f * 1.67).cos()).clamp(0.18, 0.66);
         (nx * pw, ny * ph)
     };
 
-    let circle_r = (ph * 0.125).clamp(8.5, 19.0);
+    let circle_r = (ph * 0.135).clamp(9.0, 20.0);
     let cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::GOLD, Rgb::VIOLET];
 
-    // Smooth glowing slider curve on alternating measures
+    // Subtle osu! playfield frame border (right side of code pane)
+    let pf_x0 = pw * 0.28;
+    let pf_y0 = ph * 0.08;
+    let pf_x1 = pw - 4.0;
+    let pf_y1 = ph * 0.86;
+    canvas.draw_line(pf_x0, pf_y0, pf_x1, pf_y0, Rgb::new(40, 56, 88));
+    canvas.draw_line(pf_x0, pf_y1, pf_x1, pf_y1, Rgb::new(40, 56, 88));
+    canvas.draw_line(pf_x0, pf_y0, pf_x0, pf_y1, Rgb::new(34, 48, 76));
+    canvas.draw_line(pf_x1, pf_y0, pf_x1, pf_y1, Rgb::new(34, 48, 76));
+
+    // Spinning climax osu! Spinner wheel on every 8th measure!
+    if cur_beat.rem_euclid(8) == 7 {
+        let scx = (pf_x0 + pf_x1) * 0.5;
+        let scy = (pf_y0 + pf_y1) * 0.44;
+        let sr = (ph * 0.26).clamp(14.0, 34.0);
+        canvas.draw_circle(scx, scy, sr, Rgb::CYAN);
+        canvas.draw_circle(scx, scy, sr * 0.65, Rgb::GOLD.scale(0.8));
+        for sp in 0..6 {
+            let a = t * 14.0 + sp as f32 * (std::f32::consts::TAU / 6.0);
+            canvas.draw_line(scx, scy, scx + a.cos() * sr, scy + a.sin() * sr, Rgb::WHITE);
+        }
+        draw_osu_big_number(canvas, scx, scy + sr * 0.7, "SPIN", 1.3, Rgb::GOLD);
+    }
+
+    // Smooth glowing slider curve with ticks & reverse arrow on alternating measures
     if cur_beat % 4 == 2 {
         let (x0, y0) = pos_for(cur_beat);
         let (x2, y2) = pos_for(cur_beat + 1);
         let mx = (x0 + x2) * 0.5;
         let my = (y0 + y2) * 0.5 - ph * 0.14;
         let mut prev: Option<(f32, f32)> = None;
-        for s in 0..=28 {
-            let u = s as f32 / 28.0;
+        for s in 0..=32 {
+            let u = s as f32 / 32.0;
             let iu = 1.0 - u;
             let bx = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
             let by = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
             if let Some((lx, ly)) = prev {
-                canvas.draw_line(lx, ly - 1.5, bx, by - 1.5, Rgb::new(110, 175, 255));
+                canvas.draw_line(lx, ly - 2.0, bx, by - 2.0, Rgb::new(95, 165, 255));
                 canvas.draw_line(lx, ly, bx, by, Rgb::WHITE);
-                canvas.draw_line(lx, ly + 1.5, bx, by + 1.5, Rgb::new(110, 175, 255));
+                canvas.draw_line(lx, ly + 2.0, bx, by + 2.0, Rgb::new(95, 165, 255));
+            }
+            if s == 10 || s == 20 {
+                canvas.plot_glow(bx, by, Rgb::GOLD);
             }
             prev = Some((bx, by));
         }
+        // Reverse arrow at slider tail
+        canvas.draw_text((x2 / 2.0) as isize, (y2 / 4.0) as isize, "◀", Rgb::WHITE, None, true);
+
         let u = beat_frac;
         let iu = 1.0 - u;
         let ball_x = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
         let ball_y = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
-        canvas.draw_circle(ball_x, ball_y, circle_r * 0.92, Rgb::WHITE);
-        canvas.draw_circle(ball_x, ball_y, circle_r * 0.72, Rgb::CYAN);
+        // Outer follow circle
+        canvas.draw_circle(ball_x, ball_y, circle_r * 1.28, Rgb::GOLD.scale(0.8));
+        canvas.draw_circle(ball_x, ball_y, circle_r * 0.90, Rgb::WHITE);
+        canvas.draw_circle(ball_x, ball_y, circle_r * 0.70, Rgb::CYAN);
     }
 
-    // Upcoming 4 hit circles with large crisp rings + BIG sub-pixel osu! numbers
+    // Upcoming 4 hit circles with large crisp skin rings + BIG sub-pixel osu! numbers
     for offset in (0..4i64).rev() {
         let idx = cur_beat + offset;
         let (hx, hy) = pos_for(idx);
@@ -692,32 +724,37 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
             }
         }
 
-        // Filled translucent body rings
+        // Skin-grade crisp concentric rings
         canvas.draw_circle(hx, hy, circle_r, Rgb::WHITE);
         canvas.draw_circle(hx, hy, circle_r * 0.88, Rgb::WHITE);
         canvas.draw_circle(hx, hy, circle_r * 0.74, col);
-        canvas.draw_circle(hx, hy, circle_r * 0.56, col.scale(0.6));
+        canvas.draw_circle(hx, hy, circle_r * 0.52, col.scale(0.32));
 
-        // Smooth shrinking approach circle
+        // Smooth shrinking AR approach circle
         if time_until >= -0.05 {
-            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.68);
-            canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.65));
+            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.78);
+            canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.72));
         }
 
         // BIG osu! hit number rendered right inside the circle!
         let num_str = format!("{}", (idx.rem_euclid(9)) + 1);
-        let num_scale = (circle_r * 0.24).clamp(1.6, 3.0);
+        let num_scale = (circle_r * 0.25).clamp(1.7, 3.1);
         draw_osu_big_number(canvas, hx, hy, &num_str, num_scale, Rgb::WHITE);
     }
 
-    // Smooth hit shockwave + BIG "300" popup on the struck circle
+    // Hit shockwave + judgment pop ("300" / "GEKI" / "100") on struck circle
     let (hit_x, hit_y) = pos_for(cur_beat);
-    if beat_frac < 0.45 {
-        let burst_r = circle_r * (1.05 + beat_frac * 2.6);
-        let fade = 1.0 - (beat_frac / 0.45);
-        canvas.draw_circle(hit_x, hit_y, burst_r, Rgb::GOLD.scale(fade));
-        canvas.draw_circle(hit_x, hit_y, burst_r * 0.85, Rgb::WHITE.scale(fade * 0.7));
-        draw_osu_big_number(canvas, hit_x, hit_y - burst_r * 0.5, "300", 1.5, Rgb::CYAN.lerp(Rgb::WHITE, fade));
+    if beat_frac < 0.48 {
+        let burst_r = circle_r * (1.08 + beat_frac * 2.8);
+        let fade = 1.0 - (beat_frac / 0.48);
+        let (lbl, jcol) = match cur_beat.rem_euclid(6) {
+            0 => ("GEKI", Rgb::GOLD),
+            4 => ("100", Rgb::MATRIX_GREEN),
+            _ => ("300", Rgb::CYAN),
+        };
+        canvas.draw_circle(hit_x, hit_y, burst_r, jcol.scale(fade));
+        canvas.draw_circle(hit_x, hit_y, burst_r * 0.84, Rgb::WHITE.scale(fade * 0.7));
+        draw_osu_big_number(canvas, hit_x, hit_y - burst_r * 0.45, lbl, 1.45, jcol.lerp(Rgb::WHITE, fade));
     }
 
     // Smooth Autoplay Cursor + glowing rainbow trail
@@ -731,9 +768,9 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
         (x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease - arc)
     };
     let mut prev_c: Option<(f32, f32)> = None;
-    for k in 0..16 {
-        let p = cursor_pos(beat_f - k as f32 * 0.04);
-        let fade = 1.0 - k as f32 / 16.0;
+    for k in 0..18 {
+        let p = cursor_pos(beat_f - k as f32 * 0.036);
+        let fade = 1.0 - k as f32 / 18.0;
         let c = Rgb::hsv(((t * 0.55) + k as f32 * 0.05) % 1.0, 0.92, fade);
         if let Some((lx, ly)) = prev_c {
             canvas.draw_line(lx, ly, p.0, p.1, c);
@@ -741,13 +778,18 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
         prev_c = Some(p);
     }
     let (cx, cy) = cursor_pos(beat_f);
-    canvas.draw_circle(cx, cy, 3.6, Rgb::WHITE);
+    canvas.draw_circle(cx, cy, 4.0, Rgb::WHITE);
     canvas.plot_glow(cx, cy, Rgb::GOLD);
 
-    // Big clean combo counter only (removed small text clutter!)
+    // Clean combo counter (727x+) & live accuracy / rank badge
     let combo = (cur_beat.max(0) as u64) + 700;
     let combo_str = format!("{}x", combo);
     draw_osu_big_number(canvas, pw * 0.12, ph * 0.84, &combo_str, 1.8, Rgb::WHITE);
+    let acc = 99.12 + ((t * 0.7).sin() * 0.45);
+    let hud_x = (canvas.cols.saturating_sub(14)) as isize;
+    let hud_y = 2isize;
+    canvas.draw_text(hud_x, hud_y, &format!("{:5.2}%", acc), Rgb::WHITE, None, true);
+    canvas.draw_text(hud_x + 7, hud_y, if acc >= 99.4 { "SS" } else { " S" }, Rgb::GOLD, None, true);
 
     // -------------------------------------------------------------------------
     // FALLING FLASHING PIANO-TILE LYRICS (Middle -> Bottom Receptor ONLY!)

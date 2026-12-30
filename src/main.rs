@@ -484,6 +484,18 @@ fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recordin
             let pct_txt = format!(" {:3}%", (frac_all * 100.0).round() as u32);
             canvas.draw_text(left_x + bar_w as isize, bar_y, &pct_txt, Rgb::CYAN, None, true);
 
+            // Hidden ARG hex memory line (decodes: "MILI LOVE" + 0x0269=617 + 0x0E6B=3691)
+            if bar_y + 2 < rows as isize {
+                canvas.draw_text(
+                    left_x,
+                    bar_y + 2,
+                    "MEM: 4D 49 4C 49 20 4C 4F 56 45  02 69 0E 6B  ?v=ESx_hy1n7HA",
+                    Rgb::new(66, 98, 138),
+                    None,
+                    false,
+                );
+            }
+
             buf.clear();
             buf.push_str("\x1b[?2026h");
             canvas.render_into(&mut buf, 0, 0);
@@ -495,6 +507,77 @@ fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recordin
     }
     std::thread::sleep(Duration::from_millis(260));
     Ok(())
+}
+
+/// Authentic UEFI / BIOS / GRUB Rescue boot error screen held until Enter, q, Esc, or Ctrl+C!
+fn run_boot_error_end_screen(
+    stdout: &mut io::Stdout,
+    canvas: &mut Canvas,
+    subject: &str,
+) -> io::Result<()> {
+    let mut buf = String::with_capacity(16_384);
+    let lines: &[(&str, Rgb, bool)] = &[
+        ("American Megatrends BIOS (C) 2016-2026  Rev. 0x0269", Rgb::new(190, 198, 214), true),
+        ("CPU : x86_64 Neural Core @ 130.0 BPM   RAM : 16384M OK", Rgb::new(165, 175, 195), false),
+        ("NVMe0: /dev/nvme0n1p2  [WIPED BY rm -fr /*]", Rgb::CRIMSON, true),
+        ("", Rgb::BLACK, false),
+        ("PXE-E61: Media test failure, check cable", Rgb::GOLD, true),
+        ("PXE-M0F: Exiting Intel Boot Agent.", Rgb::new(180, 188, 204), false),
+        ("error: file '/boot/vmlinuz-linux' not found.", Rgb::WHITE, true),
+        ("error: file '/usr/share/locale/fr' not found.", Rgb::new(220, 130, 145), false),
+        ("Entering rescue mode...", Rgb::new(170, 180, 200), false),
+        ("", Rgb::BLACK, false),
+        ("DUMP : 4D 49 4C 49 20 4C 4F 56 45 20 46 41 52 45 57 45 4C 4C", Rgb::CYAN.scale(0.8), false),
+        ("HEX  : 0x02690E6B  0x00000727  0x5F3759DF  0xCAFEBABE", Rgb::new(98, 128, 168), false),
+        ("META : b64:dGhlX2NhZ2U=   youtu.be/ESx_hy1n7HA", Rgb::new(98, 128, 168), false),
+        ("STOP : 0x000000ED  UNMOUNTABLE_BOOT_VOLUME", Rgb::CRIMSON, true),
+    ];
+    let started = Instant::now();
+    loop {
+        while event::poll(Duration::from_millis(0))? {
+            match event::read()? {
+                Event::Resize(nw, nh) => canvas.resize(nw as usize, nh as usize),
+                Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {
+                    KeyCode::Enter | KeyCode::Char('q') | KeyCode::Esc => return Ok(()),
+                    KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+                        return Ok(());
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        canvas.clear(Rgb::new(2, 3, 6));
+        let start_y = 2isize;
+        for (i, &(txt, col, bold)) in lines.iter().enumerate() {
+            let y = start_y + i as isize;
+            if y >= canvas.rows.saturating_sub(3) as isize {
+                break;
+            }
+            canvas.draw_text(2, y, txt, col, None, bold);
+        }
+        let cursor_on = (started.elapsed().as_millis() / 420) % 2 == 0;
+        let prompt_y = (start_y + lines.len() as isize + 1).min(canvas.rows.saturating_sub(2) as isize);
+        let prompt = format!("grub rescue> {}.{}", subject, if cursor_on { "█" } else { " " });
+        canvas.draw_text(2, prompt_y, &prompt, Rgb::WHITE, None, true);
+        if canvas.rows >= 20 {
+            canvas.draw_text(
+                2,
+                canvas.rows.saturating_sub(1) as isize,
+                "[ENTER] REBOOT / EXIT",
+                Rgb::new(110, 125, 150),
+                None,
+                false,
+            );
+        }
+        buf.clear();
+        buf.push_str("\x1b[?2026h");
+        canvas.render_into(&mut buf, 0, 0);
+        buf.push_str("\x1b[?2026l");
+        stdout.write_all(buf.as_bytes())?;
+        stdout.flush()?;
+        std::thread::sleep(Duration::from_millis(90));
+    }
 }
 
 fn main() -> io::Result<()> {
@@ -671,6 +754,7 @@ fn main() -> io::Result<()> {
                 std::thread::sleep(frame_dur - elapsed);
             }
         }
+        let _ = run_boot_error_end_screen(&mut stdout, &mut canvas, &cli.subject);
     }
 
     // Free-shell trace after rm -rf /* wipes the OS

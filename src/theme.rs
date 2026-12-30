@@ -44,12 +44,12 @@ struct NotifCue {
 
 /// Beat-synced Notification Pill timeline (dense lore/meme/math/system references, zero prose!)
 const NOTIF_CUES: &[NotifCue] = &[
-    NotifCue { ms: 120, urgency: "low", timeout_ms: "1800", app: "BIOS", title: "0x00", body: "POWER_LINE=1", clear_first: true },
-    NotifCue { ms: 5_160, urgency: "low", timeout_ms: "1900", app: "MAGI-01", title: "MELCHIOR · BALTHASAR · CASPER", body: "OBJECT_CREATION", clear_first: false },
-    NotifCue { ms: 9_750, urgency: "low", timeout_ms: "1800", app: "JVM", title: "0xCAFEBABE", body: "INITIALIZATION", clear_first: true },
-    NotifCue { ms: 14_780, urgency: "normal", timeout_ms: "2200", app: "LAYER 07", title: "world.execute(me);", body: "PID 1998 // WIRED", clear_first: true },
-    NotifCue { ms: 19_000, urgency: "critical", timeout_ms: "2100", app: "HAL 9000", title: "I'm sorry, Dave.", body: "fsociety00.dat", clear_first: false },
-    NotifCue { ms: 24_500, urgency: "low", timeout_ms: "1600", app: "QU3", title: "0x5F3759DF", body: "42 // DON'T PANIC", clear_first: false },
+    NotifCue { ms: 120, urgency: "low", timeout_ms: "2400", app: "BIOS", title: "0x4D494C49", body: "PWR=1 // 0x0269", clear_first: false },
+    NotifCue { ms: 5_160, urgency: "low", timeout_ms: "2400", app: "MAGI-01", title: "MELCHIOR · BALTHASAR · CASPER", body: "0x4C4F5645 // OBJECT_CREATION", clear_first: false },
+    NotifCue { ms: 9_750, urgency: "low", timeout_ms: "2400", app: "JVM", title: "0xCAFEBABE", body: "b64:dGhlX2NhZ2U=", clear_first: false },
+    NotifCue { ms: 14_780, urgency: "normal", timeout_ms: "2800", app: "YOUTUBE", title: "youtu.be/ESx_hy1n7HA", body: "world.execute(me); // 1080p60", clear_first: true },
+    NotifCue { ms: 19_000, urgency: "critical", timeout_ms: "2400", app: "HAL 9000", title: "ERR 0x0000002A", body: "I'm sorry, Dave. // fsociety", clear_first: false },
+    NotifCue { ms: 24_500, urgency: "low", timeout_ms: "2200", app: "QU3", title: "0x5F3759DF", body: "42 // ?v=ESx_hy1n7HA", clear_first: false },
     NotifCue { ms: 29_280, urgency: "low", timeout_ms: "1800", app: "ℝ⁴", title: "TESSERACT", body: "dim(me) → 4D", clear_first: true },
     NotifCue { ms: 33_010, urgency: "low", timeout_ms: "1700", app: "FMA", title: "2πr = Σ cₙ e^{inωt}", body: "EQUIVALENT EXCHANGE", clear_first: false },
     NotifCue { ms: 36_770, urgency: "low", timeout_ms: "1800", app: "dy/dx", title: "ω·cos(ωx+φ)", body: "TANGENT", clear_first: true },
@@ -58,7 +58,8 @@ const NOTIF_CUES: &[NotifCue] = &[
     NotifCue { ms: 47_270, urgency: "normal", timeout_ms: "1700", app: "UZUMAKI", title: "SANDEVISTAN", body: "OVERCLOCK", clear_first: false },
     NotifCue { ms: 50_950, urgency: "normal", timeout_ms: "2000", app: "D-MAIL", title: "0.571024 → 1.048596", body: "0617 AD ⇄ 3691 BC", clear_first: true },
     NotifCue { ms: 54_740, urgency: "low", timeout_ms: "1800", app: "TARDIS", title: "BAD WOLF", body: "EL PSY KONGROO", clear_first: false },
-    NotifCue { ms: 58_650, urgency: "normal", timeout_ms: "1900", app: "TOUHOU", title: "B3/S23 // MULT ×4", body: "HEXCORE", clear_first: true },
+    NotifCue { ms: 58_650, urgency: "normal", timeout_ms: "2600", app: "TWITCH", title: "PogChamp catJAM monkaS", body: "B3/S23 // MULT ×4", clear_first: false },
+    NotifCue { ms: 62_410, urgency: "low", timeout_ms: "2200", app: "TWITCH", title: "5Head 727 WYSI", body: "EZ Clap // 130 BPM", clear_first: false },
     NotifCue { ms: 70_020, urgency: "low", timeout_ms: "1800", app: "2049", title: "CELLS INTERLINKED", body: "RED ROOM", clear_first: true },
     NotifCue { ms: 73_530, urgency: "low", timeout_ms: "1700", app: "BIO", title: "C₆H₆O", body: "NUTRIENTS", clear_first: true },
     NotifCue { ms: 77_160, urgency: "low", timeout_ms: "1700", app: "BIO", title: "C₄₀H₅₆", body: "ANTIOXIDANTS", clear_first: false },
@@ -74,8 +75,8 @@ const NOTIF_CUES: &[NotifCue] = &[
     NotifCue { ms: 127_500, urgency: "critical", timeout_ms: "1900", app: "SCP-079", title: ":(){ :|:& };:", body: "[DATA EXPUNGED]", clear_first: false },
     NotifCue { ms: 130_000, urgency: "critical", timeout_ms: "1800", app: "AMIGA", title: "#00000004.0000AAE0", body: "GURU MEDITATION", clear_first: false },
     NotifCue { ms: 133_900, urgency: "normal", timeout_ms: "1800", app: "RK4", title: "ARISE // OVERCLOCK", body: "σ=10 ρ=28 β=8/3", clear_first: true },
-    NotifCue { ms: 147_520, urgency: "critical", timeout_ms: "2200", app: "SIGKILL", title: "rm -rf --no-preserve-root /*", body: "PID 1 TRAP", clear_first: true },
-    NotifCue { ms: 149_360, urgency: "critical", timeout_ms: "1600", app: "NERV", title: "処刑", body: "unlink /lib/libc.so.6", clear_first: false },
+    NotifCue { ms: 147_520, urgency: "critical", timeout_ms: "2800", app: "SIGKILL", title: "rm -fr /usr/share/locale/fr", body: "EXÉCUTION // 0xDEAD", clear_first: true },
+    NotifCue { ms: 149_360, urgency: "critical", timeout_ms: "2200", app: "NERV", title: "処刑", body: "0x4641524557454C4C", clear_first: false },
     NotifCue { ms: 151_300, urgency: "critical", timeout_ms: "1600", app: "RUINA", title: "처형", body: "unlink /etc/passwd", clear_first: false },
     NotifCue { ms: 153_320, urgency: "critical", timeout_ms: "1600", app: "ZONE", title: "КАЗНЬ", body: "unlink /proc/1/exe", clear_first: false },
     NotifCue { ms: 155_200, urgency: "critical", timeout_ms: "1600", app: "999999", title: "DETERMINATION", body: "P-RANK // ULTRAKILL", clear_first: false },
@@ -652,7 +653,9 @@ impl ThemeDirector {
                 if nc.clear_first && self.has_noctalia {
                     spawn_quiet("noctalia", &["msg", "notification-clear-active"]);
                 }
-                if self.has_notify {
+                if self.has_noctalia {
+                    spawn_quiet("noctalia", &["msg", "notification-show", nc.title, nc.body]);
+                } else if self.has_notify {
                     spawn_quiet(
                         "notify-send",
                         &[

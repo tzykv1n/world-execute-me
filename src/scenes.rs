@@ -22,7 +22,8 @@ use crate::song_visuals::{
 use crate::sprites::{
     draw_aperture_iris, draw_bad_apple_apple, draw_dino_once, draw_floating_window, draw_hal_eye,
     draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
-    draw_pacman_cars_once, draw_red_blue_pill, draw_rick_astley_large, DoomFire,
+    draw_pacman_cars_once, draw_red_blue_pill, draw_rick_astley_side, draw_rm_french_pack,
+    draw_twitch_chat, draw_youtube_bar, DoomFire,
 };
 use crate::typography::{
     draw_exec_multilang_art_at, draw_styled_banner_at, BannerStyle,
@@ -247,6 +248,10 @@ impl SceneEngine {
                 if ms >= 15_200 && ms < 18_200 {
                     draw_konami_flash(canvas, (pane_w + 4) as isize, canvas.rows.saturating_sub(4) as isize, frac(15_200, 18_200));
                 }
+                if ms >= 22_000 && ms < 29_000 && canvas.cols >= 84 {
+                    let yt_w = 40usize.min(canvas.cols.saturating_sub(pane_w + 6));
+                    draw_youtube_bar(canvas, (canvas.cols - yt_w - 2) as isize, canvas.rows.saturating_sub(5) as isize, yt_w, ms, ms as f32 / 212_000.0);
+                }
                 let phase = if ms < 18_500 { 0 } else if ms < 22_000 { 1 } else if ms < 25_500 { 2 } else { 3 };
                 let big_word = match phase {
                     0 => "EXECUTE",
@@ -366,6 +371,10 @@ impl SceneEngine {
                 if !bad_apple_now && ms >= 58_900 && ms < 65_200 {
                     draw_pacman_cars_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(58_900, 65_200));
                 }
+                // Live scrolling Twitch chat cameo on the far right rail!
+                if !bad_apple_now && ms >= 60_000 && ms < 65_900 && canvas.cols >= 100 && canvas.rows >= 24 {
+                    draw_twitch_chat(canvas, (canvas.cols - 26) as isize, 2, 25, 10, ms);
+                }
                 glitch = beat_pulse * 0.24;
             }
 
@@ -387,8 +396,11 @@ impl SceneEngine {
 
             SceneId::SoloRhythmShred => {
                 if rick_1 {
-                    // Clean, full-stage unmistakable 2x Rick Astley dance (zero osu!/text/popup clutter!)
-                    draw_rick_astley_large(canvas, ms);
+                    // Compact crisp recognizable Rick Astley portrait on right side (NO full-screen takeover!)
+                    draw_red_room_floor(canvas, t * 0.6);
+                    let rx = (canvas.cols as isize - 26).max(pane_w as isize + 4);
+                    let ry = ((canvas.rows as isize / 2) - 7).max(2);
+                    draw_rick_astley_side(canvas, rx, ry, ms);
                 } else if ms < 91_440 {
                     draw_osu_gameplay(canvas, ms, t, BPM);
                     draw_gender_glyph(canvas, pane_w, t, ms >= 90_650);
@@ -443,17 +455,29 @@ impl SceneEngine {
                     // "Challenging your God / You have made some illegal arguments"
                     let illegal = ms >= 128_420;
                     draw_boss_deity_vs_illegal(canvas, pane_w, t, illegal);
-                    if illegal && canvas.cols >= 120 {
+                    if illegal && canvas.cols >= 96 {
+                        // Intentional chaotic overlapping STOP / ARG error codes!
                         draw_floating_window(
                             canvas,
-                            canvas.cols as isize - 38,
-                            canvas.rows as isize - 9,
+                            (pane_w + 4) as isize,
+                            ((canvas.rows / 2) as isize - 4).max(min_banner_y),
+                            34,
+                            "STOP 0x4D494C49",
+                            &["0x4C4F5645 // 0x02690E6B", "ERR_ARG_ILLEGAL (0x02D7)"],
+                            Rgb::new(0, 32, 160),
+                            Rgb::new(0, 18, 96),
+                            Rgb::WHITE,
+                        );
+                        draw_floating_window(
+                            canvas,
+                            (pane_w + 18) as isize,
+                            ((canvas.rows / 2) as isize - 1).max(min_banner_y + 2),
                             35,
                             "IllegalArgumentException",
-                            &["at GodDrinksJava.java:154", "EINVAL: invalid argument"],
+                            &["at GodDrinksJava.java:154", "b64:dGhlX2NhZ2U= [EINVAL]"],
                             Rgb::CRIMSON,
-                            Rgb::new(14, 4, 10),
-                            Rgb::WHITE,
+                            Rgb::new(24, 4, 12),
+                            Rgb::GOLD,
                         );
                     }
                     let bar_w = canvas.cols.saturating_sub(pane_w + 18).max(12);
@@ -509,29 +533,42 @@ impl SceneEngine {
                     }
 
                     let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
-                    let cx = stage_x_slot(canvas.cols, pane_w, v_idx);
-                    let row_band = (canvas.rows.saturating_sub(min_banner_y as usize + 8)).max(1);
-                    let cy = min_banner_y + ((v_idx * 5) % row_band) as isize;
                     if ms >= 158_790 && ms < 162_230 {
-                        let (txt, style, step_i) = if ms < 159_230 {
-                            ("1 EIN", BannerStyle::BlockNeon, 0usize)
-                        } else if ms < 159_660 {
-                            ("2 DOS", BannerStyle::CyberSlant, 1)
-                        } else if ms < 160_080 {
-                            ("3 TROIS", BannerStyle::HalfBlock3D, 2)
-                        } else if ms < 160_450 {
-                            ("4 NE", BannerStyle::DoubleStroke, 3)
-                        } else if ms < 160_910 {
-                            ("5 FEM", BannerStyle::SparkleStars, 4)
-                        } else if ms < 161_510 {
-                            ("6 LIU", BannerStyle::CircuitBoard, 5)
-                        } else {
-                            ("EXECUTION", BannerStyle::GlitchSlice, 3)
-                        };
-                        let sx = stage_x_slot(canvas.cols, pane_w, step_i);
-                        let sy = min_banner_y + ((step_i * 3) % row_band) as isize;
-                        draw_styled_banner_at(canvas, sx, sy, txt, style, Rgb::WHITE, Rgb::CRIMSON, 1);
+                        // Clean FIXED 2x3 non-overlapping grid for 1 EIN .. 6 LIU!
+                        let slots: &[(&str, BannerStyle, u64)] = &[
+                            ("1 EIN", BannerStyle::BlockNeon, 158_790),
+                            ("2 DOS", BannerStyle::CyberSlant, 159_230),
+                            ("3 TROIS", BannerStyle::HalfBlock3D, 159_660),
+                            ("4 NE", BannerStyle::DoubleStroke, 160_080),
+                            ("5 FEM", BannerStyle::SparkleStars, 160_450),
+                            ("6 LIU", BannerStyle::CircuitBoard, 160_910),
+                        ];
+                        let stage_l = (pane_w + 2) as isize;
+                        let stage_w = (canvas.cols.saturating_sub(pane_w + 4)).max(24) as isize;
+                        let col_w = stage_w / 3;
+                        let top_y = min_banner_y;
+                        let bot_y = (min_banner_y + 8).min(canvas.rows.saturating_sub(8) as isize);
+                        for (i, &(txt, style, start)) in slots.iter().enumerate() {
+                            if ms >= start {
+                                let gx = stage_l + (i as isize % 3) * col_w + col_w / 2;
+                                let gy = if i < 3 { top_y } else { bot_y };
+                                let col = if i == 5 { Rgb::GOLD } else { Rgb::WHITE };
+                                draw_styled_banner_at(canvas, gx, gy, txt, style, col, Rgb::CRIMSON, 0);
+                            }
+                        }
+                        if ms >= 161_510 {
+                            let ex = stage_l + stage_w / 2;
+                            draw_styled_banner_at(canvas, ex, (top_y + bot_y) / 2 + 1, "EXECUTION", BannerStyle::GlitchSlice, Rgb::CRIMSON, Rgb::WHITE, 1);
+                        }
                     } else {
+                        // Popups stay on the LEFT; simulate `sudo rm -fr /*` removing the French pack on the RIGHT!
+                        if canvas.cols >= 94 && canvas.rows >= 18 {
+                            let rw = 39usize.min(canvas.cols / 3);
+                            let rh = 12usize.min(canvas.rows.saturating_sub(6));
+                            draw_rm_french_pack(canvas, (canvas.cols - rw - 1) as isize, 2, rw, rh, ms);
+                        }
+                        let cx = stage_x_slot(canvas.cols, pane_w, v_idx % 3);
+                        let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
                         draw_exec_multilang_art_at(canvas, Some(cx), cy, v_idx, ms);
                     }
                 }
@@ -571,8 +608,8 @@ impl SceneEngine {
             }
         }
 
-        // Falling lyric letters splashing into lower open fluid + subtle spectrum rails
-        if !bad_apple_now && !rick_1 && ms < 206_850 {
+        // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & cameos!)
+        if !bad_apple_now && !rick_1 && !(ms >= 158_790 && ms < 162_230) && ms < 206_850 {
             self.fluid.render_glyphs(canvas);
             draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);
             draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);
