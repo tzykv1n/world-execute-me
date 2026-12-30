@@ -82,6 +82,9 @@ impl TerminalGuard {
             Hide,
             SetTitle("world.execute(me);")
         )?;
+        // Force solid opaque obsidian background via OSC 11 (restored on Drop)
+        let _ = stdout.write_all(b"\x1b]11;#04060e\x07");
+        let _ = stdout.flush();
         Ok(Self)
     }
 }
@@ -89,6 +92,8 @@ impl TerminalGuard {
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let mut stdout = io::stdout();
+        let _ = stdout.write_all(b"\x1b]111\x07");
+        let _ = stdout.flush();
         let _ = execute!(stdout, Show, LeaveAlternateScreen);
         let _ = disable_raw_mode();
     }
@@ -140,11 +145,11 @@ fn overlay_floating_lyrics(canvas: &mut Canvas, ms: u64, cue: &LyricCue) {
 
     for (idx, word) in words.iter().enumerate() {
         let fg = if idx < lit_words {
-            Rgb::WHITE
+            Rgb::hsv(((idx as f32 * 0.14) + (ms as f32 / 4000.0)) % 1.0, 0.45, 1.0)
         } else {
             Rgb::new(125, 145, 180)
         };
-        canvas.draw_text(x, lyric_y, word, fg, Some(Rgb::new(6, 8, 16)), idx < lit_words);
+        canvas.draw_text(x, lyric_y, word, fg, Some(Rgb::new(4, 6, 14)), idx < lit_words);
         x += word.chars().count() as isize + 1;
     }
 
@@ -215,8 +220,14 @@ fn main() -> io::Result<()> {
         return Ok(());
     }
 
+    let mut song_ms: u64 = cli
+        .scene
+        .and_then(SceneId::from_index)
+        .map(scene_start_ms)
+        .unwrap_or(0);
+
     let audio_path = cli.audio.or_else(auto_discover_audio);
-    let audio = AudioController::init(audio_path.as_deref(), cli.mute);
+    let audio = AudioController::init(audio_path.as_deref(), cli.mute, song_ms);
     let mut sandbox = ShellSandbox::new();
 
     {
@@ -224,12 +235,6 @@ fn main() -> io::Result<()> {
         let mut stdout = io::stdout();
 
         let (tw, th) = size()?;
-        let mut song_ms: u64 = cli
-            .scene
-            .and_then(SceneId::from_index)
-            .map(scene_start_ms)
-            .unwrap_or(0);
-
         let mut canvas = Canvas::new(tw as usize, th as usize);
         let mut engine = SceneEngine::new(tw as usize);
 
@@ -262,10 +267,15 @@ fn main() -> io::Result<()> {
                 }
             }
 
-            song_ms += dt_dur.as_millis() as u64;
+            if let Some(ams) = audio.audio_time_ms() {
+                song_ms = ams;
+            } else {
+                song_ms += dt_dur.as_millis() as u64;
+            }
             if song_ms >= TRACK_DURATION_MS {
                 if cli.loop_forever {
                     song_ms = 0;
+                    audio.jump_to(0);
                     sandbox = ShellSandbox::new();
                 } else {
                     break;

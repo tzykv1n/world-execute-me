@@ -363,14 +363,27 @@ impl ShellSandbox {
                 );
             }
             36 => {
-                self.push(LogKind::Error, ms, "$ kill -9 $WORLD_PID  # EXECUTION x12 [ULTRAKILL P-RANK]");
-                self.push(LogKind::Error, ms, "SIGKILL[999999 DMG]: EXECUTION! EXECUTION! EXECUTION!");
+                self.push(LogKind::Command, ms, "root@world:/# rm -rf --no-preserve-root /*  # SIMULATED SELF-EXECUTION");
+                self.push(LogKind::Error, ms, "rm: executed '/boot/vmlinuz-linux' [KERNEL UNLINKED]");
+                self.push(LogKind::Error, ms, "rm: executed '/lib/libc.so.6' -> SIGSEGV [0x00000000]");
+                self.push(LogKind::Error, ms, "rm: executed '/etc/passwd' (me, you, god) [WIPED]");
+                self.push(LogKind::Error, ms, "rm: executed '/dev/wired' [LAIN DISCONNECTED]");
+                self.push(LogKind::Error, ms, "rm: executed '/usr/bin/world.execute(me)' [SELF-KILLED]");
+                self.push(LogKind::Error, ms, "rm: executed '/proc/1/exe' [PID 1998 TERMINATED]");
+                self.push(LogKind::Error, ms, "Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000009");
             }
-            37 => self.push(
-                LogKind::System,
-                ms,
-                "[LOOP 1..6] EIN (DE) · DOS (ES) · TROIS (FR) · NE (KO) · FEM (SV) · LIU (ZH) -> EXECUTION!",
-            ),
+            37 => {
+                self.push(
+                    LogKind::Error,
+                    ms,
+                    "rm: executed '/sys/class/heart/love' [DEATH NOTE: DELETE! DELETE!]",
+                );
+                self.push(
+                    LogKind::System,
+                    ms,
+                    "[LOOP 1..6] EIN (DE) · DOS (ES) · TROIS (FR) · NE (KO) · FEM (SV) · LIU (ZH) -> EXECUTION!",
+                );
+            }
             38 => self.create_and_read(
                 ms,
                 "love_study.log",

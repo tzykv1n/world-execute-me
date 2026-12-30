@@ -495,3 +495,144 @@ pub fn draw_tron_grid(canvas: &mut Canvas, t: f32, col: Rgb) {
         canvas.draw_line(0.0, y, pw - 1.0, y, col.scale(0.35 + frac * 0.65));
     }
 }
+
+/// 3D Z-buffered ASCII/Braille shaded Donut / Torus with rainbow plasma lighting
+pub fn draw_3d_torus(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.30).min(canvas.px_w as f32 * 0.24);
+    let a = t * 1.1;
+    let b = t * 0.7;
+    let (ca, sa) = (a.cos(), a.sin());
+    let (cb, sb) = (b.cos(), b.sin());
+
+    let mut th = 0.0f32;
+    while th < std::f32::consts::TAU {
+        let (ct, st) = (th.cos(), th.sin());
+        let mut ph = 0.0f32;
+        while ph < std::f32::consts::TAU {
+            let (cp, sp) = (ph.cos(), ph.sin());
+            let h = ct + 2.0;
+            let d = 1.0 / (sp * h * sa + st * ca + 4.8);
+            let t_val = sp * h * ca - st * sa;
+            let px = cx + scale * 1.65 * d * (cp * h * cb - t_val * sb);
+            let py = cy + scale * 1.45 * d * (cp * h * sb + t_val * cb);
+            let lum = (st * sa - sp * ct * ca) * cb
+                - sp * ct * sa
+                - st * ca
+                - cp * ct * sb;
+            if lum > -0.2 {
+                let shade = ((lum + 0.2) / 1.4).clamp(0.15, 1.0);
+                let col = col_a.lerp(col_b, (ph / std::f32::consts::TAU + t * 0.2).fract()).scale(shade);
+                canvas.plot_px(px.round() as i32, py.round() as i32, col);
+            }
+            ph += 0.14;
+        }
+        th += 0.20;
+    }
+}
+
+/// Bad Apple!! (Touhou) stark high-contrast monochrome B&W split + rotating Apple/Yin-Yang silhouette
+pub fn draw_bad_apple(canvas: &mut Canvas, t: f32) {
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    let aspect = (cols / rows) * 0.5;
+    let spin = t * 1.6;
+    let (cs, sn) = (spin.cos(), spin.sin());
+
+    for y in 0..canvas.rows {
+        let ny = (y as f32 / rows - 0.5) * 2.0;
+        for x in 0..canvas.cols {
+            let nx = (x as f32 / cols - 0.5) * 2.0 * aspect;
+            // Rotate coordinates
+            let rx = nx * cs - ny * sn;
+            let ry = nx * sn + ny * cs;
+
+            let r2 = rx * rx + ry * ry;
+            let in_circle = r2 < 0.72;
+            let white = if in_circle {
+                // Classic Yin-Yang / Bad Apple rotating contrast
+                let top_lobe = rx * rx + (ry - 0.425).powi(2) < 0.18;
+                let bot_lobe = rx * rx + (ry + 0.425).powi(2) < 0.18;
+                let top_dot = rx * rx + (ry - 0.425).powi(2) < 0.028;
+                let bot_dot = rx * rx + (ry + 0.425).powi(2) < 0.028;
+                if top_dot {
+                    false
+                } else if bot_dot {
+                    true
+                } else if top_lobe {
+                    true
+                } else if bot_lobe {
+                    false
+                } else {
+                    rx > 0.0
+                }
+            } else {
+                // Diagonal sweeping Bad Apple!! background wipe
+                (nx * 0.8 + ny * 0.4 + (t * 1.2).sin() * 0.5) > 0.0
+            };
+
+            let bg = if white {
+                Rgb::new(242, 244, 248)
+            } else {
+                Rgb::new(6, 6, 10)
+            };
+            canvas.set_bg(x, y, bg);
+        }
+    }
+    canvas.draw_text_centered(
+        (canvas.rows / 2) as isize + 4,
+        "Bad Apple!! // 流れる時の中で [TOUHOU SILHOUETTE]",
+        Rgb::CRIMSON,
+        Some(Rgb::new(8, 8, 12)),
+        true,
+    );
+}
+
+/// Serial Experiments Lain: Overhead power-lines, telephone poles & humming electric arcs
+pub fn draw_lain_powerlines(canvas: &mut Canvas, t: f32) {
+    let pw = canvas.px_w as f32;
+    let ph = canvas.px_h as f32;
+    for pole in [0.16f32, 0.84f32] {
+        let px = pw * pole;
+        canvas.draw_line(px, ph * 0.18, px, ph * 0.95, Rgb::new(110, 125, 160));
+        canvas.draw_line(px - pw * 0.06, ph * 0.25, px + pw * 0.06, ph * 0.25, Rgb::CYAN);
+        canvas.draw_line(px - pw * 0.05, ph * 0.34, px + pw * 0.05, ph * 0.34, Rgb::CRIMSON);
+    }
+    // Catenary sagging power wires humming in the Wired
+    for w in 0..3 {
+        let y_end = ph * (0.25 + w as f32 * 0.05);
+        let sag = ph * (0.09 + w as f32 * 0.03) + (t * 18.0 + w as f32).sin() * 1.5;
+        let x0 = pw * 0.16;
+        let x1 = pw * 0.84;
+        let mut prev: Option<(f32, f32)> = None;
+        for step in 0..=48 {
+            let u = step as f32 / 48.0;
+            let x = x0 + (x1 - x0) * u;
+            let y = y_end + sag * (1.0 - (2.0 * u - 1.0).powi(2));
+            if let Some((lx, ly)) = prev {
+                let col = if w == 1 { Rgb::CRIMSON } else { Rgb::CYAN };
+                canvas.draw_line(lx, ly, x, y, col.scale(0.8));
+            }
+            prev = Some((x, y));
+        }
+    }
+}
+
+/// Jujutsu Kaisen: Gojo's Hollow Purple (Azure Blue + Reversal Red -> Purple Singularity)
+pub fn draw_hollow_purple(canvas: &mut Canvas, t: f32) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let merge = ((t - 40.7) / 3.2).clamp(0.0, 1.0);
+    let sep = (1.0 - merge) * canvas.px_w as f32 * 0.24;
+    let r = (canvas.px_h as f32 * 0.14) * (1.0 + merge * 0.7);
+    if merge < 0.85 {
+        canvas.draw_circle(cx - sep, cy, r, Rgb::new(40, 160, 255));
+        canvas.draw_circle(cx + sep, cy, r, Rgb::CRIMSON);
+    } else {
+        for ring in 1..=4 {
+            canvas.draw_circle(cx, cy, r * (0.4 + ring as f32 * 0.22), Rgb::VIOLET);
+        }
+        canvas.draw_circle(cx, cy, r * 0.35, Rgb::WHITE);
+    }
+}

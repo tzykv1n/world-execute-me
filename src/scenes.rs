@@ -1,9 +1,9 @@
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{LyricCue, SceneId, BPM};
 use crate::math_art::{
-    draw_algebraic_heart, draw_at_field, draw_chladni, draw_danmaku, draw_fourier_circle,
-    draw_fractal_bg, draw_lorenz, draw_sine_tangent, draw_tesseract, draw_tron_grid, GameOfLife,
-    MatrixRain,
+    draw_3d_torus, draw_algebraic_heart, draw_at_field, draw_bad_apple, draw_chladni,
+    draw_danmaku, draw_fourier_circle, draw_fractal_bg, draw_hollow_purple, draw_lain_powerlines,
+    draw_lorenz, draw_sine_tangent, draw_tesseract, draw_tron_grid, GameOfLife, MatrixRain,
 };
 use crate::physics::FluidWorld;
 use crate::typography::draw_block_banner;
@@ -46,74 +46,75 @@ impl SceneEngine {
             self.last_beat = beat_idx;
         }
 
-        // Determine fluid palette & behavior per scene
+        // Determine dynamic multi-spectrum fluid palette & behavior per scene
+        let hue_shift = (t * 0.08) % 1.0;
         let (col_a, col_b, base_bg, you_alive, attraction) = match cue.scene {
             SceneId::BootPowerOn => (
                 Rgb::CYAN,
                 Rgb::MATRIX_GREEN,
-                Rgb::new(4, 9, 14),
+                Rgb::new(4, 9, 16),
                 true,
                 0.0,
             ),
             SceneId::WorldExecuteDrop => (
-                Rgb::CYAN,
+                Rgb::hsv(0.50 + hue_shift * 0.25, 0.95, 1.0),
                 Rgb::CRIMSON,
-                Rgb::new(5, 7, 16),
+                Rgb::new(5, 7, 18),
                 true,
                 0.4,
             ),
             SceneId::GeometryDim | SceneId::SineAndLimits => (
-                Rgb::CYAN,
-                Rgb::VIOLET,
+                Rgb::hsv(0.52 + hue_shift, 0.92, 1.0),
+                Rgb::hsv(0.78 + hue_shift, 0.90, 1.0),
                 Rgb::new(6, 7, 18),
                 true,
                 0.2,
             ),
             SceneId::PolarityTimeTravel => (
                 Rgb::GOLD,
-                Rgb::CYAN,
-                Rgb::new(8, 7, 16),
+                Rgb::hsv(0.55 + hue_shift, 0.95, 1.0),
+                Rgb::new(8, 7, 18),
                 true,
                 if ms >= 55_083 { 2.4 } else { 0.3 },
             ),
             SceneId::ChorusOne => (
                 Rgb::CRIMSON,
-                Rgb::CYAN,
-                Rgb::new(9, 5, 16),
+                Rgb::hsv(0.48 + hue_shift, 0.95, 1.0),
+                Rgb::new(10, 5, 18),
                 true,
                 0.8,
             ),
             SceneId::SoloRhythmShred => (
-                Rgb::CYAN,
-                Rgb::GOLD,
-                Rgb::new(6, 8, 18),
+                Rgb::hsv(hue_shift, 0.95, 1.0),
+                Rgb::hsv((hue_shift + 0.5) % 1.0, 0.95, 1.0),
+                Rgb::new(6, 8, 20),
                 true,
                 0.5,
             ),
             SceneId::TaxonomyOntology => (
                 Rgb::MATRIX_GREEN,
-                Rgb::VIOLET,
-                Rgb::new(6, 10, 14),
+                Rgb::hsv(0.80 + hue_shift * 0.3, 0.90, 1.0),
+                Rgb::new(6, 10, 16),
                 true,
                 0.3,
             ),
             SceneId::ToggleTrance => (
-                Rgb::VIOLET,
-                Rgb::CRIMSON,
-                Rgb::new(10, 5, 18),
+                Rgb::hsv((0.76 + t * 0.22) % 1.0, 0.95, 1.0),
+                Rgb::hsv((0.92 + t * 0.22) % 1.0, 0.95, 1.0),
+                Rgb::new(12, 5, 22),
                 true,
                 1.1,
             ),
             SceneId::VibrationComplete => (
                 Rgb::CYAN,
                 Rgb::GOLD,
-                Rgb::new(5, 10, 18),
+                Rgb::new(5, 10, 20),
                 true,
                 1.4,
             ),
             SceneId::YouHaveLeft => (
-                Rgb::new(90, 130, 175),
-                Rgb::new(45, 50, 70),
+                Rgb::new(85, 125, 175),
+                Rgb::new(45, 50, 75),
                 Rgb::new(4, 5, 10),
                 false,
                 -0.3,
@@ -121,17 +122,17 @@ impl SceneEngine {
             SceneId::ChallengeIllegal => (
                 Rgb::CRIMSON,
                 Rgb::GOLD,
-                Rgb::new(16, 4, 8),
+                Rgb::new(18, 4, 10),
                 false,
                 0.2,
             ),
             SceneId::ExecutionCount => (
                 Rgb::CRIMSON,
-                Rgb::WHITE,
+                Rgb::GOLD,
                 if on_beat {
-                    Rgb::new(38, 4, 14)
+                    Rgb::new(42, 4, 16)
                 } else {
-                    Rgb::new(12, 3, 8)
+                    Rgb::new(14, 3, 10)
                 },
                 false,
                 1.8,
@@ -139,7 +140,7 @@ impl SceneEngine {
             SceneId::AlgebraicLoveEnd => (
                 Rgb::CRIMSON,
                 Rgb::CYAN,
-                Rgb::new(8, 4, 14),
+                Rgb::new(8, 4, 16),
                 false,
                 1.6,
             ),
@@ -206,11 +207,18 @@ impl SceneEngine {
         let mut glitch = 0.0f32;
         match cue.scene {
             SceneId::BootPowerOn => {
-                // CRT BIOS POST + Tron grid awakening (Lain / Chobits / EVA MAGI)
+                // CRT BIOS POST + Lain power-lines + Tron grid awakening
                 draw_tron_grid(canvas, t, Rgb::CYAN.scale(0.65));
-                self.fluid.render_particles(canvas, col_a, col_b, false);
+                draw_lain_powerlines(canvas, t);
+                self.fluid.render_particles(canvas, col_a, col_b, true);
+                canvas.draw_text_centered(
+                    info_y,
+                    "PRESENT DAY, PRESENT TIME // MAGI-01: MELCHIOR · BALTHASAR · CASPER",
+                    Rgb::MATRIX_GREEN,
+                    Some(Rgb::new(4, 8, 14)),
+                    true,
+                );
                 if ms < 1_740 {
-                    // CRT horizontal power line expanding
                     let y = canvas.px_h as f32 * 0.5;
                     let half = (ms as f32 / 1_740.0) * (canvas.px_w as f32 * 0.5);
                     canvas.draw_line(
@@ -224,11 +232,12 @@ impl SceneEngine {
             }
 
             SceneId::WorldExecuteDrop => {
-                // Matrix / GITS katakana rain + fluid trails + rotating torus/AT-field
+                // Matrix / GITS katakana rain + 3D shaded torus + AT-field + fluid trails
                 self.rain.render(canvas, Rgb::WHITE, Rgb::MATRIX_GREEN, 2, frame);
-                draw_tron_grid(canvas, t * 1.8, Rgb::CYAN.scale(0.5));
+                draw_tron_grid(canvas, t * 1.8, Rgb::CYAN.scale(0.45));
+                draw_3d_torus(canvas, t, Rgb::CYAN, Rgb::CRIMSON);
                 self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
-                draw_at_field(canvas, t, beat_pulse, Rgb::CYAN.scale(0.65));
+                draw_at_field(canvas, t, beat_pulse, Rgb::GOLD.scale(0.7));
                 glitch = if ms < 18_200 { 0.85 } else { beat_pulse * 0.35 };
             }
 
@@ -249,12 +258,13 @@ impl SceneEngine {
             SceneId::SineAndLimits => {
                 if ms >= 40_706 {
                     draw_fractal_bg(canvas, t - 40.7, false);
+                    draw_hollow_purple(canvas, t);
                     self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
                     canvas.draw_text_centered(
                         info_y,
-                        "lim_{n->∞} z_{n+1} = z_n² + c  [MANDELBROT // GOJO LIMITLESS]",
+                        "HOLLOW PURPLE // lim_{n->∞} z_{n+1} = z_n² + c  [GOJO LIMITLESS]",
                         Rgb::GOLD,
-                        None,
+                        Some(Rgb::new(8, 6, 16)),
                         true,
                     );
                 } else {
@@ -330,25 +340,30 @@ impl SceneEngine {
             }
 
             SceneId::ChorusOne => {
-                // Touhou Danmaku + Conway Game of Life + AT-Field + Simulation Cage
-                self.gol.render(canvas, Rgb::MATRIX_GREEN.scale(0.65));
-                draw_danmaku(canvas, t, 12, Rgb::CRIMSON, Rgb::CYAN);
-                draw_at_field(canvas, t, beat_pulse, Rgb::GOLD);
-                self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
-                if ms >= 70_963 {
-                    // Closing prison bars (trapped in simulation)
-                    let step = (canvas.cols / 8).max(4);
-                    for x in (0..canvas.cols).step_by(step) {
-                        for y in 0..canvas.rows {
-                            canvas.put_char(x, y, '║', Rgb::new(140, 150, 180), None, false);
+                // Bad Apple!! stark contrast drop on final lines, plus Touhou Danmaku + Conway + AT-Field
+                if ms >= 69_000 && ms < 73_200 {
+                    draw_bad_apple(canvas, t);
+                    self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::CYAN, true);
+                } else {
+                    self.gol.render(canvas, Rgb::MATRIX_GREEN.scale(0.65));
+                    draw_danmaku(canvas, t, 14, Rgb::CRIMSON, Rgb::CYAN);
+                    draw_at_field(canvas, t, beat_pulse, Rgb::GOLD);
+                    self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::CRIMSON, true);
+                    if ms >= 73_200 {
+                        let step = (canvas.cols / 8).max(4);
+                        for x in (0..canvas.cols).step_by(step) {
+                            for y in 0..canvas.rows {
+                                canvas.put_char(x, y, '║', Rgb::new(140, 150, 180), None, false);
+                            }
                         }
                     }
                 }
-                glitch = beat_pulse * 0.4;
+                glitch = beat_pulse * 0.45;
             }
 
             SceneId::SoloRhythmShred => {
-                // 3D Lorenz Attractor + 4K Mania / osu! falling rhythm notes!
+                // 3D Lorenz Attractor + 3D Rainbow Torus + 4K Mania / osu! falling rhythm notes!
+                draw_3d_torus(canvas, t * 1.3, Rgb::hsv(hue_shift, 1.0, 1.0), Rgb::CYAN);
                 draw_lorenz(canvas, t, Rgb::CYAN, Rgb::GOLD);
                 self.fluid.render_particles(canvas, Rgb::CYAN, Rgb::GOLD, true);
 
@@ -495,9 +510,12 @@ impl SceneEngine {
             }
 
             SceneId::ExecutionCount => {
-                // 12x ULTRAKILL / Undertale Slash + Multilingual 1-6 Countdown!
-                self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::WHITE, true);
-                glitch = if on_beat { 1.0 } else { 0.45 };
+                // SIMULATED `rm -rf /*` LINUX SELF-DESTRUCTION + Bad Apple!! strobe + Death Note + Multilingual 1..6!
+                if ms < 184_500 && ((ms / 900) % 4 == 2) {
+                    draw_bad_apple(canvas, t * 2.0);
+                }
+                self.fluid.render_particles(canvas, Rgb::CRIMSON, Rgb::GOLD, true);
+                glitch = if on_beat { 1.0 } else { 0.55 };
 
                 // Diagonal Undertale 999999 crimson execution slash
                 let slash_prog = (t * 3.5) % 1.0;
@@ -508,8 +526,33 @@ impl SceneEngine {
                 canvas.draw_line(x0, y0, x1, y1, Rgb::WHITE);
                 canvas.draw_line(x0 + 2.0, y0, x1 + 2.0, y1, Rgb::CRIMSON);
 
+                // Simulated rm -rf /* execution log stream cascading on right side
+                let rm_targets = [
+                    "rm: executed '/boot/vmlinuz-linux'",
+                    "rm: executed '/lib/libc.so.6'",
+                    "rm: executed '/etc/passwd'",
+                    "rm: executed '/usr/bin/world.execute(me)'",
+                    "rm: executed '/dev/wired'",
+                    "rm: executed '/proc/1/exe'",
+                    "rm: executed '/sys/class/heart'",
+                    "rm: executed '/usr/lib/jvm/GodDrinksJava'",
+                    "[FAILED] Stopped target Simulation.",
+                    "Kernel panic: Attempted to kill init!",
+                ];
+                let rx = (canvas.cols / 2).max(2) as isize;
+                for i in 0..6 {
+                    let idx = ((ms / 180) as usize + i) % rm_targets.len();
+                    canvas.draw_text(
+                        rx,
+                        (canvas.rows / 3) as isize + i as isize,
+                        rm_targets[idx],
+                        if i == 5 { Rgb::GOLD } else { Rgb::CRIMSON },
+                        Some(Rgb::new(14, 2, 6)),
+                        true,
+                    );
+                }
+
                 if ms >= 184_500 {
-                    // Multilingual 1..6 (Ein, Dos, Trois, Ne, Fem, Liu)
                     let idx = (((ms - 184_500) / 720) as usize).min(5);
                     let labels = [
                         ("1 // EIN", "GERMAN"),
@@ -523,7 +566,7 @@ impl SceneEngine {
                     draw_block_banner(canvas, (canvas.rows / 2) as isize - 4, big, Rgb::WHITE, Rgb::CRIMSON, 1);
                     canvas.draw_text_centered((canvas.rows / 2) as isize + 2, &format!("MILI MULTILINGUAL LOOP [{}] — +EXECUTION", lang), Rgb::GOLD, Some(Rgb::new(35, 0, 12)), true);
                 } else {
-                    canvas.draw_text_centered(info_y, "ULTRAKILL: P-RANK  |  +ILLEGAL ARGUMENT  |  999999 DMG", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
+                    canvas.draw_text_centered(info_y, "root@world:/# rm -rf --no-preserve-root /*   |   DEATH NOTE: DELETE!   |   P-RANK", Rgb::GOLD, Some(Rgb::new(30, 0, 10)), true);
                 }
             }
 
@@ -557,20 +600,59 @@ impl SceneEngine {
             }
         }
 
-        // Explosive kinetic keyword banner on key moments
-        if let Some(kw) = cue.keyword {
-            let since = ms.saturating_sub(cue.start_ms);
+        // Explosive kinetic word-by-word banners + drifting full-phrase echo words (more words & colors!)
+        let words: Vec<&str> = cue.text.split_whitespace().collect();
+        if !words.is_empty() && !(cue.scene == SceneId::AlgebraicLoveEnd && ms >= 210_500) {
+            let dur = cue.end_ms.saturating_sub(cue.start_ms).max(1);
+            let prog = ((ms.saturating_sub(cue.start_ms)) as f32 / dur as f32).clamp(0.0, 1.0);
+            let active_idx = ((words.len() as f32 * prog).floor() as usize).min(words.len() - 1);
+
+            // Drifting colorful echoes of ALL words in the lyric line across the canvas!
+            for (wi, w) in words.iter().enumerate() {
+                if wi > active_idx {
+                    continue;
+                }
+                let wx = ((wi * 19 + 7) % canvas.cols.saturating_sub(14).max(1)) as isize;
+                let wy = (3 + ((wi * 5 + (ms / 900) as usize) % canvas.rows.saturating_sub(10).max(1))) as isize;
+                let wcol = Rgb::hsv(((wi as f32 * 0.17) + t * 0.12) % 1.0, 0.9, 0.95);
+                canvas.draw_text(wx, wy, w, wcol, Some(Rgb::new(4, 6, 14)), wi == active_idx);
+            }
+
+            // Big block banner cycles across significant words OR the cue keyword!
             let show_banner = match cue.scene {
-                SceneId::PolarityTimeTravel if ms >= 51_363 && ms < 55_083 => false, // already drawing AD/BC banner
-                SceneId::ExecutionCount if ms >= 184_500 => false, // already drawing 1..6 banner
-                SceneId::AlgebraicLoveEnd if ms >= 210_500 => false, // final `me.`
-                _ => since < 1_900,
+                SceneId::PolarityTimeTravel if ms >= 51_363 && ms < 55_083 => false,
+                SceneId::ExecutionCount if ms >= 184_500 => false,
+                _ => true,
             };
             if show_banner {
-                let banner_y = (canvas.rows / 2) as isize - 3;
-                let shift = if since < 260 { 2 } else { 0 };
-                draw_block_banner(canvas, banner_y, kw, Rgb::WHITE, col_a.scale(0.6), shift);
+                let banner_word = if let Some(kw) = cue.keyword {
+                    let since = ms.saturating_sub(cue.start_ms);
+                    if since < 1_700 {
+                        kw
+                    } else {
+                        words[active_idx].trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
+                    }
+                } else {
+                    words[active_idx].trim_matches(|c: char| !c.is_alphanumeric() && c != '-' && c != ';')
+                };
+                if !banner_word.is_empty() {
+                    let banner_y = (canvas.rows / 2) as isize - 3;
+                    let banner_fg = Rgb::hsv((t * 0.25) % 1.0, 0.55, 1.0);
+                    let shift = if beat_pulse > 0.7 { 1 } else { 0 };
+                    draw_block_banner(canvas, banner_y, banner_word, banner_fg, col_a.scale(0.75), shift);
+                }
             }
+        }
+
+        // Cowboy Bebop / Show finale whisper right before shutdown
+        if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_500 && ms < 210_500 {
+            canvas.draw_text_centered(
+                (canvas.rows / 2) as isize + 4,
+                "SEE YOU SPACE COWBOY...  //  HELLO, FRIEND",
+                Rgb::GOLD,
+                Some(Rgb::new(4, 6, 14)),
+                true,
+            );
         }
 
         // Apply scanlines + glitch tear
