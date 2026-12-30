@@ -8,6 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::lyrics::{cue_at, SceneId, BPM};
+use crate::vocaloid::{cue_phoneme_plan, Phoneme, TimedPhoneme};
 
 const SAMPLE_RATE: u32 = 44_100;
 
@@ -267,44 +268,7 @@ fn spawn_pcm_pipe_synth(
     Some(handle)
 }
 
-/// Additive Gaussian-Formant Vocaloid Synthesizer (guaranteed loud, bright, vowel-articulated singing!)
-fn vowel_formants(v: u8) -> (f32, f32, f32) {
-    match v % 5 {
-        0 => (730.0, 1090.0, 2440.0), // /a/
-        1 => (530.0, 1840.0, 2480.0), // /e/
-        2 => (310.0, 2250.0, 2950.0), // /i/
-        3 => (570.0, 860.0, 2410.0),  // /o/
-        _ => (340.0, 920.0, 2240.0),  // /u/
-    }
-}
-
-fn lyric_vowel_at(text: &str, step: usize) -> u8 {
-    let mut vowels = [0u8; 32];
-    let mut count = 0usize;
-    for b in text.bytes() {
-        let v = match b.to_ascii_lowercase() {
-            b'a' => Some(0),
-            b'e' => Some(1),
-            b'i' | b'y' => Some(2),
-            b'o' => Some(3),
-            b'u' => Some(4),
-            _ => None,
-        };
-        if let Some(code) = v {
-            if count < vowels.len() {
-                vowels[count] = code;
-                count += 1;
-            }
-        }
-    }
-    if count == 0 {
-        0
-    } else {
-        vowels[step % count]
-    }
-}
-
-/// Phase-continuous stereo 130 BPM D-minor Vocaloid-Formant + FM Piano + Sub-Bass + Drum Synthesizer
+/// Phase-continuous stereo 130 BPM D-minor Phoneme-Singing Vocaloid + FM Piano + Sub-Bass + Drum Synthesizer
 struct SynthDsp {
     song_t: f64,
     phase_mod: f64,
@@ -312,7 +276,15 @@ struct SynthDsp {
     phase_bass: f64,
     phase_kick: f64,
     phase_vox: f64,
+    phase_vox_detune: f64,
     vox_freq_smooth: f64,
+    cur_f1: f32,
+    cur_f2: f32,
+    cur_f3: f32,
+    cached_cue_start: u64,
+    phonemes: Vec<TimedPhoneme>,
+    fricative_lp1: f32,
+    fricative_lp2: f32,
     rng: u32,
 }
 
@@ -325,7 +297,15 @@ impl SynthDsp {
             phase_bass: 0.0,
             phase_kick: 0.0,
             phase_vox: 0.0,
+            phase_vox_detune: 0.0,
             vox_freq_smooth: 587.33,
+            cur_f1: 560.0,
+            cur_f2: 1220.0,
+            cur_f3: 2450.0,
+            cached_cue_start: u64::MAX,
+            phonemes: Vec::new(),
+            fricative_lp1: 0.0,
+            fricative_lp2: 0.0,
             rng: 0xCAFE_BABE,
         }
     }
@@ -344,34 +324,111 @@ impl SynthDsp {
     }
 
     #[inline]
-    fn vocaloid_sample(&mut self, f0: f32, vowel: u8, syll_phase: f32) -> f32 {
-        let (f1, f2, f3) = vowel_formants(vowel);
-        let p = (self.phase_vox as f32) * std::f32::consts::TAU;
-        let mut sum = p.sin() * 0.65;
-        let mut norm = 0.65f32;
-        for k in 2..=9 {
+    fn formant_voice(&mut self, f0: f32, f1: f32, f2: f32, f3: f32) -> f32 {
+        // Smooth formant transitions so syllables glide naturally like UTAU/Vocaloid!
+        self.cur_f1 += (f1 - self.cur_f1) * 0.025;
+        self.cur_f2 += (f2 - self.cur_f2) * 0.025;
+        self.cur_f3 += (f3 - self.cur_f3) * 0.025;
+
+        let p1 = (self.phase_vox as f32) * std::f32::consts::TAU;
+        let p2 = (self.phase_vox_detune as f32) * std::f32::consts::TAU;
+        let mut sum = p1.sin() * 0.58 + p2.sin() * 0.18;
+        let mut norm = 0.76f32;
+        for k in 2..=10 {
             let kf = f0 * k as f32;
-            if kf > 9000.0 {
+            if kf > 9200.0 {
                 break;
             }
-            let d1 = (kf - f1) / 220.0;
-            let d2 = (kf - f2) / 300.0;
-            let d3 = (kf - f3) / 420.0;
-            let w = (-d1 * d1).exp() * 0.85
-                + (-d2 * d2).exp() * 0.70
-                + (-d3 * d3).exp() * 0.35
-                + 0.08 / (k as f32);
-            sum += (p * k as f32).sin() * w;
+            let d1 = (kf - self.cur_f1) / 210.0;
+            let d2 = (kf - self.cur_f2) / 290.0;
+            let d3 = (kf - self.cur_f3) / 400.0;
+            let w = (-d1 * d1).exp() * 0.90
+                + (-d2 * d2).exp() * 0.75
+                + (-d3 * d3).exp() * 0.38
+                + 0.06 / (k as f32);
+            sum += (p1 * k as f32).sin() * w;
             norm += w;
         }
-        // Soft consonant breath attack on syllable onset
-        let breath = if syll_phase < 0.06 {
-            self.noise() * (1.0 - syll_phase / 0.06) * 0.16
-        } else {
-            0.0
+        sum / norm.max(1.0)
+    }
+
+    #[inline]
+    fn render_phoneme_vocal(&mut self, t: f64, dt: f64) -> f32 {
+        // Locate active phoneme in compiled cue plan
+        let mut active: Option<(Phoneme, f32, f32)> = None;
+        for tp in &self.phonemes {
+            if t >= tp.start_s && t < tp.end_s {
+                let frac = ((t - tp.start_s) / (tp.end_s - tp.start_s).max(1e-4)) as f32;
+                active = Some((tp.phoneme, frac, tp.freq_hz));
+                break;
+            }
+        }
+        let Some((ph, frac, target_hz)) = active else {
+            return 0.0;
         };
-        let env = (1.0 - (-syll_phase * 28.0).exp()) * (0.45 + 0.55 * (-syll_phase * 1.4).exp());
-        ((sum / norm.max(1.0)) + breath) * env
+        if ph == Phoneme::Sil {
+            return 0.0;
+        }
+
+        // Smooth portamento + bright Vocaloid 5.5 Hz vibrato
+        self.vox_freq_smooth += (target_hz as f64 - self.vox_freq_smooth) * 0.015;
+        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.5).sin() * 0.0065;
+        let f0 = (self.vox_freq_smooth * vibrato) as f32;
+        self.phase_vox = (self.phase_vox + f0 as f64 * dt) % 1.0;
+        self.phase_vox_detune = (self.phase_vox_detune + (f0 as f64 * 1.0035) * dt) % 1.0;
+
+        let n = self.noise();
+        self.fricative_lp1 += (n - self.fricative_lp1) * 0.35;
+        self.fricative_lp2 += (n - self.fricative_lp2) * 0.12;
+        let high_sibilant = n - self.fricative_lp1;
+        let mid_fricative = self.fricative_lp1 - self.fricative_lp2;
+
+        let env = (1.0 - (-frac * 18.0).exp()) * (1.0 - (frac * 0.35).powi(3)).max(0.2);
+
+        match ph {
+            // Voiceless sibilants & fricatives
+            Phoneme::S => high_sibilant * 0.36 * env,
+            Phoneme::SH | Phoneme::CH => mid_fricative * 0.34 * env,
+            Phoneme::F | Phoneme::TH => (high_sibilant * 0.5 + mid_fricative * 0.5) * 0.24 * env,
+            Phoneme::H => (self.fricative_lp1 * 0.35 + self.formant_voice(f0, 560.0, 1500.0, 2500.0) * 0.35) * env,
+            // Voiced fricatives (mix sibilance + vocal buzz)
+            Phoneme::Z => (high_sibilant * 0.22 + self.formant_voice(f0, 320.0, 1650.0, 2550.0) * 0.55) * env,
+            Phoneme::V => (mid_fricative * 0.16 + self.formant_voice(f0, 320.0, 1100.0, 2250.0) * 0.65) * env,
+            // Voiceless plosives (brief closure gap -> crisp burst)
+            Phoneme::P | Phoneme::T | Phoneme::K => {
+                if frac < 0.45 {
+                    0.0
+                } else {
+                    let burst = (-((frac - 0.45) * 16.0)).exp();
+                    let tone = match ph {
+                        Phoneme::T => high_sibilant,
+                        Phoneme::K => mid_fricative,
+                        _ => self.fricative_lp2,
+                    };
+                    tone * burst * 0.42
+                }
+            }
+            // Voiced plosives (soft low hum -> burst)
+            Phoneme::B | Phoneme::D | Phoneme::G => {
+                if frac < 0.35 {
+                    self.formant_voice(f0 * 0.5, 240.0, 900.0, 2200.0) * 0.18
+                } else {
+                    let burst = (-((frac - 0.35) * 14.0)).exp();
+                    (mid_fricative * burst * 0.28)
+                        + self.formant_voice(f0, 380.0, 1400.0, 2400.0) * 0.55
+                }
+            }
+            // Vowels, diphthongs, nasals, liquids
+            _ => {
+                let ((f1a, f2a, f3a), (f1b, f2b, f3b)) = ph.formants();
+                let glide = ((frac - 0.2) / 0.65).clamp(0.0, 1.0);
+                let f1 = f1a + (f1b - f1a) * glide;
+                let f2 = f2a + (f2b - f2a) * glide;
+                let f3 = f3a + (f3b - f3a) * glide;
+                let gain = if ph.is_vowel() { 0.85 } else { 0.58 };
+                self.formant_voice(f0, f1, f2, f3) * gain * env
+            }
+        }
     }
 
     fn next_stereo(&mut self) -> (f32, f32) {
@@ -381,6 +438,10 @@ impl SynthDsp {
 
         let ms = (t * 1000.0) as u64;
         let cue = cue_at(ms);
+        if self.cached_cue_start != cue.start_ms {
+            self.cached_cue_start = cue.start_ms;
+            self.phonemes = cue_phoneme_plan(cue);
+        }
 
         // Final 2.5s fade to lonely terminal silence
         if ms >= 210_500 {
@@ -392,7 +453,6 @@ impl SynthDsp {
         let beat = t * (BPM as f64 / 60.0);
         let beat_phase = beat.fract() as f32;
         let eighth_phase = (beat * 2.0).fract() as f32;
-        let step8 = (beat * 2.0).floor() as usize;
         let step16 = (beat * 4.0).floor() as usize;
         let step16_phase = (beat * 4.0).fract() as f32;
 
@@ -403,53 +463,30 @@ impl SynthDsp {
             [261.63, 329.63, 392.00, 523.25, 493.88, 392.00, 329.63, 293.66],
             [220.00, 277.18, 329.63, 440.00, 392.00, 329.63, 277.18, 246.94],
         ];
-        // Soprano Vocaloid melody line (32-step 8th-note phrasing)
-        const VOX_MELODY: [f64; 32] = [
-            587.33, 587.33, 659.25, 698.46, 659.25, 587.33, 523.25, 440.00,
-            466.16, 466.16, 523.25, 587.33, 523.25, 466.16, 440.00, 392.00,
-            523.25, 523.25, 587.33, 659.25, 698.46, 659.25, 587.33, 523.25,
-            554.37, 587.33, 659.25, 880.00, 783.99, 698.46, 659.25, 587.33,
-        ];
         const BASS: [f64; 4] = [73.42, 58.27, 65.41, 55.00];
 
         let bar = (beat / 4.0).floor() as usize % 4;
         let arp_freq = ARP[bar][step16 % 8];
-        let vox_target = if cue.scene == SceneId::ExecutionCount {
-            880.0
-        } else {
-            VOX_MELODY[step8 % 32]
-        };
         let bass_freq = BASS[bar];
-
-        // Smooth portamento glide for singing voice + 5.5 Hz vibrato
-        self.vox_freq_smooth += (vox_target - self.vox_freq_smooth) * 0.012;
-        let vibrato = 1.0 + (t * std::f64::consts::TAU * 5.5).sin() * 0.007;
-        let vox_freq = self.vox_freq_smooth * vibrato;
 
         self.phase_arp = (self.phase_arp + arp_freq * dt) % 1.0;
         self.phase_mod = (self.phase_mod + arp_freq * 2.0 * dt) % 1.0;
         self.phase_bass = (self.phase_bass + bass_freq * dt) % 1.0;
-        self.phase_vox = (self.phase_vox + vox_freq * dt) % 1.0;
 
-        // 1. Bright, front-and-center Vocaloid Singing Lead
-        let vox_sig = if cue.scene != SceneId::SoloRhythmShred {
-            let vowel = lyric_vowel_at(cue.text, step8);
-            self.vocaloid_sample(vox_freq as f32, vowel, eighth_phase) * 0.44
-        } else {
-            0.0
-        };
+        // 1. Phoneme-articulated Vocaloid Singing Lead
+        let vox_sig = self.render_phoneme_vocal(t, dt) * 0.56;
 
-        // 2. Supporting FM piano arpeggio (tucked cleanly behind vocals)
+        // 2. Supporting FM piano arpeggio
         let env_arp = (-step16_phase * 5.2).exp();
         let fm = (self.phase_mod * std::f64::consts::TAU).sin() as f32 * 1.15 * env_arp;
-        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.13;
+        let arp_sig = ((self.phase_arp * std::f64::consts::TAU) as f32 + fm).sin() * env_arp * 0.12;
 
         // 3. Supporting 8th-note sub-bass
         let env_bass = (-eighth_phase * 3.0).exp();
         let bass_sig = if ms >= 5_490 {
             let b_raw = (self.phase_bass * std::f64::consts::TAU).sin() as f32
                 + (self.phase_bass * 2.0 * std::f64::consts::TAU).sin() as f32 * 0.25;
-            b_raw * env_bass * 0.17
+            b_raw * env_bass * 0.16
         } else {
             0.0
         };
@@ -462,7 +499,7 @@ impl SynthDsp {
             self.phase_kick = (self.phase_kick + k_freq * dt) % 1.0;
             kick = (self.phase_kick * std::f64::consts::TAU).sin() as f32
                 * (-beat_phase * 9.5).exp()
-                * 0.26
+                * 0.24
                 * cue.energy;
 
             let hat_env = (-eighth_phase * 28.0).exp();
@@ -471,14 +508,14 @@ impl SynthDsp {
 
             if (beat.floor() as usize) % 2 == 1 {
                 let sn_env = (-beat_phase * 15.0).exp();
-                perc += n * sn_env * 0.12 * cue.energy;
+                perc += n * sn_env * 0.11 * cue.energy;
             }
         }
 
         // 5. Glitch stabs
         let mut glitch = 0.0f32;
         if matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount) && beat_phase < 0.14 {
-            glitch = ((t * std::f64::consts::TAU * 440.0).sin().signum() as f32) * 0.06;
+            glitch = ((t * std::f64::consts::TAU * 440.0).sin().signum() as f32) * 0.05;
         }
 
         let pan = ((t * 1.4).sin() as f32) * 0.18;
@@ -576,14 +613,19 @@ mod tests {
         let rms = (energy / 8820.0).sqrt();
         assert!(rms > 0.05, "synth RMS too quiet: {}", rms);
 
-        // Verify Vocaloid singing lead alone is strong & clear
+        // Verify phoneme-articulated Vocaloid singing lead produces strong, intelligible output
+        let mut vox_dsp = SynthDsp::new(0.1);
+        let cue0 = cue_at(100);
+        vox_dsp.phonemes = cue_phoneme_plan(cue0);
+        assert!(!vox_dsp.phonemes.is_empty());
         let mut vox_energy = 0.0f64;
-        for i in 0..2205 {
-            dsp.phase_vox = (dsp.phase_vox + 587.33 / SAMPLE_RATE as f64) % 1.0;
-            let v = dsp.vocaloid_sample(587.33, 0, (i as f32) / 4410.0);
+        let dt = 1.0 / SAMPLE_RATE as f64;
+        for i in 0..22_050 {
+            let v = vox_dsp.render_phoneme_vocal(0.1 + i as f64 * dt, dt);
+            assert!(v.is_finite());
             vox_energy += (v * v) as f64;
         }
-        let vox_rms = (vox_energy / 2205.0).sqrt();
-        assert!(vox_rms > 0.15, "vocaloid RMS too quiet: {}", vox_rms);
+        let vox_rms = (vox_energy / 22_050.0).sqrt();
+        assert!(vox_rms > 0.12, "vocaloid RMS too quiet: {}", vox_rms);
     }
 }

@@ -7,6 +7,7 @@ mod references;
 mod scenes;
 mod shell_fs;
 mod typography;
+mod vocaloid;
 
 use std::io::{self, Write};
 use std::path::PathBuf;
