@@ -847,6 +847,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
 }
 
 /// 16-Harmonic Fourier Series Epicycle Butterfly/Star Curve
+#[allow(dead_code)]
 pub fn draw_fourier_butterfly(canvas: &mut Canvas, t: f32) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -973,6 +974,7 @@ pub fn draw_bloch_sphere(canvas: &mut Canvas, t: f32) {
 }
 
 /// Smooth GPU-style Plasma Metaball Shader on background cells
+#[allow(dead_code)]
 pub fn draw_plasma_metaballs(canvas: &mut Canvas, t: f32) {
     let cols = canvas.cols.max(1) as f32;
     let rows = canvas.rows.max(1) as f32;
@@ -1232,6 +1234,7 @@ pub fn draw_klein_mobius(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Fresnel / Euler Clothoid Spiral (integral of cos(s^2), sin(s^2))
+#[allow(dead_code)]
 pub fn draw_euler_spiral(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -1531,6 +1534,7 @@ pub fn draw_halvorsen_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: 
 }
 
 /// Thomas Cyclically Symmetric Strange Attractor (smooth luminous 3D figure-8 nebula)
+#[allow(dead_code)]
 pub fn draw_thomas_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.5;
@@ -1692,6 +1696,7 @@ pub fn draw_gravity_nbody(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Sierpiński Triangle Chaos Game Fractal
+#[allow(dead_code)]
 pub fn draw_sierpinski_chaos(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
     let cy = canvas.px_h as f32 * 0.54;
@@ -1797,6 +1802,7 @@ pub fn draw_hyperbolic_poincare(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: 
 }
 
 /// Live Animated Vector Curl Field Needles
+#[allow(dead_code)]
 pub fn draw_vector_field(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cols = canvas.px_w as f32;
     let rows = canvas.px_h as f32;
@@ -1823,6 +1829,7 @@ pub fn draw_vector_field(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
 }
 
 /// Recursive Breathing Apollonian-style Circle Packing
+#[allow(dead_code)]
 pub fn draw_apollonian_gasket(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     fn pack(canvas: &mut Canvas, cx: f32, cy: f32, r: f32, depth: u32, t: f32, col_a: Rgb, col_b: Rgb) {
         if depth == 0 || r < 3.0 {
@@ -2128,6 +2135,7 @@ pub fn draw_hopf_fibration(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) 
 }
 
 /// 3-Source Wave Interference Caustic Field across the full canvas!
+#[allow(dead_code)]
 pub fn draw_wave_3source(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cols = canvas.cols.max(1) as f32;
     let rows = canvas.rows.max(1) as f32;
@@ -2258,6 +2266,7 @@ pub fn draw_clifford_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: R
 }
 
 /// Animated Rotating Truchet Labyrinth Tiles
+#[allow(dead_code)]
 pub fn draw_truchet_bg(canvas: &mut Canvas, t: f32, col: Rgb) {
     let tick = (t * 1.6) as usize;
     let glyphs = ['╱', '╲'];

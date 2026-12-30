@@ -1,11 +1,11 @@
-use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
 
 use crate::canvas::{Canvas, Rgb};
-use crate::lyrics::{active_word_at, cue_at, SceneId};
+use crate::lyrics::CUES;
 
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 pub enum LogKind {
     Command,
     Created,
@@ -15,17 +15,221 @@ pub enum LogKind {
     System,
 }
 
-pub struct ShellLogEntry {
-    pub kind: LogKind,
-    pub text: String,
-    pub timestamp_ms: u64,
-}
-
 pub struct ShellSandbox {
     pub root: PathBuf,
-    pub logs: VecDeque<ShellLogEntry>,
-    created_files: Vec<PathBuf>,
     last_step: usize,
+}
+
+/// Maps every lyric cue timestamp to an obfuscated, polyglot coding line!
+/// Pure code — zero plain English lyric dumps, packed with CS/programming lore.
+fn code_for_cue(start_ms: u64) -> (&'static str, &'static str) {
+    match start_ms {
+        0 => ("boot.rs", "hw.pwr.write(LINE, 0x01);"),
+        1_330 => ("boot.rs", "assert!(self.shield.engaged());"),
+        3_580 => ("init.ts", "board.place(...self.pieces);"),
+        5_160 => ("main.rs", "let mut me = Lovable::new();"),
+        7_190 => ("main.rs", "me.params = { id: 0, ok: true };"),
+        9_750 => ("bios.c", "init_world(0xCAFEBABE);"),
+        10_900 => ("db.sql", "CREATE TABLE world (me, you);"),
+        12_470 => ("sim.rs", "world.spawn(sim).await?;"),
+        14_780 => ("jvm.java", "world.execute(me); // PID 1"),
+        29_280 => ("geom.py", "if isinstance(me, PointSet):"),
+        30_890 => ("geom.py", "  you.grant(me.dim(R4))"),
+        33_010 => ("ring.rs", "match me { Circle(r) =>"),
+        34_540 => ("ring.rs", "  you.push(TAU * r) }"),
+        36_770 => ("wave.glsl", "float y = sin(w * x + phi);"),
+        38_270 => ("wave.glsl", "you.bind(cos(w * x + phi));"),
+        40_360 => ("lim.hs", "lim (x -> inf) |f x - you| < e"),
+        41_920 => ("lim.rs", "const BOUND: fn() = you;"),
+        44_040 => ("pwr.rs", "toggle_polarity(&mut self.i);"),
+        45_520 => ("pwr.c", "i = (i == AC) ? DC : AC;"),
+        47_270 => ("fb0.c", "memset(fb0, 0x00, SIZE);"),
+        49_110 => ("spin.rs", "rot = (rot + dt * TAU) % TAU;"),
+        50_950 => ("time.rs", "warp(worldline); // 0x571024"),
+        52_990 => ("time.rs", "goto Era::AD(617); /* BC 3691 */"),
+        54_740 => ("db.sql", "SELECT * FROM me JOIN you;"),
+        56_790 => ("mem.rs", "Arc::clone(&us); // deep"),
+        58_650 => ("stim.py", "if can(me) and can(me):"),
+        60_570 => ("stim.py", "  you.emit(DOPAMINE | DELTA)"),
+        62_410 => ("sat.js", "try { me.satisfy(you); }"),
+        64_290 => ("sat.js", "catch { return this; }"),
+        66_170 => ("exec.c", "if (you.happy = true)"),
+        67_990 => ("exec.c", "  execve(\"/bin/exec\", argv);"),
+        70_020 => ("cage.rs", "loop { // EPERM: trapped"),
+        71_400 => ("cage.rs", "  if !exit_exists() { continue; } }"),
+        73_530 => ("bio.rs", "impl Solanum for Me {"),
+        75_290 => ("bio.rs", "  fn yield() -> C6H6O {} }"),
+        77_160 => ("bio.ts", "type Me = Tomato & Antioxidant;"),
+        78_930 => ("bio.ts", "you.merge(C40H56);"),
+        80_930 => ("cat.hs", "cat :: Either Alive Dead"),
+        82_560 => ("cat.sh", "cat /dev/purr > /dev/you"),
+        84_600 => ("qed.rs", "assert!(exists_unique!(God));"),
+        86_210 => ("qed.hs", "qed you Godel -- proof"),
+        88_340 => ("bit.c", "me.flags ^= GENDER_BIT;"),
+        89_910 => ("bit.rs", "enum Role { F, M } // flip"),
+        91_440 => ("eval.js", "eval(anyFn(t)); // 0x727"),
+        93_520 => ("cron.sh", "0 0-23 * * * ./whatever"),
+        95_280 => ("swap.rs", "swap(&mut me.role, &mut you.role);"),
+        97_320 => ("mode.c", "mode = (mode == S) ? M : S;"),
+        98_930 => ("trance.c", "enter_realm(TRANCE);"),
+        101_130 => ("trance.c", "while (dreaming) { spin(); }"),
+        103_030 => ("fft.rs", "fn feel(&mut self) -> Result<()>"),
+        105_220 => ("fft.rs", "  fft(you.wave).peak()"),
+        106_840 => ("ok.rs", "self.ready = true;"),
+        108_690 => ("ok.rs", "return Ok(COMPLETE);"),
+        110_400 => ("fs.c", "unlink(\"characters/you.chr\");"),
+        111_980 => ("fs.c", "rm(\"you.chr\"); // -ENOENT"),
+        112_890 => ("fs.c", "cat you.chr; // 0xDEADBEEF"),
+        113_750 => ("fs.c", "stat(\"you.chr\") == -1"),
+        114_750 => ("fs.c", "peers.len() == 0"),
+        115_600 => ("err.sql", "SELECT * FROM us WHERE you IS NULL;"),
+        117_950 => ("gc.java", "if (gc.canSweep()) {"),
+        119_810 => ("gc.java", "  gc.erase(pointless_frags);"),
+        121_800 => ("gc.rs", "if let Some(prev) = undo() {"),
+        123_550 => ("gc.rs", "  you.stay()?; } // FIXME"),
+        125_330 => ("panic.java", "throw new ChallengeGodError();"),
+        128_420 => ("panic.c", "if (errno == EINVAL) abort();"),
+        130_740 => ("panic.rs", "panic!(\"STOP 0x000000ED\");"),
+        133_900 => ("solo.asm", "int 0x80 ; rk4_overclock"),
+        147_520 => ("kill.c", "kill(-1, SIGKILL); // 0xDEAD"),
+        148_590 => ("kill.sh", "rm -rf --no-preserve-root /*"),
+        149_780 => ("kill.asm", "mov rax, 60 ; syscall"),
+        150_640 => ("kill.rs", "drop(world); // E0503"),
+        151_530 => ("kill.c", "free((void*)0xCAFEBABE);"),
+        152_430 => ("kill.sh", "chmod 000 / && sync"),
+        153_320 => ("kill.py", "os._exit(0xDEAD)"),
+        154_310 => ("kill.c", "*(volatile int*)0 = 0;"),
+        155_200 => ("kill.sh", ":(){ :|:& };:"),
+        156_180 => ("kill.c", "std::terminate();"),
+        157_120 => ("kill.asm", "cli; hlt ; 0x55AA"),
+        158_020 => ("kill.sh", "kill -9 1 # PID 1"),
+        158_790 => ("cnt.rs", "for i in [1, 2] { exec(i); }"),
+        159_660 => ("cnt.rs", "for i in [3, 4] { exec(i); }"),
+        160_450 => ("cnt.rs", "for i in [5, 6] { exec(i); }"),
+        161_510 => ("cnt.c", "assert(false); // HALT"),
+        162_230 => ("ex.py", "if can(me) and can(me):"),
+        164_070 => ("ex.rs", "  world.iter().for_each(kill);"),
+        166_050 => ("ex.py", "elif can(me):"),
+        167_750 => ("ex.rs", "  self.only = Some(EXEC);"),
+        169_610 => ("git.sh", "git checkout HEAD -- you.chr"),
+        171_770 => ("git.sh", "sudo reboot --force"),
+        173_110 => ("loop.c", "while (1) { // trapped"),
+        174_800 => ("loop.c", "  if (0.1 + 0.2 != 0.3) {} }"),
+        176_960 => ("ml.py", "model.train(epochs=inf)"),
+        178_790 => ("ml.py", "loss = cross_entropy(me, you)"),
+        180_780 => ("ai.ts", "prompt(me, \"love?\");"),
+        182_430 => ("ai.rs", "return Ok(LOVE); // NaN!=NaN"),
+        184_330 => ("eq.glsl", "(x*x+y*y-1)^3 == x*x*y*y*y"),
+        187_970 => ("os.sh", "chmod +x /dev/free; free(you);"),
+        189_260 => ("pin.rs", "pin!(self); // trapped"),
+        190_240 => ("pin.rs", "// :q! failed: E_IN_LOVE"),
+        193_460 => ("bios.c", "// 0x5F3759DF -> 0x7C00"),
+        205_560 => ("halt.c", "unlink(\"/boot/vmlinuz\");"),
+        206_850 => ("bios.asm", "hlt ; PXE-E61"),
+        _ => ("wip.rs", "// FIXME: reality"),
+    }
+}
+
+/// Draw a single syntax-highlighted code string starting at (x, y), truncated cleanly at `max_chars`
+fn draw_code_highlighted(
+    canvas: &mut Canvas,
+    x: isize,
+    y: isize,
+    line: &str,
+    typed_chars: usize,
+    show_cursor: bool,
+    bg: Rgb,
+    dim: f32,
+) {
+    let chars: Vec<char> = line.chars().collect();
+    let n = typed_chars.min(chars.len());
+    let mut i = 0usize;
+    let mut cx = x;
+
+    while i < n {
+        let ch = chars[i];
+        // Line comment (`//` or `#` or `--` or `;`)
+        if (ch == '/' && chars.get(i + 1) == Some(&'/'))
+            || (ch == '/' && chars.get(i + 1) == Some(&'*'))
+            || ch == '#'
+            || (ch == '-' && chars.get(i + 1) == Some(&'-'))
+        {
+            while i < n {
+                canvas.put_char(cx as usize, y as usize, chars[i], Rgb::new(110, 128, 158).scale(dim), Some(bg), false);
+                cx += 1;
+                i += 1;
+            }
+            break;
+        }
+        // String literal
+        if ch == '"' {
+            canvas.put_char(cx as usize, y as usize, ch, Rgb::MATRIX_GREEN.scale(dim), Some(bg), false);
+            cx += 1;
+            i += 1;
+            while i < n {
+                let sc = chars[i];
+                canvas.put_char(cx as usize, y as usize, sc, Rgb::MATRIX_GREEN.scale(dim), Some(bg), false);
+                cx += 1;
+                i += 1;
+                if sc == '"' {
+                    break;
+                }
+            }
+            continue;
+        }
+        // Word token (keyword vs identifier vs function)
+        if ch.is_ascii_alphabetic() || ch == '_' {
+            let start = i;
+            while i < n && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            let is_kw = matches!(
+                word.as_str(),
+                "let" | "mut" | "if" | "elif" | "else" | "match" | "fn" | "impl" | "for"
+                    | "in" | "while" | "loop" | "return" | "try" | "catch" | "throw" | "new"
+                    | "const" | "type" | "enum" | "goto" | "assert" | "SELECT" | "FROM"
+                    | "JOIN" | "WHERE" | "CREATE" | "TABLE" | "IS" | "NULL" | "mov" | "cli"
+                    | "hlt" | "syscall" | "int" | "true" | "false" | "and" | "await" | "continue"
+                    | "panic" | "drop" | "break" | "isinstance"
+            );
+            let is_call = chars.get(i) == Some(&'(') || chars.get(i) == Some(&'!');
+            let col = if is_kw {
+                Rgb::new(210, 120, 255)
+            } else if is_call || word.chars().next().map(|c| c.is_ascii_uppercase()).unwrap_or(false) {
+                Rgb::CYAN
+            } else {
+                Rgb::new(225, 234, 248)
+            };
+            for wc in word.chars() {
+                canvas.put_char(cx as usize, y as usize, wc, col.scale(dim), Some(bg), is_kw);
+                cx += 1;
+            }
+            continue;
+        }
+        // Numeric / hex literal
+        if ch.is_ascii_digit() {
+            while i < n && (chars[i].is_ascii_hexdigit() || chars[i] == 'x' || chars[i] == '.') {
+                canvas.put_char(cx as usize, y as usize, chars[i], Rgb::GOLD.scale(dim), Some(bg), false);
+                cx += 1;
+                i += 1;
+            }
+            continue;
+        }
+        // Operators / punctuation
+        let op_col = if matches!(ch, '=' | ':' | ';' | '|' | '&' | '^' | '?' | '!' | '>' | '<' | '+' | '-') {
+            Rgb::CRIMSON.lerp(Rgb::GOLD, 0.4)
+        } else {
+            Rgb::new(155, 175, 205)
+        };
+        canvas.put_char(cx as usize, y as usize, ch, op_col.scale(dim), Some(bg), false);
+        cx += 1;
+        i += 1;
+    }
+
+    if show_cursor && (cx as usize) < canvas.cols {
+        canvas.put_char(cx as usize, y as usize, '█', Rgb::CYAN, Some(bg), true);
+    }
 }
 
 impl ShellSandbox {
@@ -33,258 +237,134 @@ impl ShellSandbox {
         let pid = std::process::id();
         let root = std::env::temp_dir().join(format!("world.execute(me)-{}", pid));
         let _ = fs::create_dir_all(&root);
-        let mut s = Self {
-            root: root.clone(),
-            logs: VecDeque::with_capacity(24),
-            created_files: Vec::new(),
-            last_step: 0,
-        };
-        s.push(LogKind::Command, 0, format!("$ mkdir -p {}", root.display()));
-        s.push(LogKind::System, 0, "0xCAFEBABE".to_string());
-        s
-    }
-
-    fn push(&mut self, kind: LogKind, ms: u64, text: impl Into<String>) {
-        if self.logs.len() >= 10 {
-            self.logs.pop_front();
-        }
-        self.logs.push_back(ShellLogEntry {
-            kind,
-            text: text.into(),
-            timestamp_ms: ms,
-        });
-    }
-
-    fn create_and_read(&mut self, ms: u64, name: &str, content: &str) {
-        let path = self.root.join(name);
-        self.push(LogKind::Command, ms, format!("$ cat > {}", name));
-        match fs::write(&path, content) {
-            Ok(()) => {
-                if !self.created_files.contains(&path) {
-                    self.created_files.push(path.clone());
-                }
-                self.push(
-                    LogKind::Created,
-                    ms,
-                    format!("+ {} ({}B)", name, content.len()),
-                );
-            }
-            Err(e) => {
-                self.push(LogKind::Error, ms, format!("! {} ({})", name, e));
-            }
-        }
-    }
-
-    fn delete_file(&mut self, ms: u64, name: &str) {
-        let path = self.root.join(name);
-        self.push(LogKind::Command, ms, format!("$ rm -f {}", name));
-        match fs::remove_file(&path) {
-            Ok(()) => {
-                self.created_files.retain(|p| p != &path);
-                self.push(LogKind::Deleted, ms, format!("- {}", name));
-            }
-            Err(e) => {
-                self.push(LogKind::Error, ms, format!("rm: {}: {}", name, e));
-            }
-        }
-    }
-
-    fn read_missing_for_error(&mut self, ms: u64, name: &str) {
-        let path = self.root.join(name);
-        self.push(LogKind::Command, ms, format!("$ cat {}", name));
-        match fs::read_to_string(&path) {
-            Ok(txt) => self.push(LogKind::Read, ms, txt),
-            Err(e) => {
-                self.push(LogKind::Error, ms, format!("ENOENT: {} ({})", name, e));
-            }
-        }
+        Self { root, last_step: 0 }
     }
 
     pub fn update_to(&mut self, ms: u64) {
-        let milestones: &[(usize, u64)] = &[
-            (1, 30),
-            (2, 1_380),
-            (3, 5_160),
-            (4, 9_750),
-            (5, 14_780),
-            (6, 29_280),
-            (7, 33_010),
-            (8, 36_770),
-            (9, 40_360),
-            (10, 44_040),
-            (11, 50_950),
-            (12, 58_650),
-            (13, 66_170),
-            (14, 73_530),
-            (15, 77_160),
-            (16, 80_930),
-            (17, 84_600),
-            (18, 88_340),
-            (19, 95_280),
-            (20, 103_030),
-            (21, 110_400),
-            (22, 113_750),
-            (23, 117_950),
-            (24, 125_330),
-            (25, 130_740),
-            (26, 133_900),
-            (27, 147_520),
-            (28, 152_430),
-            (29, 158_790),
-            (30, 162_230),
-            (31, 167_750),
-            (32, 176_960),
-            (33, 184_330),
-            (34, 193_460),
-            (35, 205_560),
-            (36, 206_850),
+        // Real sandbox FS side-effects kept lightweight in /tmp/world.execute(me)-<pid>
+        let steps: &[(usize, u64, &str, bool)] = &[
+            (1, 30, "power.drv", true),
+            (2, 5_160, "me.java", true),
+            (3, 9_750, "world.init", true),
+            (4, 29_280, "points.vec", true),
+            (5, 44_040, "polarity.io", true),
+            (6, 73_530, "eggplant.bio", true),
+            (7, 80_930, "tabby.chr", true),
+            (8, 110_400, "world.init", false),
+            (9, 147_520, "tabby.chr", false),
+            (10, 176_960, "love.eq", true),
+            (11, 205_560, "love.eq", false),
         ];
-
-        for &(step, t) in milestones {
+        for &(step, t, name, create) in steps {
             if self.last_step < step && ms >= t {
                 self.last_step = step;
-                self.fire_step(step, ms);
-            }
-        }
-    }
-
-    fn fire_step(&mut self, step: usize, ms: u64) {
-        match step {
-            1 => self.create_and_read(ms, "power.drv", "ON\n"),
-            2 => self.create_and_read(ms, "pieces.obj", "PROTECTION=1\n"),
-            3 => self.create_and_read(ms, "me.java", "new Lovable(\"me\",0,true,-1);\n"),
-            4 => self.create_and_read(ms, "world.init", "0xCAFEBABE\n"),
-            5 => self.push(LogKind::Command, ms, "$ world.execute(me);".to_string()),
-            6 => self.create_and_read(ms, "points.vec", "R^4\n"),
-            7 => self.create_and_read(ms, "circle.tau", "2πr\n"),
-            8 => self.create_and_read(ms, "sine.tan", "df/dx=cos(x)\n"),
-            9 => self.create_and_read(ms, "limit.inf", "∞\n"),
-            10 => self.create_and_read(ms, "polarity.io", "AC<->DC\n"),
-            11 => self.create_and_read(ms, "worldline", "0617 <-> -3691\n"),
-            12 => self.create_and_read(ms, "stim.q", "Δ\n"),
-            13 => {
-                self.create_and_read(ms, "happy.sig", "1\n");
-                self.delete_file(ms, "pieces.obj");
-            }
-            14 => self.create_and_read(ms, "eggplant.bio", "C6H6O\n"),
-            15 => self.create_and_read(ms, "tomato.bio", "C40H56\n"),
-            16 => self.create_and_read(ms, "tabby.chr", "|ψ⟩\n"),
-            17 => self.create_and_read(ms, "godel.thm", "∀x\n"),
-            18 => self.create_and_read(ms, "chart.osu", "130\n"),
-            19 => self.create_and_read(ms, "role.sw", "S<->M\n"),
-            20 => self.create_and_read(ms, "wave.bin", "cos(nπx)cos(mπy)\n"),
-            21 => self.delete_file(ms, "world.init"),
-            22 => self.read_missing_for_error(ms, "you.chr"),
-            23 => {
-                self.delete_file(ms, "eggplant.bio");
-                self.delete_file(ms, "tomato.bio");
-                self.delete_file(ms, "polarity.io");
-            }
-            24 => self.push(LogKind::Error, ms, "IllegalArgumentException".to_string()),
-            25 => self.read_missing_for_error(ms, "god/grace"),
-            26 => self.push(LogKind::Command, ms, "$ ./solo --rk4".to_string()),
-            27 => {
-                self.delete_file(ms, "tabby.chr");
-                self.delete_file(ms, "sine.tan");
-                self.push(LogKind::Error, ms, "$ rm -rf --no-preserve-root /*".to_string());
-            }
-            28 => self.push(LogKind::Error, ms, "unlink /lib/libc.so.6".to_string()),
-            29 => self.push(LogKind::System, ms, "1 2 3 4 5 6".to_string()),
-            30 => {
-                self.delete_file(ms, "circle.tau");
-                self.delete_file(ms, "points.vec");
-                self.push(LogKind::Error, ms, "unlink /proc/1/exe".to_string());
-            }
-            31 => {
-                self.delete_file(ms, "chart.osu");
-                self.push(LogKind::Error, ms, "SIGKILL PID 1".to_string());
-            }
-            32 => self.create_and_read(ms, "love.eq", "(x²+y²-1)³=x²y³\n"),
-            33 => self.read_missing_for_error(ms, "/dev/free"),
-            34 => self.push(LogKind::Error, ms, "umount /boot".to_string()),
-            35 => {
-                let _ = fs::remove_dir_all(&self.root);
-                self.created_files.clear();
-                self.push(LogKind::Error, ms, "rm /boot/vmlinuz".to_string());
-            }
-            36 => self.push(LogKind::Error, ms, "PXE-E61".to_string()),
-            _ => {}
-        }
-    }
-
-    /// Ultra-clean minimal top runner (suppressed during pure visual moments like Rickroll / Bad Apple!! / HALT)
-    pub fn render_overlay(&self, canvas: &mut Canvas, ms: u64) {
-        if canvas.rows < 10 || canvas.cols < 42 {
-            return;
-        }
-        // Keep pure visual cameos spotless (zero distracting lyrics/text!)
-        let bad_apple_ch1 = ms >= 66_170 && ms < 70_020;
-        let rick_1 = ms >= 91_440 && ms < 95_280;
-        let rick_2 = ms >= 169_610 && ms < 173_110;
-        let halted = ms >= 206_850;
-        if bad_apple_ch1 || rick_1 || rick_2 || halted {
-            return;
-        }
-
-        let cue = cue_at(ms);
-        let max_w = canvas.cols.saturating_sub(4);
-        // Row 1: terse line counter only (no bloated scene description tags!)
-        let code_hdr = format!(":{:03}", cue.java_line);
-        canvas.draw_text(2, 1, &code_hdr, Rgb::CYAN.scale(0.8), Some(Rgb::new(4, 7, 15)), true);
-
-        // Row 2: crisp word-by-word highlight runner
-        let lyric_y = 2isize;
-        if let Some((_, active_idx, slot)) = active_word_at(ms) {
-            canvas.draw_text(2, lyric_y, "› ", Rgb::GOLD, Some(Rgb::new(4, 7, 15)), true);
-            let mut x = 4isize;
-            for (wi, w) in cue.words.iter().enumerate() {
-                let wlen = w.text.chars().count() as isize;
-                if x + wlen >= canvas.cols as isize - 2 {
-                    break;
-                }
-                let is_curr = wi == active_idx && ms < slot.end_ms;
-                let (fg, bg_opt, bold) = if is_curr {
-                    (
-                        Rgb::new(5, 8, 16),
-                        Some(if w.emph { Rgb::GOLD } else { Rgb::CYAN }),
-                        true,
-                    )
-                } else if wi < active_idx {
-                    (Rgb::MATRIX_GREEN.scale(0.85), Some(Rgb::new(4, 7, 15)), false)
+                let p = self.root.join(name);
+                if create {
+                    let _ = fs::write(&p, "0xCAFEBABE\n");
                 } else {
-                    (Rgb::new(82, 98, 128), Some(Rgb::new(4, 7, 15)), false)
-                };
-                canvas.draw_text(x, lyric_y, w.text, fg, bg_opt, bold);
-                x += wlen + 1;
+                    let _ = fs::remove_file(&p);
+                }
             }
-        } else if cue.scene == SceneId::WorldExecuteDrop {
-            canvas.draw_text(2, lyric_y, "world.execute(me);", Rgb::GOLD, Some(Rgb::new(4, 7, 15)), true);
+        }
+    }
+
+    /// Bounding width of the left code-editor pane (0 when hidden or terminal too small).
+    /// Other layers (center banners, falling glyphs, widgets) stay clear of this box!
+    pub fn pane_width(cols: usize, ms: u64) -> usize {
+        if cols < 58
+            || (ms >= 66_170 && ms < 70_020)
+            || (ms >= 91_440 && ms < 95_280)
+            || (ms >= 169_610 && ms < 173_110)
+            || ms >= 206_850
+        {
+            return 0;
+        }
+        if cols >= 120 { 44 } else { 36 }
+    }
+
+    /// Clean, static-page, line-by-line TYPEWRITER obfuscated code editor on the left!
+    /// Never scrolls away mid-stanza, never shows plain lyrics, never gets covered by scene art.
+    pub fn render_overlay(&self, canvas: &mut Canvas, ms: u64) {
+        let pw = Self::pane_width(canvas.cols, ms);
+        if pw == 0 || canvas.rows < 12 {
+            return;
         }
 
-        // Rows 3..=6: subtle compact rolling FS log
-        let max_lines = if canvas.rows >= 32 { 4 } else { 2 };
-        let start_y = 3isize;
-        let skip = self.logs.len().saturating_sub(max_lines);
-        for (i, entry) in self.logs.iter().skip(skip).enumerate() {
-            let age_ms = ms.saturating_sub(entry.timestamp_ms);
-            let fade = if age_ms > 6000 { 0.32 } else if age_ms > 2800 { 0.62 } else { 0.92 };
-            let base_col = match entry.kind {
-                LogKind::Command => Rgb::WHITE,
-                LogKind::Created => Rgb::MATRIX_GREEN,
-                LogKind::Read => Rgb::CYAN,
-                LogKind::Deleted => Rgb::GOLD,
-                LogKind::Error => Rgb::CRIMSON,
-                LogKind::System => Rgb::VIOLET,
-            };
-            let txt: String = entry.text.chars().take(max_w).collect();
-            canvas.draw_text(
-                2,
-                start_y + i as isize,
-                &txt,
-                base_col.scale(fade),
-                Some(Rgb::new(5, 7, 13)),
-                matches!(entry.kind, LogKind::Error) && age_ms < 2200,
-            );
+        // Find current cue index in CUES
+        let mut cur_idx = 0usize;
+        for (i, c) in CUES.iter().enumerate() {
+            if ms >= c.start_ms {
+                cur_idx = i;
+            } else {
+                break;
+            }
+        }
+
+        // Fixed 8-line editor page (lines type in place one-by-one, flip cleanly per stanza!)
+        let page_lines = if canvas.rows >= 26 { 9usize } else { 6usize };
+        let page_start = (cur_idx / page_lines) * page_lines;
+        let page_end = (page_start + page_lines).min(CUES.len());
+
+        let (fname, _) = code_for_cue(CUES[cur_idx].start_ms);
+        let bg = Rgb::new(6, 9, 16);
+        let border = Rgb::new(38, 56, 86);
+        let panel_h = page_lines + 3;
+
+        // Solid readable editor background plate
+        for y in 1..panel_h.min(canvas.rows.saturating_sub(2)) {
+            for x in 1..pw.min(canvas.cols) {
+                canvas.put_char(x, y, ' ', Rgb::WHITE, Some(bg), false);
+            }
+            if pw < canvas.cols {
+                canvas.put_char(pw, y, '│', border, Some(bg), false);
+            }
+        }
+
+        // Top editor tab bar
+        let tab = format!(" ● {} ", fname);
+        let top_line = "─".repeat(pw.saturating_sub(1));
+        canvas.draw_text(1, 1, &top_line, border, Some(bg), false);
+        canvas.draw_text(2, 1, &tab, Rgb::CYAN, Some(Rgb::new(12, 18, 30)), true);
+
+        // Bottom editor border
+        let bot_y = (panel_h - 1).min(canvas.rows.saturating_sub(3)) as isize;
+        canvas.draw_text(1, bot_y, &top_line, border, Some(bg), false);
+        if pw < canvas.cols {
+            canvas.put_char(pw, 1, '┐', border, Some(bg), false);
+            canvas.put_char(pw, bot_y as usize, '┘', border, Some(bg), false);
+        }
+
+        let max_code_chars = pw.saturating_sub(8);
+        let cursor_blink = (ms / 260) % 2 == 0;
+
+        for (offset, ci) in (page_start..page_end).enumerate() {
+            let row_y = 2 + offset as isize;
+            if row_y >= bot_y {
+                break;
+            }
+            let cue = &CUES[ci];
+            let (_, raw_code) = code_for_cue(cue.start_ms);
+            let clipped: String = raw_code.chars().take(max_code_chars).collect();
+            let total_ch = clipped.chars().count();
+
+            let is_active = ci == cur_idx;
+            let is_done = ci < cur_idx;
+
+            // Line number gutter
+            let gutter_col = if is_active { Rgb::GOLD } else { Rgb::new(72, 92, 120) };
+            let ln = format!("{:03}│", cue.java_line);
+            canvas.draw_text(1, row_y, &ln, gutter_col, Some(bg), is_active);
+
+            if is_done {
+                draw_code_highlighted(canvas, 6, row_y, &clipped, total_ch, false, bg, 0.78);
+            } else if is_active {
+                let dur = cue.end_ms.saturating_sub(cue.start_ms).max(350) as f32;
+                let elapsed = ms.saturating_sub(cue.start_ms) as f32;
+                // Finish typing at ~72% of the line so viewer has a moment to read cleanly!
+                let frac = (elapsed / (dur * 0.72)).clamp(0.0, 1.0);
+                let typed = (frac * total_ch as f32).ceil() as usize;
+                draw_code_highlighted(canvas, 6, row_y, &clipped, typed, cursor_blink, Rgb::new(10, 16, 28), 1.0);
+            }
         }
     }
 }

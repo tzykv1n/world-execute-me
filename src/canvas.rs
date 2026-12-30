@@ -176,6 +176,27 @@ impl Canvas {
         }
     }
 
+    /// Smoothly darken a rectangular region (e.g. clean readability plate behind hero ASCII banners)
+    pub fn dim_rect(&mut self, x0: isize, y0: isize, x1: isize, y1: isize, bg_factor: f32) {
+        let sx = x0.max(0) as usize;
+        let sy = y0.max(0) as usize;
+        let ex = (x1.max(0) as usize).min(self.cols);
+        let ey = (y1.max(0) as usize).min(self.rows);
+        for y in sy..ey {
+            let row = y * self.cols;
+            for x in sx..ex {
+                let idx = row + x;
+                self.bg_cells[idx] = self.bg_cells[idx].scale(bg_factor);
+                self.braille_bits[idx] = 0;
+                self.braille_r[idx] = 0;
+                self.braille_g[idx] = 0;
+                self.braille_b[idx] = 0;
+                self.braille_hits[idx] = 0;
+                self.text_layer[idx] = None;
+            }
+        }
+    }
+
     #[inline]
     pub fn plot_px(&mut self, x: i32, y: i32, color: Rgb) {
         if x < 0 || y < 0 || x >= self.px_w as i32 || y >= self.px_h as i32 {

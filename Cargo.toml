@@ -1,6 +1,6 @@
 [package]
 name = "world-execute-me"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 authors = ["tzykv1n"]
 description = "world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"

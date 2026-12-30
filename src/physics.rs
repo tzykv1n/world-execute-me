@@ -85,24 +85,25 @@ impl FluidWorld {
     }
 
     /// Spawn a falling ASCII/Unicode letter that splashes into the live fluid surface!
+    /// Kept to the open right/center region so it never collides with the left code-editor pane.
     pub fn spawn_falling_word(&mut self, word: &str, col: Rgb) {
-        if word.is_empty() || self.falling_glyphs.len() > 80 {
+        if word.is_empty() || self.falling_glyphs.len() > 48 {
             return;
         }
-        let chars: Vec<char> = word.chars().take(12).collect();
-        let base_x = 0.14 + Self::rand_f32(&mut self.rng) * 0.72;
+        let chars: Vec<char> = word.chars().take(10).collect();
+        let base_x = 0.34 + Self::rand_f32(&mut self.rng) * 0.58;
         for (i, ch) in chars.iter().enumerate() {
             if ch.is_whitespace() {
                 continue;
             }
             let spread = (i as f32 - chars.len() as f32 * 0.5) * 0.018;
-            let jitter_y = -Self::rand_f32(&mut self.rng) * 0.08;
+            let jitter_y = -Self::rand_f32(&mut self.rng) * 0.06;
             self.falling_glyphs.push(FallingGlyph {
                 ch: *ch,
-                x: (base_x + spread).clamp(0.04, 0.96),
-                y: 0.05 + jitter_y,
-                vx: (Self::rand_f32(&mut self.rng) - 0.5) * 0.05,
-                vy: 0.16 + Self::rand_f32(&mut self.rng) * 0.18,
+                x: (base_x + spread).clamp(0.28, 0.96),
+                y: 0.06 + jitter_y,
+                vx: (Self::rand_f32(&mut self.rng) - 0.5) * 0.04,
+                vy: 0.16 + Self::rand_f32(&mut self.rng) * 0.16,
                 splashed: false,
                 life: 1.0,
                 col,

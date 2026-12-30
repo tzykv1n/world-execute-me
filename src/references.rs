@@ -872,6 +872,41 @@ pub const REFERENCES: &[Reference] = &[
         origin: "Fedora / Wayland Stack",
         detail: "Temporary bar hide, wallpaper flips, OSD sweeps, nightlight & GSR/grim recording, restored on exit.",
     },
+    Reference {
+        id: "POLYGLOT_CODE_LYRICS",
+        category: RefCategory::ComputerScience,
+        title: "Obfuscated Polyglot Code Lyrics",
+        origin: "Rust / Java / C / Python / SQL / Haskell / GLSL / ASM",
+        detail: "Live syntax-highlighted typewriter editor pane replacing raw lyrics.",
+    },
+    Reference {
+        id: "IEEE_754_FLOAT",
+        category: RefCategory::ComputerScience,
+        title: "0.1 + 0.2 != 0.3 & NaN != NaN",
+        origin: "IEEE 754 Floating-Point",
+        detail: "Classic precision quirk embedded in the infinite loop block.",
+    },
+    Reference {
+        id: "GIT_CHECKOUT_YOU",
+        category: RefCategory::ComputerScience,
+        title: "git checkout HEAD -- you.chr",
+        origin: "Git / Version Control",
+        detail: "Trying to restore deleted files when you have left.",
+    },
+    Reference {
+        id: "RUSTC_E0503",
+        category: RefCategory::ComputerScience,
+        title: "rustc E0503 & drop(world)",
+        origin: "Rust Borrow Checker",
+        detail: "Compile-time ownership jokes during the execution cascade.",
+    },
+    Reference {
+        id: "VIM_QUIT_LOVE",
+        category: RefCategory::ComputerScience,
+        title: ":q! failed: E_IN_LOVE",
+        origin: "Vim / Neovim Lore",
+        detail: "Inability to exit Vim echoed in 'Trapped in love'.",
+    },
 ];
 
 pub fn print_codex() {

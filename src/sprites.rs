@@ -333,6 +333,7 @@ pub fn draw_soul_heart(canvas: &mut Canvas, ox: isize, oy: isize, cracked: bool)
 }
 
 /// Classic 2-frame pixel Space Invader marching cameo
+#[allow(dead_code)]
 pub fn draw_space_invader(canvas: &mut Canvas, ox: isize, oy: isize, frame_bit: bool, col: Rgb) {
     const INV_0: &[&str] = &[
         "..X.....X..",
@@ -883,6 +884,7 @@ pub fn draw_dino_jump(canvas: &mut Canvas, oy: isize, t: f32) {
 }
 
 /// Linked Portal pair (Orange & Cyan ovals!)
+#[allow(dead_code)]
 pub fn draw_portal_pair(canvas: &mut Canvas, t: f32) {
     let lx = canvas.px_w as f32 * 0.14;
     let rx = canvas.px_w as f32 * 0.86;
@@ -1047,6 +1049,7 @@ pub fn draw_meme_kaomoji_flash(canvas: &mut Canvas, cy: isize, idx: usize) {
 }
 
 /// Glitched barcode scanner sweep
+#[allow(dead_code)]
 pub fn draw_barcode_sweep(canvas: &mut Canvas, y: usize, t: f32, col: Rgb) {
     if y >= canvas.rows {
         return;
@@ -1061,6 +1064,7 @@ pub fn draw_barcode_sweep(canvas: &mut Canvas, y: usize, t: f32, col: Rgb) {
 }
 
 /// Rising diagonal chart + rocket sprite!
+#[allow(dead_code)]
 pub fn draw_stonks_rocket(canvas: &mut Canvas, t: f32) {
     if canvas.cols < 20 || canvas.rows < 12 {
         return;

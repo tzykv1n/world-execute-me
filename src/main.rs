@@ -620,4 +620,51 @@ mod tests {
             assert!(!out.is_empty());
         }
     }
+
+    #[test]
+    fn code_pane_hides_on_cameos_and_world_execute_readable() {
+        assert_eq!(ShellSandbox::pane_width(140, 67_000), 0); // Bad Apple!!
+        assert_eq!(ShellSandbox::pane_width(140, 92_000), 0); // Rick Astley 1
+        assert_eq!(ShellSandbox::pane_width(140, 170_000), 0); // Rick Astley 2
+        assert_eq!(ShellSandbox::pane_width(140, 207_000), 0); // Halt CRT
+        assert!(ShellSandbox::pane_width(140, 18_000) > 0);
+
+        for (cols, rows) in [(100usize, 28usize), (160usize, 44usize)] {
+            let mut canvas = Canvas::new(cols, rows);
+            let mut engine = SceneEngine::new(cols);
+            let sandbox = ShellSandbox::new();
+            let ms = 18_000u64;
+            let cue = cue_at(ms);
+            engine.update_and_render(&mut canvas, ms, 0.016, 42, cue);
+            sandbox.render_overlay(&mut canvas, ms);
+            let mut ansi = String::new();
+            canvas.render_into(&mut ansi, 0, 0);
+            // Strip ANSI escape codes to verify visible text
+            let mut plain = String::with_capacity(ansi.len());
+            let mut in_esc = false;
+            for ch in ansi.chars() {
+                if ch == '\x1b' {
+                    in_esc = true;
+                } else if in_esc {
+                    if ch == 'm' || ch == 'H' {
+                        in_esc = false;
+                    }
+                } else {
+                    plain.push(ch);
+                }
+            }
+            assert!(
+                plain.contains("jvm.java"),
+                "missing code editor tab at {}x{}",
+                cols,
+                rows
+            );
+            assert!(
+                plain.contains("world.execute(me);"),
+                "world.execute(me); obscured or missing at {}x{}",
+                cols,
+                rows
+            );
+        }
+    }
 }
