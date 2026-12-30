@@ -895,3 +895,191 @@ pub fn draw_portal_pair(canvas: &mut Canvas, t: f32) {
         canvas.plot_glow(rx + a.cos() * rx_oval, cy + a.sin() * ry, Rgb::new(255, 130, 20));
     }
 }
+
+/// Bongo Cat slapping left/right paws right on the 130 BPM beat!
+pub fn draw_bongo_cat(canvas: &mut Canvas, ox: isize, oy: isize, ms: u64) {
+    let beat = (ms / 231) % 2;
+    const F0: &[&str] = &[
+        "...W....W...",
+        "..WWW..WWW..",
+        "..WWWWWWWW..",
+        "..W.WWWW.W..",
+        "..WW.WW.WW..",
+        ".WWWWWWWWWW.",
+        "PPBBBBBBBBBB",
+        "PPPPPPPPPPPP",
+    ];
+    const F1: &[&str] = &[
+        "...W....W...",
+        "..WWW..WWW..",
+        "..WWWWWWWW..",
+        "..W.WWWW.W..",
+        "..WW.WW.WW..",
+        ".WWWWWWWWWW.",
+        "BBBBBBBBBBPP",
+        "PPPPPPPPPPPP",
+    ];
+    let spr = if beat == 0 { F0 } else { F1 };
+    draw_halfblock_sprite(canvas, ox, oy, spr, |c| match c {
+        'W' => Some(Rgb::WHITE),
+        'P' => Some(Rgb::new(255, 175, 200)),
+        'B' => Some(Rgb::CYAN),
+        _ => None,
+    });
+}
+
+/// Little drifting pixel crewmate floating silently in the void
+pub fn draw_among_us(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
+    let dy = ((t * 1.4).sin() * 1.8) as isize;
+    const CREW: &[&str] = &[
+        "..RRRRRR..",
+        ".RRRRRRRR.",
+        ".RRRCCCCCC",
+        ".RRRCCCCCC",
+        "RRRRRRRRRR",
+        "RRRRRRRRRR",
+        ".RRRRRRRR.",
+        ".RRR..RRR.",
+        ".RRR..RRR.",
+        "..........",
+    ];
+    draw_halfblock_sprite(canvas, ox, oy + dy, CREW, |c| match c {
+        'R' => Some(Rgb::CRIMSON),
+        'C' => Some(Rgb::new(150, 225, 255)),
+        _ => None,
+    });
+}
+
+/// Spinning chunky pixel cat cameo (rotating horizontally via cosine width!)
+pub fn draw_maxwell_spin(canvas: &mut Canvas, cx: isize, oy: isize, t: f32) {
+    let w_frac = (t * 4.2).cos().abs().max(0.2);
+    let cols_w = (12.0 * w_frac).round() as usize;
+    const CAT: &[&str] = &[
+        ".K..K.",
+        "KKKKKK",
+        "KWKWKK",
+        "KWWWWK",
+        ".WWWW.",
+        "K.KK.K",
+    ];
+    let ox = cx - (cols_w as isize / 2);
+    for (ri, pair) in CAT.chunks(2).enumerate() {
+        let cy = oy + ri as isize;
+        if cy < 0 || cy >= canvas.rows as isize {
+            continue;
+        }
+        for x in 0..cols_w {
+            let sx = (x * 6) / cols_w.max(1);
+            let tc = pair[0].as_bytes().get(sx).copied().unwrap_or(b'.') as char;
+            let bc = pair.get(1).and_then(|r| r.as_bytes().get(sx).copied()).unwrap_or(b'.') as char;
+            let map = |c: char| match c {
+                'K' => Some(Rgb::new(30, 32, 42)),
+                'W' => Some(Rgb::WHITE),
+                _ => None,
+            };
+            let px = ox + x as isize;
+            if px < 0 || px >= canvas.cols as isize {
+                continue;
+            }
+            match (map(tc), map(bc)) {
+                (Some(t), Some(b)) => canvas.put_char(px as usize, cy as usize, '▀', t, Some(b), false),
+                (Some(t), None) => canvas.put_char(px as usize, cy as usize, '▀', t, None, false),
+                (None, Some(b)) => canvas.put_char(px as usize, cy as usize, '▄', b, None, false),
+                (None, None) => {}
+            }
+        }
+    }
+}
+
+/// Happy bouncing pink pixel puffball
+pub fn draw_kirby_bounce(canvas: &mut Canvas, ox: isize, oy: isize, t: f32) {
+    let hop = ((t * 5.2).sin().abs() * 2.0) as isize;
+    const KIRBY: &[&str] = &[
+        "..PPPPPP..",
+        ".PPPPPPPP.",
+        "PPPKPPKPPP",
+        "PPRPPPPPRP",
+        "PPPPPPPPPP",
+        ".PPPPPPPP.",
+        "..RR..RR..",
+        "..........",
+    ];
+    draw_halfblock_sprite(canvas, ox, oy - hop, KIRBY, |c| match c {
+        'P' => Some(Rgb::new(255, 165, 210)),
+        'R' => Some(Rgb::CRIMSON),
+        'K' => Some(Rgb::new(25, 25, 45)),
+        _ => None,
+    });
+}
+
+/// Minimalist geometric | || || |_ blink cameo
+pub fn draw_loss_minimal(canvas: &mut Canvas, ox: isize, oy: isize, col: Rgb) {
+    canvas.draw_text(ox, oy,     "│  ││", col, None, true);
+    canvas.draw_text(ox, oy + 1, "─────", col.scale(0.6), None, false);
+    canvas.draw_text(ox, oy + 2, "││ │_", col, None, true);
+}
+
+/// Matrix glowing Red & Blue capsules
+pub fn draw_red_blue_pill(canvas: &mut Canvas, cx: isize, cy: isize, t: f32) {
+    let bob = ((t * 3.0).sin() * 1.0) as isize;
+    canvas.draw_text(cx - 8, cy + bob, "████", Rgb::CRIMSON, None, true);
+    canvas.draw_text(cx - 4, cy + bob, "████", Rgb::WHITE, None, true);
+    canvas.draw_text(cx + 2, cy - bob, "████", Rgb::new(35, 120, 255), None, true);
+    canvas.draw_text(cx + 6, cy - bob, "████", Rgb::WHITE, None, true);
+}
+
+/// Brief glitch-frame internet kaomoji flash
+pub fn draw_meme_kaomoji_flash(canvas: &mut Canvas, cy: isize, idx: usize) {
+    const KAOMOJIS: &[&str] = &[
+        "¯\\_(ツ)_/¯",
+        "(╯°□°）╯︵ ┻━┻",
+        "( ͡° ͜ʖ ͡°)",
+        "ಠ_ಠ",
+        "ʕ•ᴥ•ʔ",
+        "UwU",
+        ">_<",
+        "0_0",
+        "x_x",
+        "┬─┬ノ( º _ ºノ)",
+    ];
+    let s = KAOMOJIS[idx % KAOMOJIS.len()];
+    canvas.draw_text_centered(cy, s, Rgb::GOLD, Some(Rgb::new(14, 4, 22)), true);
+}
+
+/// Glitched barcode scanner sweep
+pub fn draw_barcode_sweep(canvas: &mut Canvas, y: usize, t: f32, col: Rgb) {
+    if y >= canvas.rows {
+        return;
+    }
+    let scan = ((t * 0.85).fract() * canvas.cols as f32) as usize;
+    let bars = ['█', '▌', '▍', '▎', '│', ' '];
+    for x in 0..canvas.cols {
+        let ch = bars[(x.wrapping_mul(13) ^ (t as usize * 7)) % bars.len()];
+        let c = if x.abs_diff(scan) <= 2 { Rgb::CRIMSON } else { col.scale(0.55) };
+        canvas.put_char(x, y, ch, c, None, x.abs_diff(scan) <= 1);
+    }
+}
+
+/// Rising diagonal chart + rocket sprite!
+pub fn draw_stonks_rocket(canvas: &mut Canvas, t: f32) {
+    if canvas.cols < 20 || canvas.rows < 12 {
+        return;
+    }
+    let prog = (t * 0.35).fract();
+    let max_x = canvas.cols.saturating_sub(6) as f32;
+    let max_y = canvas.rows.saturating_sub(6) as f32;
+    let rx = (4.0 + prog * max_x) as isize;
+    let ry = (max_y - prog * max_y * 0.85 + (t * 8.0).sin() * 1.2) as isize;
+    let mut prev: Option<(f32, f32)> = None;
+    for k in 0..16 {
+        let u = k as f32 / 15.0 * prog;
+        let gx = (4.0 + u * max_x) * 2.0;
+        let gy = (max_y - u * max_y * 0.85 + (u * 30.0).sin() * 1.6) * 4.0;
+        if let Some((lx, ly)) = prev {
+            canvas.draw_line(lx, ly, gx, gy, Rgb::MATRIX_GREEN);
+        }
+        prev = Some((gx, gy));
+    }
+    canvas.draw_text(rx, ry, "▲", Rgb::WHITE, None, true);
+    canvas.draw_text(rx, ry + 1, "▓", Rgb::GOLD, None, true);
+}

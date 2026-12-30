@@ -4,6 +4,7 @@ mod lyrics;
 mod math_art;
 mod physics;
 mod popups;
+mod recorder;
 mod references;
 mod scenes;
 mod shell_fs;
@@ -32,6 +33,7 @@ use crate::audio::AudioController;
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{cue_at, scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS};
 use crate::popups::PopupDirector;
+use crate::recorder::{default_record_path, ScreenRecorder};
 use crate::references::print_codex;
 use crate::scenes::SceneEngine;
 use crate::shell_fs::ShellSandbox;
@@ -87,6 +89,14 @@ struct Cli {
     /// Disable recursive Hyprland floating terminal popups
     #[arg(long)]
     no_popups: bool,
+
+    /// Disable automatic screen recording (enabled by default on live runs)
+    #[arg(long)]
+    no_record: bool,
+
+    /// Custom output path for the recorded MP4 video
+    #[arg(long, value_name = "FILE")]
+    record_out: Option<PathBuf>,
 
     /// Run a self-contained floating popup visual mode
     #[arg(long, hide = true)]
@@ -202,12 +212,51 @@ fn auto_discover_audio() -> Option<PathBuf> {
     None
 }
 
-/// Non-linear glitching progress bar + moment-reactive telemetry along the bottom row (no plain lyrics!)
+/// Smooth monotonic story-driven progress curve: starts at 0.0, ends at 1.0 at end of song,
+/// accelerating during drops/solos/execution and slowing dramatically during quiet/tragic beats.
+fn story_progress(ms: u64) -> f32 {
+    let x = (ms as f32 / TRACK_DURATION_MS as f32).clamp(0.0, 1.0);
+    // Integrated piecewise tempo weights matching the song's narrative arcs:
+    // Boot(slow), Drop(surge), Geom/Calc(steady), TimeTravel(drift), Chorus(fast),
+    // Taxonomy(playful), Solo(sprint), Vibration(ease), YouHaveLeft(crawl!),
+    // Illegal(surge), Trance(sprint), Execution(violent surge), LoveEnd(slow->100%)
+    const KNOTS: &[(f32, f32)] = &[
+        (0.000, 0.000), // 00:00 boot
+        (0.070, 0.035), // 00:14.8 slow atmospheric power-on
+        (0.138, 0.135), // 00:29.3 world.execute(me) surge!
+        (0.208, 0.195), // 00:44.0 geometry/calculus
+        (0.277, 0.235), // 00:58.6 AC/DC & time drift
+        (0.347, 0.335), // 01:13.5 chorus 1 rush
+        (0.417, 0.380), // 01:28.3 taxonomy steady
+        (0.486, 0.485), // 01:43.0 osu! overdrive sprint
+        (0.521, 0.505), // 01:50.4 vibration gentle
+        (0.556, 0.514), // 01:57.9 you have left — near freeze crawl!
+        (0.632, 0.625), // 02:13.9 illegal args / BSOD surge
+        (0.696, 0.720), // 02:27.5 solo overclock sprint
+        (0.835, 0.905), // 02:57.0 EXECUTION violent rush!
+        (0.969, 0.962), // 03:25.5 algebraic love slow deceleration
+        (0.976, 0.992), // 03:26.8 final execution snap
+        (1.000, 1.000), // 03:32.0 exact 100%!
+    ];
+    for w in KNOTS.windows(2) {
+        let (x0, y0) = w[0];
+        let (x1, y1) = w[1];
+        if x <= x1 {
+            let u = if x1 > x0 { (x - x0) / (x1 - x0) } else { 1.0 };
+            // Smoothstep easing inside each narrative arc
+            let s = u * u * (3.0 - 2.0 * u);
+            return (y0 + (y1 - y0) * s).clamp(0.0, 1.0);
+        }
+    }
+    1.0
+}
+
+/// High-resolution TrueColor story-driven progress bar ending cleanly at 100% (no verbose labels!)
 fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame: u64) {
     if canvas.rows < 4 || canvas.cols < 28 {
         return;
     }
-    // Keep pure visual moments (Bad Apple!!, Rick Astley dance, halted CRT) clean of bar clutter!
+    // Keep pure visual moments (Bad Apple!!, Rick Astley dance, halted CRT) completely spotless!
     if (ms >= 66_170 && ms < 70_020)
         || (ms >= 91_440 && ms < 95_280)
         || (ms >= 169_610 && ms < 173_110)
@@ -218,161 +267,110 @@ fn render_bottom_glitch_bar(canvas: &mut Canvas, ms: u64, cue: &LyricCue, frame:
     let y = canvas.rows.saturating_sub(1) as isize;
     let cols = canvas.cols;
     let t = ms as f32 / 1000.0;
-    let lin = (ms as f32 / TRACK_DURATION_MS as f32).clamp(0.0, 1.0);
-    let beat_f = t * (lyrics::BPM / 60.0);
-    let beat_pulse = (1.0 - beat_f.fract() * 2.2).max(0.0);
+    let prog = story_progress(ms);
+    let pct = (prog * 100.0).round().clamp(0.0, 100.0) as u32;
+    let left_txt = format!("{:3}%", pct);
+    let right_txt = format!("{:02}:{:02}", ms / 60000, (ms / 1000) % 60);
+    let bar_w = cols.saturating_sub(left_txt.len() + right_txt.len() + 4);
 
-    // Non-linear temporal curve tailored to each moment of the song
-    let warped = match cue.scene {
-        SceneId::BootPowerOn => lin.powf(0.55) * 0.25 + (t * 3.0).sin().abs() * 0.04,
-        SceneId::WorldExecuteDrop => (lin * 1.4 + beat_pulse * 0.14).clamp(0.0, 1.0),
-        SceneId::GeometryDim | SceneId::SineAndLimits => {
-            (lin + 0.11 * (t * 2.3).sin() + 0.05 * (t * 7.1).cos()).clamp(0.0, 1.0)
-        }
-        SceneId::PolarityTimeTravel => {
-            // Rewinds backwards toward B.C. on AD <-> BC!
-            if ms >= 50_950 && ms < 54_740 {
-                (0.55 - 0.48 * ((ms - 50_950) as f32 / 3790.0)).clamp(0.04, 0.96)
-            } else {
-                (lin + 0.18 * (t * 4.7).sin()).clamp(0.02, 0.98)
-            }
-        }
-        SceneId::ChorusOne => (lin + 0.15 * beat_pulse + 0.08 * (t * 9.0).sin()).clamp(0.0, 1.0),
-        SceneId::TaxonomyOntology => (lin + 0.09 * (t * 5.2).sin()).clamp(0.0, 1.0),
-        SceneId::SoloRhythmShred => (0.45 + 0.45 * (beat_f * 0.5).sin().abs()).clamp(0.05, 0.98),
-        SceneId::VibrationComplete => (0.5 + 0.45 * (t * 11.0).cos() * (1.0 - beat_f.fract())).clamp(0.05, 1.0),
-        SceneId::YouHaveLeft => {
-            // Frozen starvation / stutter near zero
-            if (ms / 480) % 3 == 0 { 0.03 } else { 0.12 + 0.03 * (t * 2.0).sin() }
-        }
-        SceneId::ChallengeIllegal => {
-            if ms >= 125_330 {
-                1.0 - ((frame % 11) as f32 * 0.07)
-            } else {
-                (lin - ((ms / 240) % 4) as f32 * 0.06).clamp(0.05, 1.0)
-            }
-        }
-        SceneId::ToggleTrance => (0.2 + 0.78 * ((t * 6.5).sin() * 0.5 + 0.5)).clamp(0.0, 1.0),
-        SceneId::ExecutionCount => {
-            // Violent dual-head fracture spikes
-            if (frame / 2) % 3 == 0 { 1.0 } else { ((frame * 37) % 100) as f32 / 100.0 }
-        }
-        SceneId::AlgebraicLoveEnd => {
-            if ms >= 206_850 {
-                0.0
-            } else if ms >= 193_460 {
-                (1.0 - (ms - 193_460) as f32 / 12_100.0).clamp(0.0, 1.0)
-            } else {
-                (0.5 + 0.48 * (1.0 - (t * 1.3).sin().abs()).powf(2.0)).clamp(0.0, 1.0)
-            }
-        }
-    };
-
-    let base_tag = match cue.scene {
-        SceneId::BootPowerOn => "0x01",
-        SceneId::WorldExecuteDrop => "exec()",
-        SceneId::GeometryDim => "ℝ⁴⇄S¹",
-        SceneId::SineAndLimits => "ζ(∞)",
-        SceneId::PolarityTimeTravel => {
-            if ms >= 50_950 && ms < 54_740 { "AD⇄BC" } else { "AC⇄DC" }
-        }
-        SceneId::ChorusOne => "B3/S23",
-        SceneId::TaxonomyOntology => "|ψ⟩",
-        SceneId::SoloRhythmShred => "130bpm",
-        SceneId::VibrationComplete => "∂L/∂q",
-        SceneId::YouHaveLeft => "ENOENT",
-        SceneId::ChallengeIllegal => {
-            if ms >= 125_330 { "0x00ED" } else { "GC()" }
-        }
-        SceneId::ToggleTrance => "RK4",
-        SceneId::ExecutionCount => "/* ",
-        SceneId::AlgebraicLoveEnd => "0x7C00",
-    };
-
-    let tag_col = match cue.scene {
+    let accent = match cue.scene {
         SceneId::ChallengeIllegal | SceneId::ExecutionCount => Rgb::CRIMSON,
-        SceneId::YouHaveLeft => Rgb::new(130, 155, 195),
-        SceneId::SoloRhythmShred => Rgb::CYAN,
+        SceneId::YouHaveLeft => Rgb::new(110, 145, 195),
         SceneId::BootPowerOn => Rgb::MATRIX_GREEN,
-        _ => Rgb::GOLD,
+        SceneId::PolarityTimeTravel => Rgb::GOLD,
+        _ => Rgb::CYAN,
     };
 
-    // Subtle glitch character jitter on label during high-chaos scenes
-    let mut tag = base_tag.to_string();
-    if matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount) && (frame % 4 == 0) {
-        tag = tag.replace('E', "3").replace('O', "0").replace('I', "!");
-    }
+    canvas.draw_text(1, y, &left_txt, accent, Some(Rgb::new(3, 5, 10)), true);
 
-    let time_readout = if cue.scene == SceneId::PolarityTimeTravel && ms >= 50_950 && ms < 54_740 {
-        if (ms / 180) % 2 == 0 { " 0617AD" } else { " 3691BC" }
-    } else if cue.scene == SceneId::ExecutionCount {
-        if (frame / 3) % 2 == 0 { " 0xDEAD" } else { " -SIGKILL" }
-    } else if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_850 {
-        " HALT"
-    } else {
-        " SYNC"
-    };
-    let clock = if cue.scene == SceneId::AlgebraicLoveEnd && ms >= 206_850 {
-        "--:--.---".to_string()
-    } else {
-        format!("{:02}:{:02}.{:01}{}", (ms / 60000), (ms / 1000) % 60, (ms / 100) % 10, time_readout)
-    };
-
-    let left_len = tag.chars().count();
-    let right_len = clock.chars().count();
-    let bar_w = cols.saturating_sub(left_len + right_len + 4);
-
-    canvas.draw_text(1, y, &tag, tag_col, Some(Rgb::new(5, 7, 14)), true);
-    if bar_w >= 6 {
-        let bx = (left_len + 2) as isize;
-        let fill = (bar_w as f32 * warped).round() as usize;
-        let glitch_glyphs = ['█', '▓', '▒', '░', '▀', '▄', '╳'];
-        let mut rng = frame.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ ms;
-        let invert_dir = cue.scene == SceneId::PolarityTimeTravel && ms >= 50_950 && ms < 54_740;
-        let chaotic = matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount | SceneId::ToggleTrance);
+    if bar_w >= 8 {
+        let bx = left_txt.len() + 2;
+        let exact = prog * bar_w as f32;
+        let full = exact.floor() as usize;
+        let frac = ((exact - full as f32) * 8.0) as usize;
+        let partials = [' ', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
+        let chaotic = matches!(cue.scene, SceneId::ChallengeIllegal | SceneId::ExecutionCount);
+        let beat_glow = (1.0 - (t * (lyrics::BPM / 60.0)).fract() * 2.5).max(0.0);
 
         for i in 0..bar_w {
-            rng ^= rng << 13;
-            rng ^= rng >> 7;
-            rng ^= rng << 17;
-            let pos = if invert_dir { bar_w - 1 - i } else { i };
-            let active = if chaotic {
-                let jitter = ((rng % 5) as isize) - 2;
-                (i as isize) < (fill as isize + jitter)
-            } else {
-                pos < fill
-            };
-
-            let ch = if active {
-                if chaotic && (rng % 5 == 0) {
-                    glitch_glyphs[(rng as usize) % glitch_glyphs.len()]
-                } else if (pos + (frame as usize / 2)) % 9 == 0 {
+            let fx = i as f32 / bar_w.max(1) as f32;
+            let (ch, fg, bold) = if i < full {
+                let wave_col = Rgb::hsv(((fx * 0.55) + t * 0.14) % 1.0, 0.85, 0.88 + 0.12 * beat_glow);
+                let c = if chaotic && (i + frame as usize) % 7 == 0 {
+                    Rgb::CRIMSON.lerp(Rgb::GOLD, 0.4)
+                } else {
+                    wave_col.lerp(accent, 0.35)
+                };
+                let ch = if i + 1 == full {
+                    '█'
+                } else if chaotic && (i * 13 + frame as usize) % 11 == 0 {
                     '▓'
                 } else {
-                    '█'
-                }
-            } else if chaotic && (rng % 19 == 0) {
-                '░'
+                    '━'
+                };
+                (ch, c, i + 4 >= full)
+            } else if i == full && frac > 0 {
+                (partials[frac.min(7)], Rgb::WHITE, true)
             } else {
-                '·'
+                ('─', Rgb::new(34, 44, 68), false)
             };
-
-            let fg = if active {
-                Rgb::hsv(((i as f32 / bar_w as f32) * 0.65 + (t * 0.25)) % 1.0, 0.85, 1.0)
-            } else {
-                Rgb::new(45, 58, 82)
-            };
-            canvas.put_char(bx as usize + i, y as usize, ch, fg, Some(Rgb::new(4, 6, 13)), active);
+            canvas.put_char(bx + i, y as usize, ch, fg, Some(Rgb::new(3, 5, 10)), bold);
         }
     }
+
     canvas.draw_text(
-        cols.saturating_sub(right_len + 1) as isize,
+        cols.saturating_sub(right_txt.len() + 1) as isize,
         y,
-        &clock,
-        Rgb::WHITE,
-        Some(Rgb::new(5, 7, 14)),
-        true,
+        &right_txt,
+        Rgb::WHITE.scale(0.85),
+        Some(Rgb::new(3, 5, 10)),
+        false,
     );
+}
+
+/// Fast atmospheric system initialization screen run right before the song begins
+fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recording: bool) -> io::Result<()> {
+    let steps: &[(&str, u64)] = &[
+        ("noctalia bar-hide / widgets-hide", 160),
+        ("hyprctl gaps=0 blur=0 opacity=1.0", 180),
+        ("navier-stokes 64x36 + glyph coupling", 170),
+        ("fourier epicycles + 30+ shaders", 160),
+        ("kitty -1 recursive popup pool", 160),
+        if recording {
+            ("recorder armed (1920x1080 h264)", 220)
+        } else {
+            ("recorder skipped (--no-record)", 120)
+        },
+        ("audio clock locked @ 130.0 BPM", 220),
+    ];
+    let mut canvas = Canvas::new(cols, rows);
+    let mut buf = String::with_capacity(16_384);
+    let cy = (rows / 2) as isize - (steps.len() as isize / 2) - 1;
+    let total = steps.len();
+    for (idx, &(_, wait_ms)) in steps.iter().enumerate() {
+        canvas.clear(Rgb::new(2, 3, 8));
+        canvas.draw_text_centered(cy - 2, "INITIALIZING", Rgb::CYAN, None, true);
+        for (j, &(label, _)) in steps.iter().enumerate().take(idx + 1) {
+            let done = j < idx;
+            let prefix = if done { "[OK]" } else { "[..]" };
+            let col = if done { Rgb::MATRIX_GREEN } else { Rgb::GOLD };
+            canvas.draw_text_centered(cy + j as isize, &format!("{} {}", prefix, label), col, None, !done);
+        }
+        let bar_w = (cols / 2).clamp(16, 48);
+        let fill = ((idx + 1) * bar_w) / total;
+        let bar = format!("{}{}", "█".repeat(fill), "─".repeat(bar_w.saturating_sub(fill)));
+        canvas.draw_text_centered(cy + total as isize + 2, &bar, Rgb::CYAN, None, true);
+
+        buf.clear();
+        buf.push_str("\x1b[?2026h");
+        canvas.render_into(&mut buf, 0, 0);
+        buf.push_str("\x1b[?2026l");
+        stdout.write_all(buf.as_bytes())?;
+        stdout.flush()?;
+        std::thread::sleep(Duration::from_millis(wait_ms));
+    }
+    std::thread::sleep(Duration::from_millis(240));
+    Ok(())
 }
 
 fn main() -> io::Result<()> {
@@ -442,8 +440,8 @@ fn main() -> io::Result<()> {
         .unwrap_or(0);
 
     let audio_path = cli.audio.or_else(auto_discover_audio);
-    let audio = AudioController::init(audio_path.as_deref(), cli.mute, song_ms);
     let mut sandbox = ShellSandbox::new();
+    let mut recorded_file: Option<PathBuf> = None;
 
     {
         let _guard = TerminalGuard::enter()?;
@@ -456,8 +454,25 @@ fn main() -> io::Result<()> {
         let mut stdout = io::stdout();
 
         let (tw, th) = size()?;
+        let _recorder = if !cli.no_record && !cli.no_desktop_theme {
+            let out_path = cli.record_out.clone().unwrap_or_else(default_record_path);
+            let r = ScreenRecorder::start(out_path.clone(), audio_path.as_deref());
+            if r.is_some() {
+                recorded_file = Some(out_path);
+            }
+            r
+        } else {
+            None
+        };
+
+        // Run atmospheric initialization sequence BEFORE audio/song begins!
+        run_init_sequence(&mut stdout, tw as usize, th as usize, _recorder.is_some())?;
+
+        // Re-read terminal size after Noctalia bar-hide & Hyprland zero-gaps expand the window!
+        let (tw, th) = size()?;
         let mut canvas = Canvas::new(tw as usize, th as usize);
         let mut engine = SceneEngine::new(tw as usize);
+        let audio = AudioController::init(audio_path.as_deref(), cli.mute, song_ms);
 
         let fps = cli.fps.clamp(15, 120);
         let frame_dur = Duration::from_secs_f64(1.0 / fps as f64);
@@ -538,6 +553,9 @@ fn main() -> io::Result<()> {
     println!("rm: cannot stat '/boot/vmlinuz-linux': No such file or directory");
     println!("Operating System Not Found.");
     println!("{}.", cli.subject);
+    if let Some(ref rec) = recorded_file {
+        println!("[recorded] {}", rec.display());
+    }
     Ok(())
 }
 
@@ -547,6 +565,18 @@ mod tests {
     use crate::lyrics::CUES;
     use crate::references::REFERENCES;
     use std::collections::HashSet;
+
+    #[test]
+    fn story_progress_monotonic_and_bounds() {
+        assert!((story_progress(0) - 0.0).abs() < 1e-4);
+        assert!((story_progress(TRACK_DURATION_MS) - 1.0).abs() < 1e-4);
+        let mut prev = 0.0f32;
+        for ms in (0..=TRACK_DURATION_MS).step_by(500) {
+            let p = story_progress(ms);
+            assert!(p >= prev - 1e-6, "non-monotonic at {}ms: {} < {}", ms, p, prev);
+            prev = p;
+        }
+    }
 
     #[test]
     fn lyrics_monotonic_and_refs_valid() {

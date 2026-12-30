@@ -12,11 +12,17 @@ pub enum BannerStyle {
     CircuitBoard,
     WaveSine,
     GlitchSlice,
+    DotMatrix,
+    DoubleStroke,
+    DiagonalHatch,
+    ShadeGradient,
+    SparkleStars,
+    BinaryFill,
 }
 
 impl BannerStyle {
     pub fn from_idx(i: usize) -> Self {
-        match i % 10 {
+        match i % 16 {
             0 => BannerStyle::BlockNeon,
             1 => BannerStyle::CyberSlant,
             2 => BannerStyle::HollowBevel,
@@ -26,7 +32,13 @@ impl BannerStyle {
             6 => BannerStyle::AsciiClassic,
             7 => BannerStyle::CircuitBoard,
             8 => BannerStyle::WaveSine,
-            _ => BannerStyle::GlitchSlice,
+            9 => BannerStyle::GlitchSlice,
+            10 => BannerStyle::DotMatrix,
+            11 => BannerStyle::DoubleStroke,
+            12 => BannerStyle::DiagonalHatch,
+            13 => BannerStyle::ShadeGradient,
+            14 => BannerStyle::SparkleStars,
+            _ => BannerStyle::BinaryFill,
         }
     }
 }
@@ -63,13 +75,17 @@ fn glyph_5x5(ch: char) -> [&'static str; 5] {
         'É' | 'È' | 'Ê' => ["  █  ", "█████", "█    ", "████ ", "█████"],
         'Ó' | 'Ö' => [" █ █ ", " ███ ", "█   █", "█   █", " ███ "],
         'Ä' | 'Å' => [" █ █ ", " ███ ", "█████", "█   █", "█   █"],
-        // Cyrillic for КАЗНЬ
+        'Ã' => [" ██ █", " ███ ", "█   █", "█████", "█   █"],
+        'Ç' => [" ████", "█    ", "█    ", " ████", "  █  "],
+        'İ' => ["  █  ", "█████", "  █  ", "  █  ", "█████"],
+        'Ł' => ["█    ", "██   ", "█    ", "█    ", "█████"],
+        // Cyrillic
         'К' => ["█   █", "█  █ ", "███  ", "█  █ ", "█   █"],
         'А' => [" ███ ", "█   █", "█████", "█   █", "█   █"],
         'З' => ["████ ", "    █", " ███ ", "    █", "████ "],
         'Н' => ["█   █", "█   █", "█████", "█   █", "█   █"],
         'Ь' => ["█    ", "█    ", "████ ", "█   █", "████ "],
-        // Greek for ΕΚΤΕΛΕΣΗ
+        // Greek
         'Ε' => ["█████", "█    ", "████ ", "█    ", "█████"],
         'Κ' => ["█   █", "█  █ ", "███  ", "█  █ ", "█   █"],
         'Τ' => ["█████", "  █  ", "  █  ", "  █  ", "  █  "],
@@ -78,6 +94,9 @@ fn glyph_5x5(ch: char) -> [&'static str; 5] {
         'Η' => ["█   █", "█   █", "█████", "█   █", "█   █"],
         'Ω' => [" ███ ", "█   █", "█   █", " █ █ ", "██ ██"],
         'Φ' => ["  █  ", " ███ ", "█ █ █", " ███ ", "  █  "],
+        'Θ' => [" ███ ", "█   █", "█████", "█   █", " ███ "],
+        'Π' => ["█████", "█   █", "█   █", "█   █", "█   █"],
+        'Δ' => ["  █  ", " █ █ ", "█   █", "█████", "     "],
         '0' => [" ███ ", "█  ██", "█ █ █", "██  █", " ███ "],
         '1' => ["  █  ", " ██  ", "  █  ", "  █  ", "█████"],
         '2' => ["████ ", "    █", " ███ ", "█    ", "█████"],
@@ -112,8 +131,8 @@ fn glyph_5x5(ch: char) -> [&'static str; 5] {
     }
 }
 
-/// 9x7 crisp large CJK & Hangul pixel matrices
-fn glyph_9x7_cjk(ch: char) -> Option<[&'static str; 7]> {
+/// 9x7 crisp large multi-script pixel matrices (CJK, Hangul, Arabic, Devanagari, Hebrew, Thai!)
+fn glyph_9x7_script(ch: char) -> Option<[&'static str; 7]> {
     match ch {
         '処' => Some([
             "  █      ",
@@ -169,6 +188,163 @@ fn glyph_9x7_cjk(ch: char) -> Option<[&'static str; 7]> {
             " █  █ █  ",
             "█  █   ██",
         ]),
+        '處' => Some([
+            "    █    ",
+            " ███████ ",
+            "█  █  █  ",
+            "█ ███ ███",
+            "█ █ █   █",
+            "█ ███████",
+            "█       █",
+        ]),
+        '決' => Some([
+            "█   █    ",
+            " █ ██████",
+            "    █   █",
+            "██ ██████",
+            " █  █ █  ",
+            " █ █   █ ",
+            "█ █     █",
+        ]),
+        // Arabic: إعدام stylised pixel glyphs
+        'إ' => Some([
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "   █     ",
+            "   ███   ",
+        ]),
+        'ع' => Some([
+            "   ███   ",
+            "  █      ",
+            "   ███   ",
+            "  █      ",
+            " █       ",
+            "  █████  ",
+            "         ",
+        ]),
+        'د' => Some([
+            "     █   ",
+            "      █  ",
+            "       █ ",
+            "       █ ",
+            "  ██████ ",
+            "         ",
+            "         ",
+        ]),
+        'ا' => Some([
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+            "    █    ",
+        ]),
+        'م' => Some([
+            "         ",
+            "   ███   ",
+            "  █   █  ",
+            "  █████  ",
+            "  █      ",
+            "  █      ",
+            "  █      ",
+        ]),
+        // Devanagari (Hindi): द ण ड
+        'द' => Some([
+            "█████████",
+            "    █    ",
+            "  ████   ",
+            " █    █  ",
+            "  ████   ",
+            "     █   ",
+            "      ██ ",
+        ]),
+        'ण' => Some([
+            "█████████",
+            " █  █  █ ",
+            " █  █  █ ",
+            "  ██   █ ",
+            "       █ ",
+            "       █ ",
+            "       █ ",
+        ]),
+        'ड' => Some([
+            "█████████",
+            "    █    ",
+            "  ████   ",
+            "  █      ",
+            "   ████  ",
+            "      █  ",
+            "  ████   ",
+        ]),
+        // Hebrew: ק ט ל
+        'ק' => Some([
+            " ███████ ",
+            " █     █ ",
+            "       █ ",
+            " █    █  ",
+            " █       ",
+            " █       ",
+            " █       ",
+        ]),
+        'ט' => Some([
+            " █  ████ ",
+            " █     █ ",
+            " █     █ ",
+            " █     █ ",
+            " █     █ ",
+            "  █████  ",
+            "         ",
+        ]),
+        'ל' => Some([
+            "  █      ",
+            "  █      ",
+            "  ██████ ",
+            "       █ ",
+            "      █  ",
+            "     █   ",
+            "    █    ",
+        ]),
+        // Thai: ป ร ะ ห า ร (compact iconic subset)
+        'ป' => Some([
+            "       █ ",
+            " ██   ██ ",
+            "  █    █ ",
+            "  █    █ ",
+            "  █    █ ",
+            "  ██████ ",
+            "         ",
+        ]),
+        'ร' => Some([
+            "   █████ ",
+            "  █      ",
+            "   ████  ",
+            "       █ ",
+            "  █    █ ",
+            "   ████  ",
+            "         ",
+        ]),
+        'ห' => Some([
+            "  ██  ██ ",
+            "   █  █  ",
+            "   █ ██  ",
+            "   ██ █  ",
+            "   █  █  ",
+            "   █  █  ",
+            "         ",
+        ]),
+        'า' => Some([
+            "   ████  ",
+            "      █  ",
+            "      █  ",
+            "      █  ",
+            "      █  ",
+            "      █  ",
+            "         ",
+        ]),
         '愛' => Some([
             "  ██████ ",
             " █ █ █ █ ",
@@ -187,20 +363,11 @@ fn glyph_9x7_cjk(ch: char) -> Option<[&'static str; 7]> {
             "   █ █  █",
             "  █   ███",
         ]),
-        '神' => Some([
-            " █   █   ",
-            "███ █████",
-            " █  █ █ █",
-            "███ █████",
-            " █  █ █ █",
-            " █  █████",
-            " █    █  ",
-        ]),
         _ => None,
     }
 }
 
-/// Render large multi-row ASCII / Unicode / Braille plasma banner in 10 distinct styles
+/// Render large multi-row ASCII / Unicode / Braille plasma banner in 16 distinct styles
 pub fn draw_styled_banner(
     canvas: &mut Canvas,
     cy: isize,
@@ -215,38 +382,66 @@ pub fn draw_styled_banner(
         return;
     }
 
-    // Custom 9x7 CJK/Hangul bitmap path
-    if chars.iter().any(|c| glyph_9x7_cjk(*c).is_some()) {
-        let cell_w = 10isize;
-        let total_w = chars.len() as isize * cell_w - 1;
-        let scale_2x = total_w * 2 + 4 <= canvas.cols as isize && canvas.rows >= 22;
-        if scale_2x {
-            let dw = chars.len() as isize * 20 - 2;
-            let start_x = (canvas.cols as isize - dw) / 2;
-            for (ci, ch) in chars.iter().enumerate() {
-                if let Some(bmp) = glyph_9x7_cjk(*ch) {
-                    let gx = start_x + ci as isize * 20;
+    // Custom 9x7 multi-script bitmap path
+    if chars.iter().any(|c| glyph_9x7_script(*c).is_some()) {
+        let valid: Vec<char> = chars.iter().copied().filter(|c| glyph_9x7_script(*c).is_some()).collect();
+        if !valid.is_empty() {
+            let cell_w = 10isize;
+            let total_w = valid.len() as isize * cell_w - 1;
+            let scale_2x = total_w * 2 + 4 <= canvas.cols as isize && canvas.rows >= 22 && valid.len() <= 4;
+            if scale_2x {
+                let dw = valid.len() as isize * 20 - 2;
+                let start_x = (canvas.cols as isize - dw) / 2;
+                for (ci, ch) in valid.iter().enumerate() {
+                    if let Some(bmp) = glyph_9x7_script(*ch) {
+                        let gx = start_x + ci as isize * 20;
+                        for (ry, row) in bmp.iter().enumerate() {
+                            let y = cy + ry as isize;
+                            if y < 0 || y >= canvas.rows as isize {
+                                continue;
+                            }
+                            let row_col = fg.lerp(shadow, ry as f32 / 6.0);
+                            let glyph_ch = match style {
+                                BannerStyle::AsciiClassic => '#',
+                                BannerStyle::HatchMatrix => if ry % 2 == 0 { '█' } else { '▓' },
+                                BannerStyle::CircuitBoard => '╋',
+                                BannerStyle::DotMatrix => '●',
+                                BannerStyle::SparkleStars => if (ci + ry) % 2 == 0 { '✦' } else { '█' },
+                                BannerStyle::BinaryFill => if (ci + ry) % 2 == 0 { '1' } else { '0' },
+                                _ => '█',
+                            };
+                            for (rx, px) in row.chars().enumerate() {
+                                if px == '█' {
+                                    let x = gx + rx as isize * 2;
+                                    if x >= 0 && x + 1 < canvas.cols as isize {
+                                        canvas.put_char(x as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
+                                        canvas.put_char((x + 1) as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
+                                        if y + 1 < canvas.rows as isize {
+                                            canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', shadow, None, false);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                return;
+            }
+            let start_x = (canvas.cols as isize - total_w) / 2;
+            for (ci, ch) in valid.iter().enumerate() {
+                if let Some(bmp) = glyph_9x7_script(*ch) {
+                    let gx = start_x + ci as isize * cell_w;
                     for (ry, row) in bmp.iter().enumerate() {
                         let y = cy + ry as isize;
                         if y < 0 || y >= canvas.rows as isize {
                             continue;
                         }
                         let row_col = fg.lerp(shadow, ry as f32 / 6.0);
-                        let glyph_ch = match style {
-                            BannerStyle::AsciiClassic => '#',
-                            BannerStyle::HatchMatrix => if ry % 2 == 0 { '█' } else { '▓' },
-                            BannerStyle::CircuitBoard => '╋',
-                            _ => '█',
-                        };
                         for (rx, px) in row.chars().enumerate() {
                             if px == '█' {
-                                let x = gx + rx as isize * 2;
-                                if x >= 0 && x + 1 < canvas.cols as isize {
-                                    canvas.put_char(x as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
-                                    canvas.put_char((x + 1) as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
-                                    if y + 1 < canvas.rows as isize {
-                                        canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', shadow, None, false);
-                                    }
+                                let x = gx + rx as isize;
+                                if x >= 0 && x < canvas.cols as isize {
+                                    canvas.put_char(x as usize, y as usize, '█', row_col, None, true);
                                 }
                             }
                         }
@@ -255,32 +450,9 @@ pub fn draw_styled_banner(
             }
             return;
         }
-
-        let start_x = (canvas.cols as isize - total_w) / 2;
-        for (ci, ch) in chars.iter().enumerate() {
-            if let Some(bmp) = glyph_9x7_cjk(*ch) {
-                let gx = start_x + ci as isize * cell_w;
-                for (ry, row) in bmp.iter().enumerate() {
-                    let y = cy + ry as isize;
-                    if y < 0 || y >= canvas.rows as isize {
-                        continue;
-                    }
-                    let row_col = fg.lerp(shadow, ry as f32 / 6.0);
-                    for (rx, px) in row.chars().enumerate() {
-                        if px == '█' {
-                            let x = gx + rx as isize;
-                            if x >= 0 && x < canvas.cols as isize {
-                                canvas.put_char(x as usize, y as usize, '█', row_col, None, true);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return;
     }
 
-    // PlasmaBraille style: smooth 2x4 sub-pixel vector raster!
+    // PlasmaBraille style
     if style == BannerStyle::PlasmaBraille {
         let cell_px_w: f32 = if chars.len() * 14 <= canvas.px_w { 12.0 } else { 8.0 };
         let step_px = cell_px_w + 2.0;
@@ -309,7 +481,7 @@ pub fn draw_styled_banner(
         }
     }
 
-    // HalfBlock3D style: 2x vertical resolution half-block extruded isometric 3D look!
+    // HalfBlock3D style
     if style == BannerStyle::HalfBlock3D {
         let stride = if chars.len() as isize * 6 <= canvas.cols as isize - 4 { 6isize } else { 5isize };
         let total_w = chars.len() as isize * stride - 1;
@@ -334,18 +506,11 @@ pub fn draw_styled_banner(
                         let c_top = fg.lerp(Rgb::WHITE, 0.35);
                         let c_bot = fg.lerp(shadow, 0.55);
                         match (top_on, bot_on) {
-                            (true, true) => {
-                                canvas.put_char(x as usize, y as usize, '▀', c_top, Some(c_bot), true);
-                            }
-                            (true, false) => {
-                                canvas.put_char(x as usize, y as usize, '▀', c_top, Some(shadow.scale(0.35)), true);
-                            }
-                            (false, true) => {
-                                canvas.put_char(x as usize, y as usize, '▄', c_bot, None, true);
-                            }
+                            (true, true) => canvas.put_char(x as usize, y as usize, '▀', c_top, Some(c_bot), true),
+                            (true, false) => canvas.put_char(x as usize, y as usize, '▀', c_top, Some(shadow.scale(0.35)), true),
+                            (false, true) => canvas.put_char(x as usize, y as usize, '▄', c_bot, None, true),
                             (false, false) => {}
                         }
-                        // Extruded 3D drop bevel
                         if (top_on || bot_on) && x + 1 < canvas.cols as isize && y + 1 < canvas.rows as isize {
                             canvas.put_char((x + 1) as usize, (y + 1) as usize, '▀', shadow.scale(0.45), None, false);
                         }
@@ -356,7 +521,6 @@ pub fn draw_styled_banner(
         }
     }
 
-    // Standard cell layout with compact sub-pixel fallback for long words
     let stride = if chars.len() as isize * 6 <= canvas.cols as isize - 4 {
         6isize
     } else if chars.len() as isize * 5 <= canvas.cols as isize - 2 {
@@ -392,6 +556,7 @@ pub fn draw_styled_banner(
     let total_w = chars.len() as isize * stride - 1;
     let start_x = (canvas.cols as isize - total_w) / 2;
     let ascii_ramp = ['#', '@', '%', '*', '+', '=', ':', 'X'];
+    let shade_ramp = ['█', '▓', '▒', '░', '▒'];
 
     for (ci, ch) in chars.iter().enumerate() {
         let g = glyph_5x5(*ch);
@@ -438,15 +603,7 @@ pub fn draw_styled_banner(
                             _ => '▀',
                         },
                         BannerStyle::HollowBevel => {
-                            if ry == 0 {
-                                '▀'
-                            } else if ry == 4 {
-                                '▄'
-                            } else if (rx + ry) % 2 == 0 {
-                                '║'
-                            } else {
-                                '▓'
-                            }
+                            if ry == 0 { '▀' } else if ry == 4 { '▄' } else if (rx + ry) % 2 == 0 { '║' } else { '▓' }
                         }
                         BannerStyle::HatchMatrix => match (ci + rx + ry) % 4 {
                             0 => '█',
@@ -463,6 +620,21 @@ pub fn draw_styled_banner(
                             _ => '╬',
                         },
                         BannerStyle::GlitchSlice => if ry % 2 == 0 { '█' } else { '▒' },
+                        BannerStyle::DotMatrix => if (rx + ry) % 2 == 0 { '●' } else { '•' },
+                        BannerStyle::DoubleStroke => match (rx + ry) % 3 {
+                            0 => '╔',
+                            1 => '╬',
+                            _ => '╝',
+                        },
+                        BannerStyle::DiagonalHatch => if (rx + ry + ci) % 2 == 0 { '╱' } else { '╲' },
+                        BannerStyle::ShadeGradient => shade_ramp[ry % shade_ramp.len()],
+                        BannerStyle::SparkleStars => match (ci + rx * 2 + ry) % 4 {
+                            0 => '✦',
+                            1 => '✧',
+                            2 => '★',
+                            _ => '█',
+                        },
+                        BannerStyle::BinaryFill => if ((ci * 7 + rx * 3 + ry) ^ (glitch_shift as usize)) & 1 == 0 { '1' } else { '0' },
                         BannerStyle::PlasmaBraille | BannerStyle::HalfBlock3D => '█',
                     };
                     if x + 1 >= 0 && (x + 1) < canvas.cols as isize && y + 1 < canvas.rows as isize {
@@ -477,29 +649,44 @@ pub fn draw_styled_banner(
     }
 }
 
-/// Large multi-script EXECUTION art — pure visual impact, zero explanatory subtitles
+/// 28+ languages/scripts for EXECUTION — ZERO language captions/labels!
 pub fn draw_exec_multilang_art(canvas: &mut Canvas, cy: isize, variant_idx: usize, ms: u64) {
     let variants: &[(&str, BannerStyle)] = &[
         ("EXECUTION", BannerStyle::BlockNeon),
         ("処刑", BannerStyle::HalfBlock3D),
         ("처형", BannerStyle::HatchMatrix),
         ("处决", BannerStyle::CircuitBoard),
+        ("處決", BannerStyle::DotMatrix),
+        ("إعدام", BannerStyle::BlockNeon),
+        ("दण्ड", BannerStyle::SparkleStars),
+        ("קטל", BannerStyle::ShadeGradient),
+        ("ประหาร", BannerStyle::BinaryFill),
         ("КАЗНЬ", BannerStyle::CyberSlant),
         ("ΕΚΤΕΛΕΣΗ", BannerStyle::HollowBevel),
         ("EXÉCUTION", BannerStyle::GlitchSlice),
         ("HINRICHTUNG", BannerStyle::HatchMatrix),
         ("EJECUCIÓN", BannerStyle::PlasmaBraille),
         ("ESECUZIONE", BannerStyle::AsciiClassic),
+        ("EXECUÇÃO", BannerStyle::DoubleStroke),
         ("AVRÄTTNING", BannerStyle::WaveSine),
+        ("EGZEKUCJA", BannerStyle::DiagonalHatch),
+        ("İDAM", BannerStyle::HalfBlock3D),
+        ("TELOITUS", BannerStyle::DotMatrix),
+        ("EXECUTIE", BannerStyle::SparkleStars),
+        ("POPRAVA", BannerStyle::CircuitBoard),
+        ("SUPPLICIUM", BannerStyle::ShadeGradient),
+        ("EKZEKUTO", BannerStyle::BinaryFill),
+        ("AFTAKA", BannerStyle::CyberSlant),
         ("KILL -9 1", BannerStyle::HalfBlock3D),
         ("RM -RF /*", BannerStyle::GlitchSlice),
         ("0xDEADBEEF", BannerStyle::CircuitBoard),
-        ("01000101", BannerStyle::AsciiClassic),
+        ("01000101", BannerStyle::BinaryFill),
+        ("HALT", BannerStyle::AsciiClassic),
     ];
 
     let (word, style) = variants[variant_idx % variants.len()];
-    let fg = Rgb::hsv(((variant_idx as f32 * 0.13) + (ms as f32 / 3000.0)) % 1.0, 0.72, 1.0);
+    let fg = Rgb::hsv(((variant_idx as f32 * 0.11) + (ms as f32 / 2600.0)) % 1.0, 0.74, 1.0);
     let sh = Rgb::CRIMSON;
-    let shift = if (ms / 460) % 2 == 0 { 1 } else { 0 };
+    let shift = if (ms / 420) % 2 == 0 { 1 } else { 0 };
     draw_styled_banner(canvas, cy - 1, word, style, fg, sh, shift);
 }

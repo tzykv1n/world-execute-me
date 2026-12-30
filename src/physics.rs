@@ -32,7 +32,20 @@ pub struct FluidWorld {
     wave_prev: Vec<f32>,
 
     pub particles: Vec<Particle>,
+    pub falling_glyphs: Vec<FallingGlyph>,
     rng: u64,
+}
+
+#[derive(Clone, Copy)]
+pub struct FallingGlyph {
+    pub ch: char,
+    pub x: f32,
+    pub y: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub splashed: bool,
+    pub life: f32,
+    pub col: Rgb,
 }
 
 impl FluidWorld {
@@ -66,7 +79,88 @@ impl FluidWorld {
             wave_curr: vec![0.0; FG_LEN],
             wave_prev: vec![0.0; FG_LEN],
             particles,
+            falling_glyphs: Vec::with_capacity(96),
             rng,
+        }
+    }
+
+    /// Spawn a falling ASCII/Unicode letter that splashes into the live fluid surface!
+    pub fn spawn_falling_word(&mut self, word: &str, col: Rgb) {
+        if word.is_empty() || self.falling_glyphs.len() > 80 {
+            return;
+        }
+        let chars: Vec<char> = word.chars().take(12).collect();
+        let base_x = 0.14 + Self::rand_f32(&mut self.rng) * 0.72;
+        for (i, ch) in chars.iter().enumerate() {
+            if ch.is_whitespace() {
+                continue;
+            }
+            let spread = (i as f32 - chars.len() as f32 * 0.5) * 0.018;
+            let jitter_y = -Self::rand_f32(&mut self.rng) * 0.08;
+            self.falling_glyphs.push(FallingGlyph {
+                ch: *ch,
+                x: (base_x + spread).clamp(0.04, 0.96),
+                y: 0.05 + jitter_y,
+                vx: (Self::rand_f32(&mut self.rng) - 0.5) * 0.05,
+                vy: 0.16 + Self::rand_f32(&mut self.rng) * 0.18,
+                splashed: false,
+                life: 1.0,
+                col,
+            });
+        }
+    }
+
+    /// Step falling letters: fall under gravity, splash velocity/dye/ripples into fluid, then swirl with (u, v)!
+    pub fn step_glyphs(&mut self, dt: f32) {
+        let dt = dt.clamp(0.004, 0.04);
+        let mut splashes: Vec<(f32, f32, f32, f32, Rgb)> = Vec::new();
+        for g in &mut self.falling_glyphs {
+            if !g.splashed {
+                g.vy += 0.55 * dt;
+                g.x += g.vx * dt;
+                g.y += g.vy * dt;
+                let surface_y = 0.62 + 0.06 * (g.x * 9.0).sin();
+                if g.y >= surface_y {
+                    g.splashed = true;
+                    g.vy *= -0.18;
+                    splashes.push((g.x, g.y, g.vx, g.vy, g.col));
+                }
+            } else {
+                let gx = (g.x * (FG_W - 1) as f32).clamp(1.0, (FG_W - 2) as f32) as usize;
+                let gy = (g.y * (FG_H - 1) as f32).clamp(1.0, (FG_H - 2) as f32) as usize;
+                let idx = Self::idx(gx, gy);
+                g.vx = g.vx * 0.90 + self.u[idx] * 0.12;
+                g.vy = g.vy * 0.88 + self.v[idx] * 0.12 + 0.05 * dt;
+                g.x += g.vx * dt;
+                g.y += g.vy * dt;
+                g.life -= 0.42 * dt;
+            }
+        }
+        for (sx, sy, vx, vy, _) in splashes {
+            self.inject(sx, sy, vx * 4.0, (vy.abs() + 0.8) * 1.4, 0.9, 0.5, 2);
+            self.drop_wave(sx, sy, 2.2);
+            self.impulse_ring(sx, sy, 0.95, 0.35, 0.35);
+        }
+        self.falling_glyphs.retain(|g| g.life > 0.05 && g.y < 1.1 && g.x > -0.1 && g.x < 1.1);
+    }
+
+    pub fn render_glyphs(&self, canvas: &mut Canvas) {
+        let cols = canvas.cols as f32;
+        let rows = canvas.rows as f32;
+        for g in &self.falling_glyphs {
+            let cx = (g.x * (cols - 1.0)).round() as isize;
+            let cy = (g.y * (rows - 1.0)).round() as isize;
+            if cx >= 0 && cx < canvas.cols as isize && cy >= 0 && cy < canvas.rows as isize {
+                let col = if g.splashed {
+                    g.col.lerp(Rgb::WHITE, 0.35).scale(g.life.clamp(0.0, 1.0))
+                } else {
+                    g.col
+                };
+                canvas.put_char(cx as usize, cy as usize, g.ch, col, None, !g.splashed);
+                if g.splashed && g.life > 0.5 {
+                    canvas.plot_glow(g.x * canvas.px_w as f32, g.y * canvas.px_h as f32, col.scale(0.6));
+                }
+            }
         }
     }
 

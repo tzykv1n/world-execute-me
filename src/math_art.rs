@@ -1950,3 +1950,346 @@ pub fn draw_spark_fireworks(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb)
         }
     }
 }
+
+/// 3Blue1Brown-style Live Fourier Epicycle -> Horizontal Time-Domain Waveform Synthesizer!
+/// `mode`: 0 = Square (odd harmonics), 1 = Sawtooth (all harmonics), 2 = Triangle (alternating odd)
+pub fn draw_fourier_wave_synth(canvas: &mut Canvas, t: f32, mode: usize, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.24;
+    let cy = canvas.px_h as f32 * 0.5;
+    let base_r = (canvas.px_h as f32 * 0.22).min(canvas.px_w as f32 * 0.14).max(8.0);
+    let wave_x0 = canvas.px_w as f32 * 0.44;
+    let terms = 6usize;
+
+    let mut x = cx;
+    let mut y = cy;
+    for k in 0..terms {
+        let (n, amp) = match mode % 3 {
+            0 => {
+                let n = (k * 2 + 1) as f32;
+                (n, 4.0 / (n * std::f32::consts::PI))
+            }
+            1 => {
+                let n = (k + 1) as f32;
+                let s = if k % 2 == 0 { 1.0 } else { -1.0 };
+                (n, (2.0 * s) / (n * std::f32::consts::PI))
+            }
+            _ => {
+                let n = (k * 2 + 1) as f32;
+                let s = if k % 2 == 0 { 1.0 } else { -1.0 };
+                (n, (8.0 * s) / (std::f32::consts::PI * std::f32::consts::PI * n * n))
+            }
+        };
+        let r = (base_r * amp).abs();
+        let c = col_a.lerp(col_b, k as f32 / terms as f32);
+        canvas.draw_circle(x, y, r, c.scale(0.55));
+        let ang = n * t * 2.1;
+        let nx = x + ang.cos() * (base_r * amp);
+        let ny = y + ang.sin() * (base_r * amp);
+        canvas.draw_line(x, y, nx, ny, Rgb::WHITE.scale(0.85));
+        x = nx;
+        y = ny;
+    }
+    canvas.plot_glow(x, y, Rgb::GOLD);
+    // Connecting horizontal projection beam
+    canvas.draw_line(x, y, wave_x0, y, Rgb::GOLD.scale(0.75));
+    canvas.plot_glow(wave_x0, y, Rgb::WHITE);
+
+    // Drawn scrolling time-domain waveform
+    let span = (canvas.px_w as f32 - wave_x0 - 4.0).max(10.0);
+    let mut prev: Option<(f32, f32)> = None;
+    let steps = 110usize;
+    for i in 0..steps {
+        let u = i as f32 / steps as f32;
+        let wt = t * 2.1 - u * std::f32::consts::TAU * 1.6;
+        let mut wy = cy;
+        for k in 0..terms {
+            let (n, amp) = match mode % 3 {
+                0 => {
+                    let n = (k * 2 + 1) as f32;
+                    (n, 4.0 / (n * std::f32::consts::PI))
+                }
+                1 => {
+                    let n = (k + 1) as f32;
+                    let s = if k % 2 == 0 { 1.0 } else { -1.0 };
+                    (n, (2.0 * s) / (n * std::f32::consts::PI))
+                }
+                _ => {
+                    let n = (k * 2 + 1) as f32;
+                    let s = if k % 2 == 0 { 1.0 } else { -1.0 };
+                    (n, (8.0 * s) / (std::f32::consts::PI * std::f32::consts::PI * n * n))
+                }
+            };
+            wy += (n * wt).sin() * (base_r * amp);
+        }
+        let wx = wave_x0 + u * span;
+        let col = col_a.lerp(col_b, u);
+        if let Some((lx, ly)) = prev {
+            canvas.draw_line(lx, ly, wx, wy, col);
+        }
+        prev = Some((wx, wy));
+    }
+}
+
+/// 2D Fourier Epicycle tracing a glowing infinity lemniscate (∞)
+pub fn draw_fourier_infinity(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let rx = canvas.px_w as f32 * 0.32;
+    let ry = canvas.px_h as f32 * 0.24;
+    let mut prev: Option<(f32, f32)> = None;
+    for i in 0..=180 {
+        let u = (i as f32 / 180.0) * std::f32::consts::TAU;
+        let d = 1.0 + u.sin().powi(2);
+        let x = cx + (u.cos() / d) * rx * 1.25;
+        let y = cy + ((u.sin() * u.cos()) / d) * ry * 1.45;
+        if let Some((lx, ly)) = prev {
+            let col = col_a.lerp(col_b, (i as f32 / 180.0 + t * 0.3).fract());
+            canvas.draw_line(lx, ly, x, y, col);
+        }
+        prev = Some((x, y));
+    }
+    // Orbiting harmonic phasor tip
+    let u = t * 1.8;
+    let d = 1.0 + u.sin().powi(2);
+    let tx = cx + (u.cos() / d) * rx * 1.25;
+    let ty = cy + ((u.sin() * u.cos()) / d) * ry * 1.45;
+    canvas.draw_circle(cx, cy, ry * 0.45, col_a.scale(0.45));
+    canvas.draw_line(cx, cy, tx, ty, Rgb::GOLD);
+    canvas.plot_glow(tx, ty, Rgb::WHITE);
+}
+
+/// Figure-8 3D Klein Bottle Immersion
+pub fn draw_klein_bottle(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.14).min(canvas.px_w as f32 * 0.11);
+    let (ca, sa) = ((t * 0.55).cos(), (t * 0.55).sin());
+    let (cb, sb) = ((t * 0.35).cos(), (t * 0.35).sin());
+    let r = 2.6f32;
+    for ui in (0..26).step_by(1) {
+        let u = (ui as f32 / 26.0) * std::f32::consts::TAU;
+        let (cu, su) = (u.cos(), u.sin());
+        let (cu2, su2) = ((u * 0.5).cos(), (u * 0.5).sin());
+        let mut prev: Option<(f32, f32)> = None;
+        for vi in 0..=24 {
+            let v = (vi as f32 / 24.0) * std::f32::consts::TAU;
+            let sv = v.sin();
+            let s2v = (2.0 * v).sin();
+            let rad = r + cu2 * sv - su2 * s2v * 0.5;
+            let x = rad * cu;
+            let y = rad * su;
+            let z = su2 * sv + cu2 * s2v * 0.5;
+            let ry = y * ca - z * sa;
+            let rz = y * sa + z * ca;
+            let rx = x * cb + rz * sb;
+            let rz2 = -x * sb + rz * cb;
+            let p = 3.2 / (5.8 - rz2);
+            let sx = cx + rx * p * scale * 1.45;
+            let sy = cy + ry * p * scale * 1.25;
+            if let Some((lx, ly)) = prev {
+                let col = col_a.lerp(col_b, ui as f32 / 26.0).scale(0.8);
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// Hopf Fibration Circles stereographically projected from S^3 -> R^3 -> Braille
+pub fn draw_hopf_fibration(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.24).min(canvas.px_w as f32 * 0.19);
+    let (cr, sr) = ((t * 0.45).cos(), (t * 0.45).sin());
+    for ring in 0..10 {
+        let eta = 0.35 + (ring as f32 / 10.0) * 0.85;
+        let phi = (ring as f32 / 10.0) * std::f32::consts::TAU + t * 0.4;
+        let col = col_a.lerp(col_b, ring as f32 / 10.0);
+        let mut prev: Option<(f32, f32)> = None;
+        for s in 0..=40 {
+            let xi = (s as f32 / 40.0) * std::f32::consts::TAU;
+            let x1 = eta.cos() * xi.cos();
+            let x2 = eta.cos() * xi.sin();
+            let x3 = eta.sin() * (xi + phi).cos();
+            let x4 = eta.sin() * (xi + phi).sin();
+            let den = (1.5 - x4).max(0.35);
+            let rx = x1 / den;
+            let ry = x2 / den;
+            let rz = x3 / den;
+            let px3 = rx * cr - rz * sr;
+            let sx = cx + px3 * scale * 1.15;
+            let sy = cy + ry * scale * 0.92;
+            if let Some((lx, ly)) = prev {
+                canvas.draw_line(lx, ly, sx, sy, col);
+            }
+            prev = Some((sx, sy));
+        }
+    }
+}
+
+/// 3-Source Wave Interference Caustic Field across the full canvas!
+pub fn draw_wave_3source(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cols = canvas.cols.max(1) as f32;
+    let rows = canvas.rows.max(1) as f32;
+    let s1 = (0.5 + 0.32 * (t * 0.7).cos(), 0.5 + 0.28 * (t * 0.9).sin());
+    let s2 = (0.5 + 0.34 * (t * 0.5 + 2.1).cos(), 0.5 + 0.26 * (t * 0.8 + 1.4).sin());
+    let s3 = (0.5 + 0.28 * (t * 0.6 + 4.2).cos(), 0.5 + 0.32 * (t * 0.75 + 3.0).sin());
+    for y in 0..canvas.rows {
+        let ny = y as f32 / rows;
+        for x in 0..canvas.cols {
+            let nx = x as f32 / cols;
+            let d1 = ((nx - s1.0).powi(2) * 2.2 + (ny - s1.1).powi(2)).sqrt();
+            let d2 = ((nx - s2.0).powi(2) * 2.2 + (ny - s2.1).powi(2)).sqrt();
+            let d3 = ((nx - s3.0).powi(2) * 2.2 + (ny - s3.1).powi(2)).sqrt();
+            let v = ((d1 * 22.0 - t * 6.0).sin() + (d2 * 22.0 - t * 5.2).sin() + (d3 * 22.0 - t * 5.8).sin()) / 3.0;
+            let glow = ((v + 1.0) * 0.5).powf(2.2);
+            canvas.add_bg(x, y, col_a.lerp(col_b, (v + 1.0) * 0.5).scale(glow * 0.42));
+        }
+    }
+}
+
+/// Magnetic Dipole Field Lines (r = R sin^2(theta))
+pub fn draw_magnetic_dipole(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let max_r = (canvas.px_h as f32 * 0.44).min(canvas.px_w as f32 * 0.38);
+    let rot = t * 0.45;
+    let (cr, sr) = (rot.cos(), rot.sin());
+    for k in 1..=6 {
+        let big_r = max_r * (k as f32 / 5.2);
+        let col = col_a.lerp(col_b, k as f32 / 6.0);
+        for side in [-1.0f32, 1.0] {
+            let mut prev: Option<(f32, f32)> = None;
+            for i in 0..=48 {
+                let th = (i as f32 / 48.0) * std::f32::consts::PI;
+                let r = big_r * th.sin().powi(2);
+                let lx = r * th.sin() * side;
+                let ly = r * th.cos();
+                let px = cx + (lx * cr - ly * sr);
+                let py = cy + (lx * sr + ly * cr) * 0.88;
+                if let Some((ox, oy)) = prev {
+                    canvas.draw_line(ox, oy, px, py, col.scale(0.8));
+                }
+                prev = Some((px, py));
+            }
+        }
+    }
+}
+
+/// Propagating 3D Orthogonal Electromagnetic Wave (E ⊥ B)
+pub fn draw_em_wave_3d(canvas: &mut Canvas, t: f32, col_e: Rgb, col_b: Rgb) {
+    let pw = canvas.px_w as f32;
+    let cy = canvas.px_h as f32 * 0.5;
+    let amp = canvas.px_h as f32 * 0.25;
+    canvas.draw_line(0.0, cy, pw - 1.0, cy, Rgb::new(80, 95, 130));
+    for x in (0..canvas.px_w).step_by(3) {
+        let xf = x as f32;
+        let phase = xf * 0.08 - t * 6.0;
+        let s = phase.sin();
+        let ey = cy - s * amp;
+        let bx = xf + s * amp * 0.55;
+        let by = cy + s * amp * 0.35;
+        if x % 6 == 0 {
+            canvas.draw_line(xf, cy, xf, ey, col_e);
+            canvas.draw_line(xf, cy, bx, by, col_b);
+        }
+        canvas.plot_glow(xf, ey, col_e);
+        canvas.plot_glow(bx, by, col_b);
+    }
+}
+
+/// Quantum Double-Slit Diffraction Fringe Pattern
+pub fn draw_double_slit(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cols = canvas.cols;
+    let rows = canvas.rows;
+    if cols < 20 || rows < 10 {
+        return;
+    }
+    let sx = (cols as f32 * 0.25) as usize;
+    let cy = rows as f32 * 0.5;
+    for y in 0..rows {
+        let dy = y as f32 - cy;
+        let theta = dy / (rows as f32 * 0.5).max(1.0);
+        let slit_sep = (theta * (12.0 + 4.0 * (t * 0.8).sin())).cos().powi(2);
+        let env = (theta * 1.4).cos().max(0.0).powi(2);
+        let intensity = slit_sep * env;
+        let col = col_a.lerp(col_b, intensity).scale(0.15 + intensity * 0.85);
+        for x in sx..cols {
+            let dist = (x - sx) as f32 / (cols - sx).max(1) as f32;
+            if x >= cols.saturating_sub(4) {
+                canvas.add_bg(x, y, col.scale(1.1));
+            } else {
+                let wave = ((dist * 18.0 - t * 6.0).sin() * 0.5 + 0.5) * intensity * 0.25;
+                canvas.add_bg(x, y, col.scale(wave));
+            }
+        }
+    }
+    // Barrier with two slits
+    for y in 0..rows {
+        let d = (y as f32 - cy).abs();
+        if !(d > 2.5 && d < 4.5) {
+            canvas.put_char(sx, y, '█', Rgb::new(140, 155, 190), None, false);
+        }
+    }
+}
+
+/// Clifford Strange Attractor swirling smoothly
+pub fn draw_clifford_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
+    let cx = canvas.px_w as f32 * 0.5;
+    let cy = canvas.px_h as f32 * 0.5;
+    let scale = (canvas.px_h as f32 * 0.20).min(canvas.px_w as f32 * 0.16);
+    let a = -1.7 + 0.35 * (t * 0.45).sin();
+    let b = 1.8 + 0.30 * (t * 0.37).cos();
+    let c = -0.9 + 0.25 * (t * 0.51).sin();
+    let d = -1.2 + 0.25 * (t * 0.41).cos();
+    let (mut x, mut y) = (0.1f32, 0.1f32);
+    for i in 0..1500 {
+        let nx = (a * y).sin() + c * (a * x).cos();
+        let ny = (b * x).sin() + d * (b * y).cos();
+        x = nx;
+        y = ny;
+        if i > 10 {
+            let sx = cx + x * scale * 1.15;
+            let sy = cy + y * scale * 0.92;
+            let col = col_a.lerp(col_b, (i as f32 / 1500.0 + t * 0.12).fract());
+            canvas.plot_px(sx.round() as i32, sy.round() as i32, col);
+        }
+    }
+}
+
+/// Animated Rotating Truchet Labyrinth Tiles
+pub fn draw_truchet_bg(canvas: &mut Canvas, t: f32, col: Rgb) {
+    let tick = (t * 1.6) as usize;
+    let glyphs = ['╱', '╲'];
+    for y in (0..canvas.rows).step_by(1) {
+        for x in (0..canvas.cols).step_by(2) {
+            let hash = (x.wrapping_mul(37) ^ y.wrapping_mul(17) ^ tick.wrapping_mul(13)) & 1;
+            canvas.put_char(x, y, glyphs[hash], col.scale(0.32), None, false);
+        }
+    }
+}
+
+/// Full-width harmonic FFT-style spectrum equalizer sitting above the bottom progress bar
+pub fn draw_fft_bars(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb, col_b: Rgb) {
+    if canvas.rows < 8 || canvas.cols < 40 {
+        return;
+    }
+    let t = ms as f32 / 1000.0;
+    let y_base = canvas.rows.saturating_sub(2);
+    let levels = [' ', '▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    for x in 1..canvas.cols.saturating_sub(1) {
+        let fx = x as f32 / canvas.cols as f32;
+        let bass = (1.0 - (fx - 0.5).abs() * 1.6).max(0.15);
+        let h = (((t * 11.0 + fx * 24.0).sin().abs() * 0.5
+            + (t * 5.7 + fx * 47.0).cos().abs() * 0.5)
+            * energy
+            * bass
+            * 1.35)
+            .clamp(0.0, 1.0);
+        let idx = (h * 8.0) as usize;
+        if idx > 0 {
+            let col = col_a.lerp(col_b, fx);
+            canvas.put_char(x, y_base, levels[idx], col, None, idx >= 6);
+        }
+    }
+}
