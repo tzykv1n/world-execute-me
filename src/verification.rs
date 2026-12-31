@@ -99,15 +99,17 @@ fn resize_and_layout() {
                 assert!(r.y+r.h<h-1&&r.x+r.w<=ShellSandbox::pane_width(w,ms))
             }
             if w >= 64 && ms < FINAL && ShellSandbox::pane_width(w, ms) > 0 {
-                let y = ShellSandbox::pane_height(h);
-                let output: String =
-                    [row(&c, y - 2),
-                                        row(&c,
-                                            y -
-                                                1)].iter().map(|r|
-                                r.chars().skip(2).take(ShellSandbox::pane_width(w, ms) -
-                                            3).collect::<String>()).collect();
-                assert!(output.starts_with(&registry()[CUES.partition_point(|q|q.start_ms<=ms)-1].output),"{ms} {w} {output}")
+                let width = ShellSandbox::pane_width(w, ms)-3;
+                let mut y = ShellSandbox::pane_height(h)-1;
+                for q in CUES.iter().rev().filter(|q| q.start_ms<=ms && !q.text.is_empty()).take(3) {
+                    assert!(q.text.is_ascii());
+                    y -= q.text.len().div_ceil(width);
+                    for (j, part) in q.text.as_bytes().chunks(width).enumerate() {
+                        let line = row(&c,y+j);
+                        assert!(line.chars().skip(3).collect::<String>().starts_with(std::str::from_utf8(part).unwrap()), "{ms} {w} {line}");
+                    }
+                }
+                assert!(row(&c,y-1).contains("$ "), "{ms} {w}");
             }
         }
     }

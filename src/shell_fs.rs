@@ -300,6 +300,44 @@ impl Machine {
         }
     }
 }
+// A three-entry view of the append-only score. Rebuilding it from cue indices
+// handles seeks, repeated lyrics, dropped frames and non-vocal programs alike.
+struct History {
+    recent: [Option<usize>; 3],
+    ms: u64,
+}
+impl History {
+    fn at(ms: u64) -> Self {
+        let end = CUES.partition_point(|q| q.start_ms <= ms);
+        let mut lyrics = (0..end).rev().filter(|&i| !CUES[i].text.is_empty());
+        Self { recent: std::array::from_fn(|_| lyrics.next()), ms }
+    }
+    fn rows(&self, width: usize) -> usize {
+        self.recent.iter().flatten().map(|&i| registry()[i].output.len().div_ceil(width)).sum()
+    }
+    fn draw(&self, c: &mut Canvas, width: usize, bottom: usize, bg: Rgb) {
+        let Some(last) = self.recent[0] else { return };
+        let age = self.ms - CUES[last].start_ms;
+        let lift = crate::timeline::ramp(age, 0, 190);
+        let mut y = bottom + usize::from(lift < 0.48);
+        for (rank, entry) in self.recent.iter().enumerate() {
+            let Some(i) = *entry else { break };
+            let ink = [Rgb::WHITE, Rgb::new(167,203,228), Rgb::new(130,155,183)];
+            let col = if rank == 0 { Rgb::CYAN } else { ink[rank-1] }.lerp(ink[rank], lift);
+            // The registry payload is ASCII (native count forms use stencil art).
+            let chunks = registry()[i].output.as_bytes().chunks(width);
+            y -= chunks.len();
+            for (j, bytes) in chunks.enumerate() {
+                c.draw_text(3, (y+j) as isize, std::str::from_utf8(bytes).unwrap(),
+                    col, Some(bg), rank == 0);
+            }
+            let marker = if rank != 0 { '│' } else {
+                ['▁','▂','▃','▄','▅','▆','▇','›'][(lift*7.) as usize]
+            };
+            c.put_char(1, y, marker, col, Some(bg), false);
+        }
+    }
+}
 pub struct ShellSandbox {
     pub vm: Machine,
 }
@@ -312,7 +350,7 @@ impl ShellSandbox {
         } else { (cols * 39 / 100).clamp(30, 64) }
     }
     pub fn pane_height(rows: usize) -> usize {
-        (rows * 38 / 100).clamp(10, 17)
+        (rows * 38 / 100).clamp(12, 17)
     }
     pub fn last_program(&self, c: &mut Canvas) {
         let p = &registry()[100];
@@ -325,7 +363,7 @@ impl ShellSandbox {
         c.draw_text(2, 1, p.name, Rgb::CRIMSON, Some(bg), true);
         draw_code_highlighted(c, 2, 3, &p.source,
             Self::pane_width(c.cols, 205559) - 2, false, bg, 1.);
-        c.draw_text(2, 5, &p.output, Rgb::WHITE, Some(bg), true)
+        History::at(CUES[100].start_ms).draw(c, Self::pane_width(c.cols, 205559)-3, Self::pane_height(c.rows), bg)
     }
     pub fn render_overlay(&self, c: &mut Canvas, ms: u64) {
         let w = Self::pane_width(c.cols, ms);
@@ -334,12 +372,9 @@ impl ShellSandbox {
         let p = &registry()[i];
         if w == 0 || c.rows < 14 {
             if c.cols >= 44 && ms < 205560 {
-                c.draw_text_centered(0, &p.output, Rgb::WHITE,
-                    Some(Rgb::BLACK), true);
-                if ms >= 67990 && ms < 70020 {
-                    c.draw_text_centered(1, &format!("{}  {}",p.name,p.source),
-                        Rgb::CYAN, Some(Rgb::BLACK), true)
-                }
+                History::at(ms).draw(c, c.cols-4, 3, Rgb::BLACK);
+                c.draw_text_centered(4, &format!("{}  {}",p.name,p.source),
+                    Rgb::CYAN, Some(Rgb::BLACK), true)
             }
             return
         }
@@ -372,7 +407,9 @@ impl ShellSandbox {
         let mut visible: Vec<_> = source.chars().take(typed).collect();
         if warn && typed < n && age % 900 < 100 { visible.push('?') }
         let lines = visible.chunks(width);
-        let skip = lines.len().saturating_sub(h - 6);
+        let history = History::at(ms);
+        let diagnostic = h - history.rows(w-3) - 2;
+        let skip = lines.len().saturating_sub(diagnostic - 2);
         for (k, line) in lines.enumerate().skip(skip) {
             let y = (2 + k - skip) as isize;
             c.draw_text(2, y, &format!("{:02}",k+1), edge.scale(0.6),
@@ -397,15 +434,11 @@ impl ShellSandbox {
                 }
             } else if typed < n { "INSERT" } else { "exit 0" };
         let line = format!("$ {}  {}",p.tool,msg);
-        c.draw_text(2, h as isize - 4,
+        c.draw_text(2, diagnostic as isize,
             &line.chars().take(w - 2).collect::<String>(), edge, Some(bg),
             false);
-        for (j, chunk) in p.output.as_bytes().chunks(w - 3).enumerate() {
-            c.draw_text(2, (h - 2 + j) as isize,
-                std::str::from_utf8(chunk).unwrap(), Rgb::WHITE, Some(bg),
-                true)
-        }
-        let trace = self.vm.trace(ms);
+        history.draw(c, w-3, h-1, bg);
+        let trace = if q.text.is_empty() { p.output.clone() } else { self.vm.trace(ms) };
         c.draw_text(2, h as isize,
             &trace.chars().take(w - 2).collect::<String>(), Rgb::GOLD,
             Some(bar), false);
