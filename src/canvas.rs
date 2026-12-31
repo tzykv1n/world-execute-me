@@ -1,5 +1,4 @@
 use std::fmt::Write as _;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb {
     pub r: u8,
@@ -18,9 +17,7 @@ impl Rgb {
     pub const DEEP_BG: Self = Self { r: 6, g: 8, b: 16 };
 
     #[inline]
-    pub const fn new(r: u8, g: u8, b: u8) -> Self {
-        Self { r, g, b }
-    }
+    pub const fn new(r: u8, g: u8, b: u8) -> Self { Self { r, g, b } }
 
     #[inline]
     pub fn lerp(self, other: Self, t: f32) -> Self {
@@ -59,14 +56,15 @@ impl Rgb {
         let p = v * (1.0 - s);
         let q = v * (1.0 - f * s);
         let t = v * (1.0 - (1.0 - f) * s);
-        let (r, g, b) = match (i as i32) % 6 {
-            0 => (v, t, p),
-            1 => (q, v, p),
-            2 => (p, v, t),
-            3 => (p, q, v),
-            4 => (t, p, v),
-            _ => (v, p, q),
-        };
+        let (r, g, b) =
+            match (i as i32) % 6 {
+                0 => (v, t, p),
+                1 => (q, v, p),
+                2 => (p, v, t),
+                3 => (p, q, v),
+                4 => (t, p, v),
+                _ => (v, p, q),
+            };
         Self {
             r: (r.clamp(0.0, 1.0) * 255.0) as u8,
             g: (g.clamp(0.0, 1.0) * 255.0) as u8,
@@ -87,7 +85,7 @@ struct TextCell {
 /// - Background RGB per character cell (for fluid density, fractals, Chladni fields, CRT scanlines)
 /// - 2x4 Braille subpixel mask per character cell (gives 2*W x 4*H crisp vector/particle resolution!)
 /// - Foreground ASCII/Unicode text overlay layer (for katakana rain, equations, code, big typography)
-pub type Pixel = (char,Rgb,Rgb,bool);
+pub type Pixel = (char, Rgb, Rgb, bool);
 pub struct Canvas {
     previous: Vec<Pixel>,
     pub cols: usize,
@@ -108,10 +106,8 @@ pub struct Canvas {
 // (0,1)=0x02  (1,1)=0x10
 // (0,2)=0x04  (1,2)=0x20
 // (0,3)=0x40  (1,3)=0x80
-const BRAILLE_MAP: [[u8; 4]; 2] = [
-    [0x01, 0x02, 0x04, 0x40],
-    [0x08, 0x10, 0x20, 0x80],
-];
+const BRAILLE_MAP: [[u8; 4]; 2] =
+    [[0x01, 0x02, 0x04, 0x40], [0x08, 0x10, 0x20, 0x80]];
 
 impl Canvas {
     pub fn new(cols: usize, rows: usize) -> Self {
@@ -137,10 +133,9 @@ impl Canvas {
     pub fn resize(&mut self, cols: usize, rows: usize) {
         let cols = cols.max(1);
         let rows = rows.max(1);
-        if self.cols == cols && self.rows == rows {
-            return;
-        }
-        self.previous.clear(); self.cols = cols;
+        if self.cols == cols && self.rows == rows { return; }
+        self.previous.clear();
+        self.cols = cols;
         self.rows = rows;
         self.px_w = cols * 2;
         self.px_h = rows * 4;
@@ -190,9 +185,12 @@ impl Canvas {
         let cy = uy >> 2;
         let idx = cy * self.cols + cx;
         self.braille_bits[idx] |= BRAILLE_MAP[ux & 1][uy & 3];
-        self.braille_r[idx] = self.braille_r[idx].saturating_add(color.r as u16);
-        self.braille_g[idx] = self.braille_g[idx].saturating_add(color.g as u16);
-        self.braille_b[idx] = self.braille_b[idx].saturating_add(color.b as u16);
+        self.braille_r[idx] =
+            self.braille_r[idx].saturating_add(color.r as u16);
+        self.braille_g[idx] =
+            self.braille_g[idx].saturating_add(color.g as u16);
+        self.braille_b[idx] =
+            self.braille_b[idx].saturating_add(color.b as u16);
         self.braille_hits[idx] = self.braille_hits[idx].saturating_add(1);
     }
 
@@ -209,7 +207,8 @@ impl Canvas {
         self.plot_px(ix, iy - 1, dim);
     }
 
-    pub fn draw_line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: Rgb) {
+    pub fn draw_line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32,
+        color: Rgb) {
         let dx = x1 - x0;
         let dy = y1 - y0;
         let steps = dx.abs().max(dy.abs()).ceil() as i32;
@@ -230,9 +229,7 @@ impl Canvas {
     }
 
     pub fn draw_circle(&mut self, cx: f32, cy: f32, radius: f32, color: Rgb) {
-        if radius < 0.5 {
-            return;
-        }
+        if radius < 0.5 { return; }
         let steps = (radius * 6.5).clamp(16.0, 360.0) as usize;
         for i in 0..steps {
             let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
@@ -247,23 +244,20 @@ impl Canvas {
         let y0 = y.floor() as i32;
         let x1 = (x + w).ceil() as i32;
         let y1 = (y + h).ceil() as i32;
-        for py in y0..y1 {
-            for px in x0..x1 {
-                self.plot_px(px, py, color);
-            }
-        }
+        for py in y0..y1 { for px in x0..x1 { self.plot_px(px, py, color); } }
     }
 
-    pub fn put_char(&mut self, cx: usize, cy: usize, ch: char, fg: Rgb, bg: Option<Rgb>, bold: bool) {
+    pub fn put_char(&mut self, cx: usize, cy: usize, ch: char, fg: Rgb,
+        bg: Option<Rgb>, bold: bool) {
         if cx < self.cols && cy < self.rows {
-            self.text_layer[cy * self.cols + cx] = Some(TextCell { ch, fg, bg, bold });
+            self.text_layer[cy * self.cols + cx] =
+                Some(TextCell { ch, fg, bg, bold });
         }
     }
 
-    pub fn draw_text(&mut self, cx: isize, cy: isize, s: &str, fg: Rgb, bg: Option<Rgb>, bold: bool) {
-        if cy < 0 || cy >= self.rows as isize {
-            return;
-        }
+    pub fn draw_text(&mut self, cx: isize, cy: isize, s: &str, fg: Rgb,
+        bg: Option<Rgb>, bold: bool) {
+        if cy < 0 || cy >= self.rows as isize { return; }
         let uy = cy as usize;
         for (i, ch) in s.chars().enumerate() {
             let x = cx + i as isize;
@@ -273,31 +267,32 @@ impl Canvas {
         }
     }
 
-    pub fn draw_text_centered(&mut self, cy: isize, s: &str, fg: Rgb, bg: Option<Rgb>, bold: bool) {
+    pub fn draw_text_centered(&mut self, cy: isize, s: &str, fg: Rgb,
+        bg: Option<Rgb>, bold: bool) {
         let len = s.chars().count() as isize;
         let x = (self.cols as isize - len) / 2;
         self.draw_text(x, cy, s, fg, bg, bold);
     }
 
     /// Post-process subtle CRT scanlines & optional glitch row displacement / chromatic split
-    pub fn apply_post_fx(&mut self, scanlines: bool, glitch: f32, frame: u64) {
+    pub fn apply_post_fx(&mut self, scanlines: bool, glitch: f32,
+        frame: u64) {
         if scanlines {
             for y in 0..self.rows {
                 if y % 2 == 1 {
                     let row_start = y * self.cols;
                     for x in 0..self.cols {
                         let c = self.bg_cells[row_start + x];
-                        self.bg_cells[row_start + x] = Rgb::new(
-                            (c.r as f32 * 0.86) as u8,
-                            (c.g as f32 * 0.86) as u8,
-                            (c.b as f32 * 0.88) as u8,
-                        );
+                        self.bg_cells[row_start + x] =
+                            Rgb::new((c.r as f32 * 0.86) as u8,
+                                (c.g as f32 * 0.86) as u8, (c.b as f32 * 0.88) as u8);
                     }
                 }
             }
         }
         if glitch > 0.05 {
-            let mut rng = frame.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let mut rng =
+                frame.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             let tear_rows = ((glitch * 8.0) as usize).min(self.rows / 3);
             for _ in 0..tear_rows {
                 rng ^= rng << 13;
@@ -305,14 +300,16 @@ impl Canvas {
                 rng ^= rng << 17;
                 let y = (rng as usize) % self.rows;
                 let shift = ((rng >> 16) % 9) as isize - 4;
-                if shift == 0 {
-                    continue;
-                }
+                if shift == 0 { continue; }
                 let start = y * self.cols;
-                let row_bg: Vec<Rgb> = self.bg_cells[start..start + self.cols].to_vec();
-                let row_bits: Vec<u8> = self.braille_bits[start..start + self.cols].to_vec();
+                let row_bg: Vec<Rgb> =
+                    self.bg_cells[start..start + self.cols].to_vec();
+                let row_bits: Vec<u8> =
+                    self.braille_bits[start..start + self.cols].to_vec();
                 for x in 0..self.cols {
-                    let sx = (x as isize - shift).rem_euclid(self.cols as isize) as usize;
+                    let sx =
+                        (x as isize - shift).rem_euclid(self.cols as isize) as
+                            usize;
                     // Chromatic channel shear on pixel & background layer while keeping text crisp
                     self.bg_cells[start + x].r = row_bg[sx].r;
                     self.braille_bits[start + x] = row_bits[sx];
@@ -322,61 +319,88 @@ impl Canvas {
     }
 
     /// Render the canvas into an ANSI string buffer starting at terminal `(origin_x, origin_y)` (0-indexed)
-    pub fn pixel(&self,idx:usize)->Pixel {if let Some(tc) = self.text_layer[idx] {
-                    (tc.ch, tc.fg, tc.bg.unwrap_or(self.bg_cells[idx]), tc.bold)
-                } else if self.braille_bits[idx] != 0 {
-                    let hits = self.braille_hits[idx].max(1) as u16;
-                    let fg = Rgb::new(
-                        (self.braille_r[idx] / hits).min(255) as u8,
-                        (self.braille_g[idx] / hits).min(255) as u8,
-                        (self.braille_b[idx] / hits).min(255) as u8,
-                    );
-                    let ch = char::from_u32(0x2800 + self.braille_bits[idx] as u32).unwrap_or(' ');
-                    (ch, fg, self.bg_cells[idx], false)
-                } else {
-                    (' ', Rgb::BLACK, self.bg_cells[idx], false)
-                }}
-    pub fn blit(&mut self,src:&Self,x:usize,y:usize){
-      for j in 0..src.rows {for i in 0..src.cols {let (ch,fg,bg,bold)=src.pixel(j*src.cols+i);self.put_char(x+i,y+j,ch,fg,Some(bg),bold)}}
+    pub fn pixel(&self, idx: usize) -> Pixel {
+        if let Some(tc) = self.text_layer[idx] {
+            (tc.ch, tc.fg, tc.bg.unwrap_or(self.bg_cells[idx]), tc.bold)
+        } else if self.braille_bits[idx] != 0 {
+            let hits = self.braille_hits[idx].max(1) as u16;
+            let fg =
+                Rgb::new((self.braille_r[idx] / hits).min(255) as u8,
+                    (self.braille_g[idx] / hits).min(255) as u8,
+                    (self.braille_b[idx] / hits).min(255) as u8);
+            let ch =
+                char::from_u32(0x2800 +
+                            self.braille_bits[idx] as u32).unwrap_or(' ');
+            (ch, fg, self.bg_cells[idx], false)
+        } else { (' ', Rgb::BLACK, self.bg_cells[idx], false) }
     }
-    pub fn shake(&mut self,right:bool){
-      for i in 0..self.rows {let r=i*self.cols..(i+1)*self.cols;
-      let n=if right {1}else{self.cols-1};self.text_layer[r.clone()].rotate_right(n); self.bg_cells[r.clone()].rotate_right(n);
-      self.braille_bits[r.clone()].rotate_right(n);self.braille_r[r.clone()].rotate_right(n);self.braille_g[r.clone()].rotate_right(n);self.braille_b[r.clone()].rotate_right(n);self.braille_hits[r].rotate_right(n);}
+    pub fn blit(&mut self, src: &Self, x: usize, y: usize) {
+        for j in 0..src.rows {
+            for i in 0..src.cols {
+                let (ch, fg, bg, bold) = src.pixel(j * src.cols + i);
+                self.put_char(x + i, y + j, ch, fg, Some(bg), bold)
+            }
+        }
     }
-    pub fn render_into(&mut self,out:&mut String,x:usize,y:usize){ self.previous.clear();self.encode(out,x,y,false)}
-    pub fn diff(&mut self,out:&mut String){self.encode(out,0,0,true)}
-    fn encode(&mut self,out:&mut String,origin_x:usize,origin_y:usize,diff:bool){
+    pub fn shake(&mut self, right: bool) {
+        for i in 0..self.rows {
+            let r = i * self.cols..(i + 1) * self.cols;
+            let n = if right { 1 } else { self.cols - 1 };
+            self.text_layer[r.clone()].rotate_right(n);
+            self.bg_cells[r.clone()].rotate_right(n);
+            self.braille_bits[r.clone()].rotate_right(n);
+            self.braille_r[r.clone()].rotate_right(n);
+            self.braille_g[r.clone()].rotate_right(n);
+            self.braille_b[r.clone()].rotate_right(n);
+            self.braille_hits[r].rotate_right(n);
+        }
+    }
+    pub fn render_into(&mut self, out: &mut String, x: usize, y: usize) {
+        self.previous.clear();
+        self.encode(out, x, y, false)
+    }
+    pub fn diff(&mut self, out: &mut String) { self.encode(out, 0, 0, true) }
+    fn encode(&mut self, out: &mut String, origin_x: usize, origin_y: usize,
+        diff: bool) {
         let mut prev_fg: Option<Rgb> = None;
         let mut prev_bg: Option<Rgb> = None;
         let mut prev_bold = false;
 
         for y in 0..self.rows {
-            let mut seek=true;
+            let mut seek = true;
             let row_off = y * self.cols;
             for x in 0..self.cols {
                 let idx = row_off + x;
                 let (ch, fg, bg, bold) = self.pixel(idx);
-                if diff && idx < self.previous.len() && self.previous[idx] == (ch,fg,bg,bold) {
-                    seek=true; continue;
+                if diff && idx < self.previous.len() &&
+                        self.previous[idx] == (ch, fg, bg, bold) {
+                    seek = true;
+                    continue;
                 }
-                if diff {if idx==self.previous.len(){self.previous.push((ch,fg,bg,bold))}else{self.previous[idx]=(ch,fg,bg,bold)}}
-                if seek {let _=write!(out,"\x1b[{};{}H",origin_y+y+1,origin_x+x+1);seek=false;}
+                if diff {
+                    if idx == self.previous.len() {
+                        self.previous.push((ch, fg, bg, bold))
+                    } else { self.previous[idx] = (ch, fg, bg, bold) }
+                }
+                if seek {
+                    let _ = write!(out,"\x1b[{};{}H",origin_y+y+1,origin_x+x+1);
+                    seek = false;
+                }
 
                 if bold != prev_bold {
                     if bold {
                         out.push_str("\x1b[1m");
-                    } else {
-                        out.push_str("\x1b[22m");
-                    }
+                    } else { out.push_str("\x1b[22m"); }
                     prev_bold = bold;
                 }
                 if prev_bg != Some(bg) {
-                    let _ = write!(out, "\x1b[48;2;{};{};{}m", bg.r, bg.g, bg.b);
+                    let _ =
+                        write!(out, "\x1b[48;2;{};{};{}m", bg.r, bg.g, bg.b);
                     prev_bg = Some(bg);
                 }
                 if ch != ' ' && prev_fg != Some(fg) {
-                    let _ = write!(out, "\x1b[38;2;{};{};{}m", fg.r, fg.g, fg.b);
+                    let _ =
+                        write!(out, "\x1b[38;2;{};{};{}m", fg.r, fg.g, fg.b);
                     prev_fg = Some(fg);
                 }
                 out.push(ch);
