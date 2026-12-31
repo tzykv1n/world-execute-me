@@ -1,6 +1,7 @@
 // Only the terminal that owns this process may enter compositor fullscreen.
-// Hide Noctalia, zero compositor gaps/borders/shadows for true edge-to-edge
-// takeover, persist a recovery snapshot for SIGKILL, and restore everything on drop.
+// Hide Noctalia, zero Hyprland gaps/borders/shadows and Kitty padding/opacity
+// (when socket-only remote control is available), persist a recovery snapshot
+// for SIGKILL, and restore every change on drop.
 use crate::canvas::Rgb;
 use std::{path::PathBuf, process::Command};
 
@@ -13,6 +14,29 @@ fn noctalia(args: &[&str]) -> Option<String> {
     let r = Command::new("noctalia").args(args).output().ok()?;
     if !r.status.success() { return None }
     String::from_utf8(r.stdout).ok()
+}
+fn kitten_at(sock: &str, win_id: &str, args: &[&str]) -> bool {
+    let mut cmd = Command::new("kitten");
+    cmd.arg("@");
+    if !sock.is_empty() { cmd.args(["--to", sock]); }
+    cmd.arg(args[0]);
+    if !win_id.is_empty() { cmd.args(["--match", &format!("id:{win_id}")]); }
+    cmd.args(&args[1..]);
+    cmd.output().is_ok_and(|r| r.status.success())
+}
+fn find_kitty_target() -> Option<(String, String)> {
+    let win_id = std::env::var("KITTY_WINDOW_ID").ok()?;
+    if win_id.is_empty() || !win_id.bytes().all(|b| b.is_ascii_digit()) { return None }
+    if let Ok(sock) = std::env::var("KITTY_LISTEN_ON") && !sock.is_empty() {
+        return Some((sock, win_id));
+    }
+    if let (Ok(run), Ok(pid)) = (std::env::var("XDG_RUNTIME_DIR"), std::env::var("KITTY_PID")) {
+        let p = PathBuf::from(run).join(format!("kitty-{pid}"));
+        if p.exists() {
+            return Some((format!("unix:{}", p.display()), win_id));
+        }
+    }
+    None
 }
 fn bar_visible(status_json: &str) -> bool {
     let compact: String = status_json.chars().filter(|c| !c.is_whitespace()).collect();
@@ -82,11 +106,19 @@ struct Saved {
     gaps_out: Option<String>,
     rounding: Option<i32>,
     shadow: Option<bool>,
+    kitty_sock: Option<String>,
+    kitty_win: Option<String>,
+    kitty_spacing: bool,
+    kitty_opacity: bool,
 }
 impl Saved {
-    fn save(&self) {
-        let Some(p) = state_path() else { return };
-        if let Some(dir) = p.parent() { let _ = std::fs::create_dir_all(dir); }
+    fn has_any(&self) -> bool {
+        self.window.is_some() || self.hid_bar || self.border.is_some()
+            || self.gaps_in.is_some() || self.gaps_out.is_some()
+            || self.border_size.is_some() || self.rounding.is_some()
+            || self.shadow.is_some() || self.kitty_spacing || self.kitty_opacity
+    }
+    fn serialize(&self) -> String {
         let mut s = String::new();
         if let Some((id,pid,a,b)) = &self.window {
             s.push_str(&format!("window={id} {pid} {a} {b}\n"));
@@ -98,10 +130,13 @@ impl Saved {
         if let Some(v) = &self.gaps_out { s.push_str(&format!("gaps_out={v}\n")); }
         if let Some(v) = self.rounding { s.push_str(&format!("rounding={v}\n")); }
         if let Some(v) = self.shadow { s.push_str(&format!("shadow={v}\n")); }
-        let _ = std::fs::write(p, s);
+        if let Some(v) = &self.kitty_sock { s.push_str(&format!("kitty_sock={v}\n")); }
+        if let Some(v) = &self.kitty_win { s.push_str(&format!("kitty_win={v}\n")); }
+        if self.kitty_spacing { s.push_str("kitty_spacing=1\n"); }
+        if self.kitty_opacity { s.push_str("kitty_opacity=1\n"); }
+        s
     }
-    fn load() -> Option<Self> {
-        let raw = std::fs::read_to_string(state_path()?).ok()?;
+    fn parse(raw: &str) -> Self {
         let mut out = Self::default();
         for line in raw.lines() {
             let Some((k,v)) = line.split_once('=') else { continue };
@@ -120,12 +155,33 @@ impl Saved {
                 "gaps_out" => out.gaps_out = Some(v.into()),
                 "rounding" => out.rounding = v.parse().ok(),
                 "shadow" => out.shadow = v.parse().ok(),
+                "kitty_sock" => out.kitty_sock = Some(v.into()),
+                "kitty_win" => out.kitty_win = Some(v.into()),
+                "kitty_spacing" => out.kitty_spacing = v == "1",
+                "kitty_opacity" => out.kitty_opacity = v == "1",
                 _ => {}
             }
         }
-        Some(out)
+        out
+    }
+    fn save(&self) {
+        let Some(p) = state_path() else { return };
+        if let Some(dir) = p.parent() { let _ = std::fs::create_dir_all(dir); }
+        let _ = std::fs::write(p, self.serialize());
+    }
+    fn load() -> Option<Self> {
+        let raw = std::fs::read_to_string(state_path()?).ok()?;
+        Some(Self::parse(&raw))
     }
     fn restore(&self, check_owner: bool) {
+        if let (Some(sock), Some(win)) = (&self.kitty_sock, &self.kitty_win) {
+            if self.kitty_spacing {
+                kitten_at(sock, win, &["set-spacing", "padding=default", "margin=default"]);
+            }
+            if self.kitty_opacity {
+                kitten_at(sock, win, &["set-background-opacity", "default"]);
+            }
+        }
         let mut cmds = Vec::new();
         if let Some(v) = &self.gaps_in { cmds.push(format!("keyword general:gaps_in {v}")); }
         if let Some(v) = &self.gaps_out { cmds.push(format!("keyword general:gaps_out {v}")); }
@@ -191,12 +247,24 @@ impl Desktop {
             let _ = ctl(&["--batch", &cmds.join(" ; ")]);
         }
         // 3. Request fullscreen on the owning terminal window only.
-        saved.window = active().and_then(|old| {
-            if old.2!=2 && owns(old.1) &&
+        let owned = active().filter(|old| owns(old.1));
+        saved.window = owned.clone().and_then(|old| {
+            if old.2!=2 &&
                 ctl(&["dispatch","fullscreenstate","2 2 set"]).is_some_and(|s|s.trim()=="ok") {
                 Some(old)
             } else { None }
         });
+        // 4. Zero Kitty padding/margin and force opaque background when socket-only RC is live.
+        if owned.is_some() && let Some((sock, win)) = find_kitty_target() {
+            let spacing = kitten_at(&sock, &win, &["set-spacing", "padding=0", "margin=0"]);
+            let opacity = kitten_at(&sock, &win, &["set-background-opacity", "1"]);
+            if spacing || opacity {
+                saved.kitty_sock = Some(sock);
+                saved.kitty_win = Some(win);
+                saved.kitty_spacing = spacing;
+                saved.kitty_opacity = opacity;
+            }
+        }
         saved.save();
         Self(saved)
     }
@@ -215,11 +283,7 @@ impl Desktop {
 }
 impl Drop for Desktop {
     fn drop(&mut self) {
-        if self.0.window.is_some() || self.0.hid_bar || self.0.border.is_some()
-            || self.0.gaps_in.is_some() || self.0.gaps_out.is_some()
-            || self.0.border_size.is_some() || self.0.rounding.is_some()
-            || self.0.shadow.is_some()
-        {
+        if self.0.has_any() {
             self.0.restore(true);
         }
     }
@@ -237,4 +301,13 @@ fn parses_noctalia_and_hypr_options() {
     assert_eq!(parse_int("int: 1\nset: true"), Some(1));
     assert_eq!(parse_bool("bool: true\nset: true"), Some(true));
     assert_eq!(parse_bool("bool: false\nset: true"), Some(false));
+    let mut s = Saved::default();
+    s.kitty_sock = Some("unix:/run/user/1000/kitty-123".into());
+    s.kitty_win = Some("1".into());
+    s.kitty_spacing = true;
+    s.kitty_opacity = true;
+    let parsed = Saved::parse(&s.serialize());
+    assert_eq!(parsed.kitty_sock, s.kitty_sock);
+    assert_eq!(parsed.kitty_win, s.kitty_win);
+    assert!(parsed.kitty_spacing && parsed.kitty_opacity && parsed.has_any());
 }

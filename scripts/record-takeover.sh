@@ -67,6 +67,7 @@ else
     cat <<EOF
 [record] Recording is LIVE now (capture started before command entry).
 [record] No synthetic Wayland typer (wtype/ydotool) is installed on this host.
+[record] For auto-typing & smoother capture: sudo dnf install -y wf-recorder wtype
 [record] Switch to your clean terminal and type:
     $CMD_TEXT
 [record] Wait for the full takeover, song, rescue Enter, and restoration.
