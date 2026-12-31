@@ -551,13 +551,6 @@ pub const REFERENCES: &[Reference] = &[
         detail: "Diagonal trailing stack of frozen OS windows during error storms.",
     },
     Reference {
-        id: "RICK_ASTLEY",
-        category: RefCategory::CinemaLiterature,
-        title: "4-Frame Pixel Dance Cameo",
-        origin: "Internet Lore (1987 / 2007)",
-        detail: "Unlabeled half-block dancing silhouette with zero captions.",
-    },
-    Reference {
         id: "MAURER_ROSE",
         category: RefCategory::MathPhysics,
         title: "Maurer Rose & Lissajous Knot",

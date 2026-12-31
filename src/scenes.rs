@@ -1,7 +1,7 @@
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{active_word_at, LyricCue, SceneId, BPM};
 use crate::math_art::{
-    draw_3d_torus, draw_aizawa_attractor, draw_algebraic_heart, draw_chladni, draw_crt_collapse,
+    draw_3d_torus, draw_aizawa_attractor, draw_algebraic_heart, draw_chladni,
     draw_danmaku, draw_double_pendulum, draw_edge_spectrum, draw_fft_bars, draw_fractal_bg,
     draw_halvorsen_attractor, draw_lorenz, draw_osu_gameplay, draw_red_room_floor,
     draw_rossler_attractor, draw_spark_fireworks, draw_tron_grid, GameOfLife, MatrixRain,
@@ -9,20 +9,20 @@ use crate::math_art::{
 use crate::physics::FluidWorld;
 use crate::shell_fs::ShellSandbox;
 use crate::song_visuals::{
-    draw_ac_dc_switch, draw_am_pm_arc, draw_blinded_eye, draw_boss_deity_vs_illegal,
-    draw_chess_pieces, draw_circle_unroll, draw_completion_arcs, draw_cracked_heart,
-    draw_dim_morph, draw_dizzy_spiral, draw_eggplant_braille, draw_erase_fragments,
+     draw_am_pm_arc, draw_blinded_eye, draw_boss_deity_vs_illegal,
+    draw_chess_pieces,  draw_completion_arcs, draw_cracked_heart,
+     draw_dizzy_spiral, draw_eggplant_braille, draw_erase_fragments,
     draw_free_vs_trapped, draw_gender_glyph, draw_ghost_reach, draw_god_proof,
-    draw_happy_face_pulse, draw_infinity_asymptote, draw_isolation_fade, draw_object_creation,
-    draw_parameter_bars, draw_phasor_sine_tangent, draw_point_cloud, draw_power_switch,
+    draw_happy_face_pulse,  draw_isolation_fade,
+    draw_parameter_bars,   draw_power_switch,
     draw_prison_bars_slam, draw_protection_shield, draw_role_swap, draw_simulation_cage,
     draw_study_and_questions, draw_synapse_gauge, draw_tabby_cat_braille, draw_tomato_braille,
     draw_trance_mandala, draw_union_orbits, draw_wireframe_globe,
 };
 use crate::sprites::{
-    draw_aperture_iris, draw_bad_apple_apple, draw_dino_once, draw_floating_window, draw_hal_eye,
+    draw_aperture_iris, draw_bad_apple_apple, draw_dino_once,  draw_hal_eye,
     draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
-    draw_pacman_cars_once, draw_red_blue_pill, draw_rm_french_pack, draw_twitch_chat,
+    draw_pacman_cars_once, draw_red_blue_pill,  draw_twitch_chat,
     draw_youtube_bar, DoomFire,
 };
 use crate::typography::{
@@ -30,6 +30,7 @@ use crate::typography::{
 };
 
 pub struct SceneEngine {
+    pub world:crate::world::World,
     pub fluid: FluidWorld,
     pub gol: GameOfLife,
     pub rain: MatrixRain,
@@ -79,7 +80,7 @@ fn stage_x_slot(cols: usize, pane_w: usize, slot: usize) -> isize {
 impl SceneEngine {
     pub fn new(cols: usize) -> Self {
         Self {
-            fluid: FluidWorld::new(),
+            fluid: FluidWorld::new(),world:crate::world::World::new(),
             gol: GameOfLife::new(),
             rain: MatrixRain::new(cols),
             fire: DoomFire::new(cols.max(8), 28),
@@ -180,7 +181,7 @@ impl SceneEngine {
             _ => None,
         };
         canvas.clear(base_bg);
-        self.fluid.render_fluid_bg(canvas, col_a.scale(0.55), col_b.scale(0.55), base_bg, wave_tint);
+        self.fluid.render_fluid_bg(canvas, col_a.scale(0.35), col_b.scale(0.35), base_bg, wave_tint);
 
         let info_y = canvas.rows.saturating_sub(4) as isize;
         let mut glitch = 0.0f32;
@@ -208,7 +209,7 @@ impl SceneEngine {
                 } else if ms < 5_160 {
                     draw_chess_pieces(canvas, pane_w, t, frac(3_580, 5_160));
                 } else if ms < 7_190 {
-                    draw_object_creation(canvas, pane_w, t, frac(5_160, 7_190));
+                    // The persistent mesh is composited after the grid.
                 } else if ms < 9_750 {
                     draw_parameter_bars(canvas, pane_w, t, frac(7_190, 9_750));
                 } else if ms < 10_900 {
@@ -277,47 +278,9 @@ impl SceneEngine {
                 glitch = if ms < 15_600 { 0.65 } else { beat_pulse * 0.18 };
             }
 
-            SceneId::GeometryDim => {
-                if ms < 30_890 {
-                    // "If I'm a set of points"
-                    draw_point_cloud(canvas, pane_w, t);
-                } else if ms < 33_010 {
-                    // "Then I will give you my dimension" (0D -> 1D -> 2D -> 3D -> 4D!)
-                    draw_dim_morph(canvas, pane_w, t, frac(30_890, 33_010));
-                } else if ms < 34_540 {
-                    // "If I'm a circle"
-                    draw_circle_unroll(canvas, pane_w, t, 0.0);
-                } else {
-                    // "Then I will give you my circumference" (circle literally unrolls 2πr!)
-                    draw_circle_unroll(canvas, pane_w, t, frac(34_540, 36_770));
-                }
-                draw_magic_sparkles(canvas, t, 10, Rgb::CYAN, Rgb::VIOLET);
-            }
-
-            SceneId::SineAndLimits => {
-                if ms < 38_270 {
-                    // "If I'm a sine wave"
-                    draw_phasor_sine_tangent(canvas, pane_w, t, false);
-                } else if ms < 40_360 {
-                    // "Then you can sit on all my tangents"
-                    draw_phasor_sine_tangent(canvas, pane_w, t, true);
-                } else if ms < 41_920 {
-                    // "If I approach infinity"
-                    draw_infinity_asymptote(canvas, pane_w, t, false);
-                } else {
-                    // "Then you can be my limitations"
-                    draw_infinity_asymptote(canvas, pane_w, t, true);
-                }
-            }
-
+            SceneId::GeometryDim | SceneId::SineAndLimits => {}
             SceneId::PolarityTimeTravel => {
-                if ms < 46_300 {
-                    // "Switch my current / To AC"
-                    draw_ac_dc_switch(canvas, pane_w, t, false);
-                } else if ms < 47_270 {
-                    // "to DC"
-                    draw_ac_dc_switch(canvas, pane_w, t, true);
-                } else if ms < 49_110 {
+                if ms < 47_270 {} else if ms < 49_110 {
                     // "And then blind my vision"
                     draw_blinded_eye(canvas, pane_w, t, frac(47_270, 49_110));
                     glitch = 0.25;
@@ -394,7 +357,6 @@ impl SceneEngine {
             }
 
             SceneId::SoloRhythmShred => {
-                // Rick Astley now shines in his own dedicated iconic right-rail subshell popup!
                 if ms < 91_440 {
                     draw_osu_gameplay(canvas, ms, t, BPM);
                     draw_gender_glyph(canvas, pane_w, t, ms >= 90_650);
@@ -449,31 +411,6 @@ impl SceneEngine {
                     // "Challenging your God / You have made some illegal arguments"
                     let illegal = ms >= 128_420;
                     draw_boss_deity_vs_illegal(canvas, pane_w, t, illegal);
-                    if illegal && canvas.cols >= 96 {
-                        // Intentional chaotic overlapping STOP / ARG error codes!
-                        draw_floating_window(
-                            canvas,
-                            (pane_w + 4) as isize,
-                            ((canvas.rows / 2) as isize - 4).max(min_banner_y),
-                            34,
-                            "STOP 0x4D494C49",
-                            &["0x4C4F5645 // 0x02690E6B", "ERR_ARG_ILLEGAL (0x02D7)"],
-                            Rgb::new(0, 32, 160),
-                            Rgb::new(0, 18, 96),
-                            Rgb::WHITE,
-                        );
-                        draw_floating_window(
-                            canvas,
-                            (pane_w + 18) as isize,
-                            ((canvas.rows / 2) as isize - 1).max(min_banner_y + 2),
-                            35,
-                            "IllegalArgumentException",
-                            &["at GodDrinksJava.java:154", "b64:dGhlX2NhZ2U= [EINVAL]"],
-                            Rgb::CRIMSON,
-                            Rgb::new(24, 4, 12),
-                            Rgb::GOLD,
-                        );
-                    }
                     let bar_w = canvas.cols.saturating_sub(pane_w + 18).max(12);
                     let hp_frac = (1.0 - ((ms - 125_330) as f32 / 8500.0)).clamp(0.04, 1.0);
                     let filled = (bar_w as f32 * hp_frac) as usize;
@@ -505,7 +442,7 @@ impl SceneEngine {
                     if ms >= 171_770 {
                         let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
                         let cx = stage_x_slot(canvas.cols, pane_w, (ms / 923) as usize);
-                        draw_exec_multilang_art_at(canvas, Some(cx), cy, (ms / 923) as usize, ms);
+                        draw_exec_multilang_art_at(canvas, Some(cx), cy, 17, ms);
                     }
                     glitch = if ms >= 171_770 { 0.65 } else { 0.18 };
                 } else if ms >= 173_110 {
@@ -534,48 +471,9 @@ impl SceneEngine {
                     }
                     glitch = 0.72;
 
-                    let v_idx = ((ms.saturating_sub(147_520)) / 923) as usize;
-                    if ms >= 158_790 && ms < 162_230 {
-                        // Clean FIXED 2x3 non-overlapping grid for 1 EIN .. 6 LIU!
-                        let slots: &[(&str, BannerStyle, u64)] = &[
-                            ("1 EIN", BannerStyle::BlockNeon, 158_790),
-                            ("2 DOS", BannerStyle::CyberSlant, 159_230),
-                            ("3 TROIS", BannerStyle::HalfBlock3D, 159_660),
-                            ("4 NE", BannerStyle::DoubleStroke, 160_080),
-                            ("5 FEM", BannerStyle::SparkleStars, 160_450),
-                            ("6 LIU", BannerStyle::CircuitBoard, 160_910),
-                        ];
-                        let stage_l = (pane_w + 2) as isize;
-                        let stage_w = (canvas.cols.saturating_sub(pane_w + 4)).max(24) as isize;
-                        let col_w = stage_w / 3;
-                        let top_y = min_banner_y;
-                        let bot_y = (min_banner_y + 8).min(canvas.rows.saturating_sub(8) as isize);
-                        for (i, &(txt, style, start)) in slots.iter().enumerate() {
-                            if ms >= start {
-                                let gx = stage_l + (i as isize % 3) * col_w + col_w / 2;
-                                let gy = if i < 3 { top_y } else { bot_y };
-                                let col = if i == 5 { Rgb::GOLD } else { Rgb::WHITE };
-                                draw_styled_banner_at(canvas, gx, gy, txt, style, col, Rgb::CRIMSON, 0);
-                            }
-                        }
-                        if ms >= 161_510 {
-                            let ex = stage_l + stage_w / 2;
-                            draw_styled_banner_at(canvas, ex, (top_y + bot_y) / 2 + 1, "EXECUTION", BannerStyle::GlitchSlice, Rgb::CRIMSON, Rgb::WHITE, 1);
-                        }
-                    } else {
-                        // Popups stay on the LEFT; simulate `sudo rm -fr /*` removing the French pack on the RIGHT!
-                        if canvas.cols >= 94 && canvas.rows >= 18 {
-                            let rw = 39usize.min(canvas.cols / 3);
-                            let rh = 12usize.min(canvas.rows.saturating_sub(6));
-                            draw_rm_french_pack(canvas, (canvas.cols - rw - 1) as isize, 2, rw, rh, ms);
-                        }
-                        let cx = stage_x_slot(canvas.cols, pane_w, v_idx % 3);
-                        let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
-                        draw_exec_multilang_art_at(canvas, Some(cx), cy, v_idx, ms);
-                    }
+                    crate::stage::execution(canvas,ms,pane_w);
                 }
             }
-
             SceneId::AlgebraicLoveEnd => {
                 if ms < 184_330 {
                     // "I've studied how to properly love / Question me / I can answer all love"
@@ -629,37 +527,14 @@ impl SceneEngine {
                         let ly = (canvas.rows as isize - 7 + i as isize).max(2);
                         canvas.draw_text((pane_w + 4) as isize, ly, ln, if i == 3 { Rgb::CRIMSON } else { Rgb::new(140, 165, 198) }, None, i == 3);
                     }
-                } else if ms < 206_850 {
-                    // Final shattering EXECUTION impact + radial fracture lines!
-                    for i in 0..10 {
-                        let a = i as f32 * 0.628 + t * 0.4;
-                        let cx = canvas.px_w as f32 * 0.55;
-                        let cy = canvas.px_h as f32 * 0.48;
-                        canvas.draw_line(cx, cy, cx + a.cos() * 140.0, cy + a.sin() * 100.0, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.5));
-                    }
-                    draw_danmaku(canvas, t * 2.0, 20, Rgb::WHITE, Rgb::CRIMSON);
-                    let end_y = ((canvas.rows / 2) as isize - 3).max(min_banner_y);
-                    let end_x = stage_x_slot(canvas.cols, pane_w, 0);
-                    draw_styled_banner_at(canvas, end_x, end_y, "EXECUTION", BannerStyle::GlitchSlice, Rgb::WHITE, Rgb::CRIMSON, 2);
-                    glitch = 0.85;
-                } else if ms < 208_100 {
-                    draw_crt_collapse(canvas, (ms - 206_850) as f32 / 1_250.0);
-                } else {
-                    canvas.clear(Rgb::new(1, 2, 4));
-                    let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
-                    canvas.draw_text_centered(cy - 1, "PXE-E61", Rgb::GOLD, None, false);
-                    canvas.draw_text_centered(cy + 1, "OPERATING SYSTEM NOT FOUND", Rgb::WHITE, Some(Rgb::new(130, 10, 30)), true);
-                    let cursor = if (ms / 380) % 2 == 0 { "me._" } else { "me. " };
-                    canvas.draw_text_centered(cy + 3, cursor, Rgb::CYAN, None, true);
                 }
             }
         }
-
         // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & Bad Apple!)
-        if !bad_apple_now && !(ms >= 158_790 && ms < 162_230) && ms < 206_850 {
-            self.fluid.render_glyphs(canvas);
+        if !bad_apple_now && ms < 158_790 {
+            if ms<161_510{self.fluid.render_glyphs(canvas);}
             draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);
-            draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);
+            if ms<152_430{draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);}
         }
 
         // Pure show-don't-tell visual storytelling: lyrics live in the left code editor pane,
@@ -678,6 +553,7 @@ impl SceneEngine {
             }
         }
 
-        canvas.apply_post_fx(!bad_apple_now && ms < 206_850, glitch, frame);
+        self.world.draw(canvas,ms,pane_w,crate::shell_fs::remaining(ms));
+        canvas.apply_post_fx(!bad_apple_now && ms < 206_850, if self.world.reduced{0.}else{glitch*crate::timeline::intensity(ms).sqrt()}, frame);
     }
 }

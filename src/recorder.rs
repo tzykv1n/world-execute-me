@@ -33,7 +33,8 @@ pub fn default_record_path() -> PathBuf {
 }
 
 impl ScreenRecorder {
-    pub fn start(output_path: PathBuf, audio_path: Option<&Path>) -> Option<Self> {
+    pub fn start(output_path: PathBuf, audio_path: Option<&Path>,offset:u64) -> Option<Self> {
+        if output_path.try_exists().unwrap_or(true){return None}
         // Prefer wf-recorder if installed on Wayland
         if cmd_exists("wf-recorder") {
             let mut cmd = Command::new("wf-recorder");
@@ -65,7 +66,7 @@ impl ScreenRecorder {
         let worker = thread::spawn(move || {
             let mut ff = Command::new("ffmpeg");
             ff.args([
-                "-y",
+                "-n",
                 "-loglevel",
                 "error",
                 "-f",
@@ -78,7 +79,7 @@ impl ScreenRecorder {
                 "-",
             ]);
             if let Some(ref ap) = audio_bg {
-                ff.arg("-i").arg(ap);
+                ff.arg("-ss").arg(format!("{:.3}",offset as f64/1000.)).arg("-i").arg(ap);
                 ff.args(["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"]);
             }
             ff.args([

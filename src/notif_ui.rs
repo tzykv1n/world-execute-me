@@ -44,7 +44,7 @@ const PILLS: &[PillCue] = &[
     PillCue { start_ms: 81_000, dur_ms: 2_500, level: Level::Lore, badge: "|ψ⟩", title: "Schrödinger's tabby", body: "(|alive⟩ + |dead⟩)/√2" },
     PillCue { start_ms: 84_700, dur_ms: 2_600, level: Level::Warn, badge: "LUMON", title: "Cold Harbor // MDR", body: "04 71 93 18 · Gödel" },
     PillCue { start_ms: 88_400, dur_ms: 2_400, level: Level::Info, badge: "OSU!", title: "AR 9.8 · OD 10 · 130BPM", body: "727x combo locked" },
-    PillCue { start_ms: 91_500, dur_ms: 2_600, level: Level::Lore, badge: "1987", title: "dQw4w9WgXcQ", body: "never gonna run around" },
+    PillCue { start_ms: 91_500, dur_ms: 2_600, level: Level::Lore, badge: "PLL", title: "phase lock acquired", body: "3 : 2  /  winding number 5" },
     PillCue { start_ms: 95_400, dur_ms: 2_400, level: Level::Warn, badge: "FIGHT", title: "I am Jack's switch", body: "S ⇄ M · Rule #1" },
     PillCue { start_ms: 99_100, dur_ms: 2_600, level: Level::Info, badge: "TRUMAN", title: "Good afternoon & night", body: "entering trance" },
     PillCue { start_ms: 103_200, dur_ms: 2_600, level: Level::Info, badge: "WESTW", title: "These violent delights", body: "Chladni resonance" },

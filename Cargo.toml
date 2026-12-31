@@ -1,6 +1,6 @@
 [package]
 name = "world-execute-me"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2024"
 authors = ["tzykv1n"]
 description = "world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"
@@ -13,14 +13,10 @@ categories = ["command-line-utilities", "multimedia", "visualization"]
 name = "world-execute-me"
 path = "src/main.rs"
 
-[features]
-default = ["audio-native"]
-audio-native = ["dep:rodio"]
-
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
 crossterm = "0.28"
-rodio = { version = "0.20", optional = true }
+signal-hook = "0.3"
 
 [profile.release]
 opt-level = 3

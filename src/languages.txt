@@ -1,0 +1,102 @@
+Python pwr.py python3 print(*"@".split(),sep=" ",end="")
+Rust memory.rs rustc print!("{}",["^","~"].concat());
+C buffer.c cc printf("%.*s",#,"@!");
+C++ mesh.cpp c++ std::cout << std::string("@!").substr(0,#);
+APL params.apl dyalog ⎕←¯1↓'@!'
+Lua init.lua lua io.write(("@"):sub(1,#))
+Lean boundary.lean lean #eval IO.print ("^" ++ "~")
+Zig simulation.zig zig std.debug.print("{s}",.{"@!"[0..#]});
+Java exe.java jshell System.out.print("^".concat("~"));
+Julia sample_991.jl julia print(join(["^","~"]))
+Squirrel dim.nut sq print("^"+"~");
+Haskell circle.hs ghci putStr $ reverse "{rev}"
+R circumference.R Rscript cat("^","~",sep="")
+Forth sine.fs gforth S" @!" 1- TYPE
+Kotlin tangent.kt kotlinc print("{rev}".reversed())
+Scheme infinity.scm guile (display (string-append "^" "~"))
+OCaml limits.ml ocaml print_string ("^" {xor} "~");;
+VHDL bridge.vhd ghdl report "^" & "~";
+Verilog diode.v iverilog $write("%s%s","^","~");
+Ruby focus.rb ruby $stdout << "{rev}".reverse
+CommonLisp iris.lisp sbcl (write-string (reverse "{rev}"))
+Prolog epoch.pl swipl atom_concat('^','~',X),write(X).
+COBOL clock.cob cobc DISPLAY "^" "~" WITH NO ADVANCING.
+SQL union.sql sqlite3 SELECT '^' || '~';
+Swift depth.swift swift print(["^","~"].joined(),terminator:"")
+JavaScript nodes.js node process.stdout.write(["^","~"].join(""))
+Go pulse.go go fmt.Printf("%s", []byte("@"))
+D link.d dmd write("^" {join} "~");
+Nim resolve.nim nim for c in "@": stdout.write c
+Elixir smile.exs elixir IO.write(["^","~"])
+Bash launch.sh bash printf '%s%s' "^" "~"
+Pascal cage.pas fpc write('^'+'~');
+Ada world.adb gnatmake Put ("^" & "~");
+Erlang scheduler_108.erl erl io:put_chars(["^","~"]).
+Fortran metabolism.f90 gfortran write(*,'(2A)',advance='no') "^","~"
+PHP seed.php php echo "^","~";
+Clojure oxidize.clj clojure (print (apply str ["^" "~"]))
+Perl tabby.pl perl print scalar reverse "{rev}"
+Tcl purr.tcl tclsh puts -nonewline [string reverse {{rev}}]
+FSharp proof.fsx dotnet printf "%s" ("^" + "~")
+StandardML exists.sml sml print (String.concat ["^","~"]);
+CSharp switch.cs dotnet Console.Write(string.Concat("^","~"));
+AWK orbit.awk awk BEGIN{printf "%s",substr("@!",1,#)}
+Racket map.rkt racket (display (list->string (reverse (string->list "{rev}"))))
+PowerShell clock.ps1 pwsh [Console]::Write(("^","~" -join ""))
+REXX role.rexx regina call charout , "^" || "~"
+Fish mode.fish fish printf %s '^' '~'
+Scala trance.scala scala print("{rev}".reverse)
+Groovy wave.groovy groovy print(["^","~"].join())
+Crystal drive.cr crystal STDOUT << "{rev}".reverse
+Matlab plate.m matlab fprintf('%s',fliplr('{rev}'))
+Mathematica phase.wl wolframscript WriteString[$Output,StringJoin["^","~"]]
+Maple complete.mpl maple printf("%s",cat("^","~"));
+J leave.ijs jconsole echo |.'{rev}'
+Smalltalk link.st gst Transcript show: '^', '~'.
+Fantom ghost.fan fan Env.cur.out.print("{rev}".reverse)
+Icon void.icn icont writes(reverse("{rev}"))
+Logo trace.logo ucblogo type [@]
+SNOBOL gap.sno snobol4 OUTPUT = '^' '~'
+Haxe fragments.hx haxe Sys.print([for(c in "@".split("")) c].join(""));
+Dart collect.dart dart stdout.write(String.fromCharCodes("@".runes));
+V maybe.v v print("^" + "~")
+ObjectiveC heart.m clang printf("%s",[$"@" UTF8String]);
+BASIC challenge.bas fbc Print Left("@!", #);
+Mercury proof.m mmc io.write_string("^" ++ "~", !IO)
+Idris argument.idr idris2 putStr ("^" ++ "~")
+PostScript orbit.ps gs (^) print (~) print flush
+Brainfuck terminate.bf bf !bf
+Befunge stack.b98 cfunge "{rev}",,,,,,,,,$
+FALSE pop.f false "^""~"
+Unlambda apply.unl unlambda !unl
+Whitespace stack.ws wspace !ws
+GolfScript prism.gs golfscript "{rev}"-1%
+Uiua tape.ua uiua &p ⇌ "{rev}"
+Factor unwind.factor factor "^" "~" append write
+Joy concat.joy joy "^" "~" concat putchars
+BQN stack.bqn cbqn •Out ⌽"{rev}"
+dc reg.dc dc [^]n[~]n
+bc digits.bc bc print "^","~"
+NASM count.asm nasm msg: db "^","~"|mov rsi,msg|mov edx,#|mov eax,1|mov edi,1|syscall
+LLVM return.ll lli $msg = constant [# x i8] c"@"|declare i64 $write(i32,ptr,i64)|define i32 $main(){| %n = call i64 $write(i32 1,ptr $msg,i64 #)| ret i32 0|}
+WebAssembly count.wat wat2wasm (module (import "env" "out" (func $out (param i32 i32))) (memory (export "memory") 1) (data (i32.const 0) "@") (func (export "run") i32.const 0 i32.const # call $out))
+VimScript halt.vim vim echon "^" . "~"
+Janet retry.janet janet (prin (string "^" "~"))
+Hy dispatch.hy hy (print (+ "^" "~") :end "")
+Fennel recur.fnl fennel (io.write (.. "^" "~"))
+Gleam signal.gleam gleam io.print("^" <> "~")
+PureScript back.purs purs log ("^" <> "~")
+Agda run.agda agda putStr (primStringAppend "^" "~")
+Raku bind.raku raku print "{rev}".flip
+CoffeeScript trap.coffee coffee process.stdout.write ["^","~"].join ""
+Eiffel study.e ec io.put_string ("^" + "~")
+Odin learn.odin odin fmt.printf("%s%s","^","~")
+Chapel query.chpl chpl write("^" + "~");
+Hare answer.ha hare fmt::printf("{}{}", "^", "~")!;
+Wren curve.wren wren System.write(["^","~"].join())
+Io release.io io write("^" .. "~")
+Dylan prison.dylan dylan format-out("%s%s", "^", "~");
+Modula2 lock.mod gm2 WriteString("^"); WriteString("~");
+TeX shutdown.tex tex \message{^~}
+Rebol last.reb rebol prin rejoin ["^" "~"]
+Turing rescue.t turing put "^", "~" ..

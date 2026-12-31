@@ -1,16 +1,3 @@
-use std::fs;
-use std::io::{self, Write};
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
-
-use crossterm::{
-    cursor::{Hide, Show},
-    event::{self, Event, KeyCode},
-    execute,
-    terminal::{disable_raw_mode, enable_raw_mode, size, EnterAlternateScreen, LeaveAlternateScreen, SetTitle},
-};
-
 use crate::canvas::{Canvas, Rgb};
 use crate::math_art::{
     draw_aizawa_attractor, draw_algebraic_heart, draw_barnsley_fern, draw_clifford_attractor,
@@ -23,462 +10,110 @@ use crate::math_art::{
 use crate::sprites::{
     draw_amiga_boing, draw_among_us, draw_bad_apple_apple, draw_bongo_cat, draw_hal_eye,
     draw_hornet_moving, draw_matrix_skull, draw_maxwell_spin, draw_nixie_tube, draw_nyan_rainbow,
-    draw_pacman_chase, draw_red_blue_pill, draw_rick_astley_popup, draw_soul_heart,
+    draw_pacman_chase, draw_red_blue_pill, draw_soul_heart,
     draw_tetris_mini, DoomFire,
 };
-use crate::theme::detect_hypr_lua;
+
 use crate::typography::{draw_exec_multilang_art, draw_styled_banner, BannerStyle};
 
-const MAX_POPUPS: usize = 10;
+
 
 #[derive(Clone, Copy)]
 struct PopupCue {
-    id: usize,
     open_ms: u64,
     close_ms: u64,
     kind: &'static str,
-    fx: f32,
-    fy: f32,
-    w: u32,
-    h: u32,
     seed: u64,
 }
 
-/// Strict safe-zone perimeter popup timeline (fast `kitty -1`, zero focus steal!)
-/// NEVER overlaps the top-left code-lyric pane (x<0.28, y<0.34) OR center stage (0.26..0.77, 0.14..0.78)!
+/// Inset timeline. The latest active cue owns the slot.
 const POPUP_CUES: &[PopupCue] = &[
     // Boot & initialization (outer right edge + bottom-left only!)
-    PopupCue { id: 1, open_ms: 1_200, close_ms: 6_500, kind: "dmesg", fx: 0.79, fy: 0.02, w: 380, h: 185, seed: 1 },
-    PopupCue { id: 2, open_ms: 5_050, close_ms: 12_800, kind: "magi", fx: 0.01, fy: 0.74, w: 285, h: 185, seed: 2 },
-    PopupCue { id: 3, open_ms: 9_650, close_ms: 14_400, kind: "htop", fx: 0.79, fy: 0.74, w: 380, h: 190, seed: 3 },
+    PopupCue { open_ms: 1_200, close_ms: 6_500, kind: "dmesg", seed: 1 },
+    PopupCue { open_ms: 5_050, close_ms: 12_800, kind: "magi", seed: 2 },
+    PopupCue { open_ms: 9_650, close_ms: 14_400, kind: "htop", seed: 3 },
     // world.execute(me); drop!
-    PopupCue { id: 4, open_ms: 14_660, close_ms: 28_600, kind: "hal", fx: 0.80, fy: 0.02, w: 290, h: 205, seed: 4 },
-    PopupCue { id: 5, open_ms: 16_500, close_ms: 27_900, kind: "pill", fx: 0.01, fy: 0.76, w: 280, h: 155, seed: 5 },
-    PopupCue { id: 6, open_ms: 21_500, close_ms: 28_600, kind: "hexdump", fx: 0.79, fy: 0.74, w: 375, h: 190, seed: 6 },
+    PopupCue { open_ms: 14_660, close_ms: 28_600, kind: "hal", seed: 4 },
+    PopupCue { open_ms: 16_500, close_ms: 27_900, kind: "pill", seed: 5 },
+    PopupCue { open_ms: 21_500, close_ms: 28_600, kind: "hexdump", seed: 6 },
     // Geometry & Calculus (perimeter rail only)
-    PopupCue { id: 7, open_ms: 29_180, close_ms: 36_400, kind: "tesseract", fx: 0.80, fy: 0.04, w: 290, h: 215, seed: 7 },
-    PopupCue { id: 8, open_ms: 31_300, close_ms: 36_400, kind: "klein", fx: 0.01, fy: 0.70, w: 285, h: 205, seed: 8 },
-    PopupCue { id: 9, open_ms: 33_000, close_ms: 36_600, kind: "fourier", fx: 0.79, fy: 0.74, w: 370, h: 185, seed: 9 },
-    PopupCue { id: 10, open_ms: 36_680, close_ms: 43_600, kind: "mandelbrot", fx: 0.80, fy: 0.34, w: 295, h: 210, seed: 10 },
-    PopupCue { id: 11, open_ms: 38_400, close_ms: 43_600, kind: "hilbert", fx: 0.01, fy: 0.70, w: 285, h: 205, seed: 11 },
-    PopupCue { id: 12, open_ms: 40_300, close_ms: 43_900, kind: "hopf", fx: 0.80, fy: 0.02, w: 285, h: 205, seed: 12 },
+    PopupCue { open_ms: 29_180, close_ms: 36_400, kind: "tesseract", seed: 7 },
+    PopupCue { open_ms: 31_300, close_ms: 36_400, kind: "klein", seed: 8 },
+    PopupCue { open_ms: 33_000, close_ms: 36_600, kind: "fourier", seed: 9 },
+    PopupCue { open_ms: 36_680, close_ms: 43_600, kind: "mandelbrot", seed: 10 },
+    PopupCue { open_ms: 38_400, close_ms: 43_600, kind: "hilbert", seed: 11 },
+    PopupCue { open_ms: 40_300, close_ms: 43_900, kind: "hopf", seed: 12 },
     // Polarity / Time Travel
-    PopupCue { id: 13, open_ms: 43_940, close_ms: 49_800, kind: "emwave", fx: 0.79, fy: 0.02, w: 350, h: 175, seed: 13 },
-    PopupCue { id: 15, open_ms: 50_850, close_ms: 54_700, kind: "div_ad", fx: 0.01, fy: 0.76, w: 310, h: 145, seed: 15 },
-    PopupCue { id: 16, open_ms: 51_250, close_ms: 54_700, kind: "div_bc", fx: 0.80, fy: 0.76, w: 310, h: 145, seed: 16 },
-    PopupCue { id: 17, open_ms: 54_950, close_ms: 58_400, kind: "trefoil", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 17 },
+    PopupCue { open_ms: 43_940, close_ms: 49_800, kind: "emwave", seed: 13 },
+    PopupCue { open_ms: 50_850, close_ms: 54_700, kind: "div_ad", seed: 15 },
+    PopupCue { open_ms: 51_250, close_ms: 54_700, kind: "div_bc", seed: 16 },
+    PopupCue { open_ms: 54_950, close_ms: 58_400, kind: "trefoil", seed: 17 },
     // Chorus 1 + Bad Apple!! (no duplicate pacman!)
-    PopupCue { id: 19, open_ms: 60_500, close_ms: 65_600, kind: "clifford", fx: 0.80, fy: 0.04, w: 285, h: 205, seed: 19 },
-    PopupCue { id: 20, open_ms: 67_900, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.02, w: 290, h: 210, seed: 20 },
-    PopupCue { id: 21, open_ms: 67_960, close_ms: 70_020, kind: "badapple", fx: 0.81, fy: 0.72, w: 290, h: 210, seed: 21 },
-    PopupCue { id: 22, open_ms: 68_020, close_ms: 70_020, kind: "badapple", fx: 0.81, fy: 0.02, w: 270, h: 190, seed: 22 },
-    PopupCue { id: 23, open_ms: 68_080, close_ms: 70_020, kind: "badapple", fx: 0.01, fy: 0.72, w: 270, h: 190, seed: 23 },
+    PopupCue { open_ms: 60_500, close_ms: 65_600, kind: "clifford", seed: 19 },
+    PopupCue { open_ms: 67_900, close_ms: 70_020, kind: "badapple", seed: 20 },
+    PopupCue { open_ms: 67_960, close_ms: 70_020, kind: "badapple", seed: 21 },
+    PopupCue { open_ms: 68_020, close_ms: 70_020, kind: "badapple", seed: 22 },
+    PopupCue { open_ms: 68_080, close_ms: 70_020, kind: "badapple", seed: 23 },
     // Taxonomy
-    PopupCue { id: 24, open_ms: 73_430, close_ms: 80_400, kind: "fern", fx: 0.80, fy: 0.70, w: 275, h: 220, seed: 24 },
-    PopupCue { id: 25, open_ms: 80_830, close_ms: 84_500, kind: "maxwell", fx: 0.80, fy: 0.72, w: 280, h: 190, seed: 25 },
-    PopupCue { id: 27, open_ms: 84_500, close_ms: 88_100, kind: "poincare", fx: 0.80, fy: 0.04, w: 285, h: 215, seed: 27 },
-    // Solo (Rick Astley stage at 91_440..93_520 stays 100% popup-free!)
-    PopupCue { id: 28, open_ms: 88_240, close_ms: 91_200, kind: "tetris", fx: 0.01, fy: 0.64, w: 260, h: 250, seed: 28 },
-    PopupCue { id: 29, open_ms: 88_500, close_ms: 91_200, kind: "bongo", fx: 0.80, fy: 0.70, w: 280, h: 185, seed: 29 },
-    PopupCue { id: 30, open_ms: 91_350, close_ms: 95_200, kind: "rick", fx: 0.77, fy: 0.22, w: 380, h: 350, seed: 30 },
-    PopupCue { id: 31, open_ms: 96_000, close_ms: 102_500, kind: "bongo", fx: 0.80, fy: 0.72, w: 270, h: 180, seed: 31 },
+    PopupCue { open_ms: 73_430, close_ms: 80_400, kind: "fern", seed: 24 },
+    PopupCue { open_ms: 80_830, close_ms: 84_500, kind: "maxwell", seed: 25 },
+    PopupCue { open_ms: 84_500, close_ms: 88_100, kind: "poincare", seed: 27 },
+    PopupCue { open_ms: 88_240, close_ms: 91_200, kind: "tetris", seed: 28 },
+    PopupCue { open_ms: 88_500, close_ms: 91_200, kind: "bongo", seed: 29 },
+    PopupCue { open_ms: 91_350, close_ms: 95_200, kind: "harmonic", seed: 30 },
+    PopupCue { open_ms: 96_000, close_ms: 102_500, kind: "bongo", seed: 31 },
     // You have left -> moving Hornet / Silksong Void!
-    PopupCue { id: 34, open_ms: 110_300, close_ms: 117_600, kind: "void", fx: 0.79, fy: 0.60, w: 320, h: 240, seed: 34 },
+    PopupCue { open_ms: 110_300, close_ms: 117_600, kind: "void", seed: 34 },
     // Illegal Arguments / BSOD perimeter swarm (NO overlap on center crown or top-left code!)
-    PopupCue { id: 35, open_ms: 125_200, close_ms: 133_600, kind: "bsod", fx: 0.79, fy: 0.02, w: 380, h: 190, seed: 35 },
-    PopupCue { id: 36, open_ms: 126_200, close_ms: 133_200, kind: "lsblk", fx: 0.79, fy: 0.34, w: 370, h: 180, seed: 36 },
-    PopupCue { id: 37, open_ms: 127_100, close_ms: 132_800, kind: "forkbomb", fx: 0.01, fy: 0.70, w: 350, h: 180, seed: 37 },
-    PopupCue { id: 38, open_ms: 128_000, close_ms: 132_400, kind: "guru", fx: 0.79, fy: 0.70, w: 355, h: 180, seed: 38 },
-    PopupCue { id: 39, open_ms: 128_900, close_ms: 132_000, kind: "dmesg", fx: 0.36, fy: 0.82, w: 380, h: 150, seed: 39 },
+    PopupCue { open_ms: 125_200, close_ms: 133_600, kind: "bsod", seed: 35 },
+    PopupCue { open_ms: 126_200, close_ms: 133_200, kind: "lsblk", seed: 36 },
+    PopupCue { open_ms: 127_100, close_ms: 132_800, kind: "forkbomb", seed: 37 },
+    PopupCue { open_ms: 128_000, close_ms: 132_400, kind: "guru", seed: 38 },
+    PopupCue { open_ms: 128_900, close_ms: 132_000, kind: "dmesg", seed: 39 },
     // Guitar / Synth Solo quartet on outer edges!
-    PopupCue { id: 40, open_ms: 133_800, close_ms: 147_000, kind: "pendulum", fx: 0.80, fy: 0.02, w: 290, h: 215, seed: 40 },
-    PopupCue { id: 41, open_ms: 135_100, close_ms: 147_000, kind: "aizawa", fx: 0.80, fy: 0.36, w: 290, h: 215, seed: 41 },
-    PopupCue { id: 42, open_ms: 136_600, close_ms: 147_000, kind: "halvorsen", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 42 },
-    PopupCue { id: 43, open_ms: 138_000, close_ms: 147_000, kind: "rossler", fx: 0.80, fy: 0.70, w: 290, h: 215, seed: 43 },
+    PopupCue { open_ms: 133_800, close_ms: 147_000, kind: "pendulum", seed: 40 },
+    PopupCue { open_ms: 135_100, close_ms: 147_000, kind: "aizawa", seed: 41 },
+    PopupCue { open_ms: 136_600, close_ms: 147_000, kind: "halvorsen", seed: 42 },
+    PopupCue { open_ms: 138_000, close_ms: 147_000, kind: "rossler", seed: 43 },
     // PER-"EXECUTION" LEFT-SIDE open/close bursts (keeps RIGHT side open for rm -fr /* French pack!)
-    PopupCue { id: 44, open_ms: 147_420, close_ms: 158_700, kind: "rmrf", fx: 0.01, fy: 0.34, w: 380, h: 195, seed: 44 },
-    PopupCue { id: 45, open_ms: 147_420, close_ms: 149_450, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 0 },
-    PopupCue { id: 46, open_ms: 148_340, close_ms: 150_400, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 1 },
-    PopupCue { id: 47, open_ms: 149_260, close_ms: 151_350, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 2 },
-    PopupCue { id: 48, open_ms: 150_180, close_ms: 152_300, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 3 },
-    PopupCue { id: 49, open_ms: 150_600, close_ms: 158_700, kind: "htop", fx: 0.01, fy: 0.34, w: 350, h: 185, seed: 49 },
-    PopupCue { id: 50, open_ms: 151_180, close_ms: 153_200, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 4 },
-    PopupCue { id: 51, open_ms: 152_320, close_ms: 154_200, kind: "exec", fx: 0.01, fy: 0.75, w: 310, h: 170, seed: 5 },
-    PopupCue { id: 52, open_ms: 153_200, close_ms: 155_100, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 6 },
-    PopupCue { id: 53, open_ms: 154_200, close_ms: 156_080, kind: "doomfire", fx: 0.01, fy: 0.75, w: 340, h: 175, seed: 53 },
-    PopupCue { id: 54, open_ms: 155_080, close_ms: 157_020, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 7 },
-    PopupCue { id: 55, open_ms: 156_060, close_ms: 158_000, kind: "skull", fx: 0.01, fy: 0.75, w: 285, h: 190, seed: 55 },
-    PopupCue { id: 56, open_ms: 157_000, close_ms: 158_700, kind: "exec", fx: 0.01, fy: 0.56, w: 310, h: 170, seed: 8 },
+    PopupCue { open_ms: 147_420, close_ms: 158_700, kind: "rmrf", seed: 44 },
+    PopupCue { open_ms: 147_420, close_ms: 149_450, kind: "exec", seed: 0 },
+    PopupCue { open_ms: 148_340, close_ms: 150_400, kind: "exec", seed: 1 },
+    PopupCue { open_ms: 149_260, close_ms: 151_350, kind: "exec", seed: 2 },
+    PopupCue { open_ms: 150_180, close_ms: 152_300, kind: "exec", seed: 3 },
+    PopupCue { open_ms: 150_600, close_ms: 158_700, kind: "htop", seed: 49 },
+    PopupCue { open_ms: 151_180, close_ms: 153_200, kind: "exec", seed: 4 },
+    PopupCue { open_ms: 152_320, close_ms: 154_200, kind: "exec", seed: 5 },
+    PopupCue { open_ms: 153_200, close_ms: 155_100, kind: "exec", seed: 6 },
+    PopupCue { open_ms: 154_200, close_ms: 156_080, kind: "doomfire", seed: 53 },
+    PopupCue { open_ms: 155_080, close_ms: 157_020, kind: "exec", seed: 7 },
+    PopupCue { open_ms: 156_060, close_ms: 158_000, kind: "skull", seed: 55 },
+    PopupCue { open_ms: 157_000, close_ms: 158_700, kind: "exec", seed: 8 },
     // 6-beat Ein / Dos / Trois / Ne / Fem / Liu: clean low bottom strip only (ZERO overlap on 2x3 grid!)
-    PopupCue { id: 57, open_ms: 158_690, close_ms: 162_230, kind: "count", fx: 0.02, fy: 0.83, w: 250, h: 135, seed: 1 },
-    PopupCue { id: 58, open_ms: 159_560, close_ms: 162_230, kind: "count", fx: 0.41, fy: 0.83, w: 250, h: 135, seed: 3 },
-    PopupCue { id: 59, open_ms: 160_810, close_ms: 162_230, kind: "count", fx: 0.82, fy: 0.83, w: 250, h: 135, seed: 6 },
+    PopupCue { open_ms: 158_690, close_ms: 162_230, kind: "count", seed: 1 },
+    PopupCue { open_ms: 159_560, close_ms: 162_230, kind: "count", seed: 3 },
+    PopupCue { open_ms: 160_810, close_ms: 162_230, kind: "count", seed: 6 },
     // Poweroff countdown on outer edge
-    PopupCue { id: 63, open_ms: 173_200, close_ms: 176_800, kind: "poweroff", fx: 0.79, fy: 0.04, w: 380, h: 185, seed: 63 },
+    PopupCue { open_ms: 173_200, close_ms: 176_800, kind: "poweroff", seed: 63 },
     // Algebraic Love serene outer frame
-    PopupCue { id: 64, open_ms: 177_400, close_ms: 205_400, kind: "heart", fx: 0.80, fy: 0.34, w: 290, h: 215, seed: 64 },
-    PopupCue { id: 65, open_ms: 180_700, close_ms: 205_400, kind: "threebody", fx: 0.01, fy: 0.68, w: 290, h: 215, seed: 65 },
+    PopupCue { open_ms: 177_400, close_ms: 205_400, kind: "heart", seed: 64 },
+    PopupCue { open_ms: 180_700, close_ms: 205_400, kind: "threebody", seed: 65 },
     // Final perimeter burst -> slam shut to OS Not Found
-    PopupCue { id: 66, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.80, fy: 0.02, w: 300, h: 175, seed: 0 },
-    PopupCue { id: 67, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.80, fy: 0.72, w: 300, h: 175, seed: 1 },
-    PopupCue { id: 68, open_ms: 205_460, close_ms: 206_850, kind: "exec", fx: 0.01, fy: 0.72, w: 300, h: 175, seed: 2 },
-    PopupCue { id: 69, open_ms: 205_560, close_ms: 206_850, kind: "poweroff", fx: 0.38, fy: 0.82, w: 350, h: 150, seed: 69 },
-    PopupCue { id: 70, open_ms: 205_560, close_ms: 206_850, kind: "rmrf", fx: 0.80, fy: 0.36, w: 300, h: 175, seed: 70 },
+    PopupCue { open_ms: 205_460, close_ms: 206_850, kind: "exec", seed: 0 },
+    PopupCue { open_ms: 205_460, close_ms: 206_850, kind: "exec", seed: 1 },
+    PopupCue { open_ms: 205_460, close_ms: 206_850, kind: "exec", seed: 2 },
+    PopupCue { open_ms: 205_560, close_ms: 206_850, kind: "poweroff", seed: 69 },
+    PopupCue { open_ms: 205_560, close_ms: 206_850, kind: "rmrf", seed: 70 },
 ];
 
-struct ActivePopup {
-    close_ms: u64,
-    pid_file: PathBuf,
+
+pub fn inset(ms:u64)->Option<(&'static str,u64,u64,u64)>{
+    POPUP_CUES.iter().rev().find(|p|p.open_ms<=ms && ms<p.close_ms)
+    .map(|p|(p.kind,ms-p.open_ms,p.close_ms-p.open_ms,p.seed))
 }
-
-pub struct PopupDirector {
-    enabled: bool,
-    hypr_lua: bool,
-    term_bin: Option<&'static str>,
-    exe_path: PathBuf,
-    pid_dir: PathBuf,
-    mon_w: u32,
-    mon_h: u32,
-    active: Vec<ActivePopup>,
-    triggered: Vec<bool>,
-    last_ms: u64,
-    rule_installed: bool,
-}
-
-fn find_terminal() -> Option<&'static str> {
-    for bin in ["kitty", "foot", "alacritty"] {
-        let ok = Command::new("sh")
-            .args(["-c", &format!("command -v {} >/dev/null 2>&1", bin)])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if ok {
-            return Some(bin);
-        }
-    }
-    None
-}
-
-fn detect_monitor_geometry() -> (u32, u32) {
-    let out = Command::new("hyprctl")
-        .args(["-j", "monitors"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output();
-    if let Ok(o) = out {
-        if o.status.success() {
-            let txt = String::from_utf8_lossy(&o.stdout);
-            let mut w = 1920u32;
-            let mut h = 1080u32;
-            for line in txt.lines() {
-                let tr = line.trim();
-                if let Some(rest) = tr.strip_prefix("\"width\":") {
-                    if let Ok(v) = rest.trim().trim_end_matches(',').parse::<u32>() {
-                        if v >= 640 {
-                            w = v;
-                        }
-                    }
-                } else if let Some(rest) = tr.strip_prefix("\"height\":") {
-                    if let Ok(v) = rest.trim().trim_end_matches(',').parse::<u32>() {
-                        if v >= 480 {
-                            h = v;
-                        }
-                    }
-                    break;
-                }
-            }
-            return (w, h);
-        }
-    }
-    (1920, 1080)
-}
-
-fn shell_quote(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\\''"))
-}
-
-fn lua_quote(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-impl PopupDirector {
-    pub fn enter(enabled: bool) -> Self {
-        let has_hypr = std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();
-        let term_bin = if enabled && has_hypr { find_terminal() } else { None };
-        let actual_enabled = enabled && has_hypr && term_bin.is_some();
-        let hypr_lua = actual_enabled && detect_hypr_lua();
-        let (mon_w, mon_h) = if actual_enabled {
-            detect_monitor_geometry()
-        } else {
-            (1920, 1080)
-        };
-        let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("world-execute-me"));
-        let pid_dir = std::env::temp_dir().join(format!("wem-popups-{}", std::process::id()));
-        if actual_enabled {
-            let _ = fs::create_dir_all(&pid_dir);
-        }
-
-        Self {
-            enabled: actual_enabled,
-            hypr_lua,
-            term_bin,
-            exe_path,
-            pid_dir,
-            mon_w,
-            mon_h,
-            active: Vec::new(),
-            triggered: vec![false; POPUP_CUES.len()],
-            last_ms: 0,
-            rule_installed: false,
-        }
-    }
-
-    fn ensure_lua_rule(&mut self) {
-        if !self.hypr_lua || self.rule_installed {
-            return;
-        }
-        self.rule_installed = true;
-        let lua = "hl.window_rule({ name = \"wem-popup-rule\", match = { class = \"^wem-popup.*\" }, float = true, no_initial_focus = true, opacity = 1.0 })";
-        let _ = Command::new("hyprctl")
-            .args(["eval", lua])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-    }
-
-    fn kill_popup(p: &ActivePopup) {
-        if let Ok(txt) = fs::read_to_string(&p.pid_file) {
-            if let Ok(pid) = txt.trim().parse::<i32>() {
-                if pid > 1 {
-                    let _ = Command::new("kill")
-                        .args(["-TERM", &pid.to_string()])
-                        .stdin(Stdio::null())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .status();
-                }
-            }
-        }
-        let _ = fs::remove_file(&p.pid_file);
-    }
-
-    fn spawn_popup(&mut self, cue: &PopupCue, cur_ms: u64) {
-        let Some(term) = self.term_bin else { return };
-        if self.active.len() >= MAX_POPUPS {
-            let old = self.active.remove(0);
-            Self::kill_popup(&old);
-        }
-
-        self.ensure_lua_rule();
-
-        let remaining = cue.close_ms.saturating_sub(cur_ms).max(350);
-        let pid_file = self.pid_dir.join(format!("p{}.pid", cue.id));
-        let cls = format!("wem-popup-{}", cue.id);
-        let title = match cue.kind {
-            "hal" => "HAL",
-            "magi" => "MAGI",
-            "bsod" => "0x000000ED",
-            "forkbomb" => ":(){ :|:& };:",
-            "guru" => "#00000004",
-            "rmrf" => "rm -rf /*",
-            "dmesg" => "dmesg",
-            "htop" => "htop",
-            "lsblk" => "umount",
-            "hexdump" => "hexdump",
-            "poweroff" => "poweroff",
-            "div_ad" => "0617 AD",
-            "div_bc" => "3691 BC",
-            "void" => "ENOENT",
-            _ => "exec()",
-        };
-
-        let parent_pid = std::process::id();
-        let inner_cmd = format!(
-            "{} --popup {} --duration {} --seed {} --parent-pid {} --pid-file {}",
-            shell_quote(&self.exe_path.to_string_lossy()),
-            shell_quote(cue.kind),
-            remaining,
-            cue.seed,
-            parent_pid,
-            shell_quote(&pid_file.to_string_lossy()),
-        );
-
-        let full_cmd = match term {
-            "kitty" => format!(
-                "kitty --class {} --title {} -o background_opacity=1.0 -o font_size=9 -o window_padding_width=0 -o confirm_os_window_close=0 -o hide_window_decorations=yes -e sh -c {}",
-                shell_quote(&cls),
-                shell_quote(title),
-                shell_quote(&inner_cmd),
-            ),
-            "foot" => format!(
-                "foot --app-id={} --title={} -o pad=0x0 -e sh -c {}",
-                shell_quote(&cls),
-                shell_quote(title),
-                shell_quote(&inner_cmd),
-            ),
-            _ => format!(
-                "alacritty --class {} --title {} -e sh -c {}",
-                shell_quote(&cls),
-                shell_quote(title),
-                shell_quote(&inner_cmd),
-            ),
-        };
-
-        let scale_x = self.mon_w as f32 / 1920.0;
-        let scale_y = self.mon_h as f32 / 1080.0;
-        let w = ((cue.w as f32 * scale_x).round() as u32).clamp(220, self.mon_w / 3);
-        let h = ((cue.h as f32 * scale_y).round() as u32).clamp(130, self.mon_h / 2);
-        let max_x = self.mon_w.saturating_sub(w);
-        let max_y = self.mon_h.saturating_sub(h);
-        let x = ((cue.fx * self.mon_w as f32).round() as u32).min(max_x);
-        let y = ((cue.fy * self.mon_h as f32).round() as u32).min(max_y);
-
-        if self.hypr_lua {
-            let combined_lua = format!(
-                "hl.window_rule({{ name = \"wem-r-{}\", match = {{ class = \"^{}$\" }}, float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }}); hl.exec_cmd({}, {{ float = true, no_initial_focus = true, opacity = 1.0, move = \"{} {}\", size = \"{} {}\" }})",
-                cue.id, cls, x, y, w, h, lua_quote(&full_cmd), x, y, w, h,
-            );
-            let _ = Command::new("hyprctl")
-                .args(["eval", &combined_lua])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
-        } else {
-            let spec = format!(
-                "[float; noinitialfocus; move {} {}; size {} {}; opacity 1.0] {}",
-                x, y, w, h, full_cmd
-            );
-            let _ = Command::new("hyprctl")
-                .args(["dispatch", "exec", &spec])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
-        }
-
-        self.active.push(ActivePopup {
-            close_ms: cue.close_ms,
-            pid_file,
-        });
-    }
-
-    pub fn sync_to(&mut self, ms: u64) {
-        if !self.enabled {
-            return;
-        }
-        if ms + 2000 < self.last_ms {
-            for p in self.active.drain(..) {
-                Self::kill_popup(&p);
-            }
-            self.triggered.fill(false);
-        }
-        self.last_ms = ms;
-
-        let mut i = 0;
-        while i < self.active.len() {
-            if ms >= self.active[i].close_ms {
-                let p = self.active.remove(i);
-                Self::kill_popup(&p);
-            } else {
-                i += 1;
-            }
-        }
-
-        for idx in 0..POPUP_CUES.len() {
-            let cue = POPUP_CUES[idx];
-            if !self.triggered[idx] && ms >= cue.open_ms {
-                self.triggered[idx] = true;
-                if ms + 220 < cue.close_ms {
-                    self.spawn_popup(&cue, ms);
-                }
-            }
-        }
-    }
-
-    pub fn close_all(&mut self) {
-        for p in self.active.drain(..) {
-            Self::kill_popup(&p);
-        }
-    }
-}
-
-impl Drop for PopupDirector {
-    fn drop(&mut self) {
-        if !self.enabled {
-            return;
-        }
-        self.close_all();
-        if let Ok(entries) = fs::read_dir(&self.pid_dir) {
-            for e in entries.flatten() {
-                if let Ok(txt) = fs::read_to_string(e.path()) {
-                    if let Ok(pid) = txt.trim().parse::<i32>() {
-                        if pid > 1 {
-                            let _ = Command::new("kill")
-                                .args(["-KILL", &pid.to_string()])
-                                .stdin(Stdio::null())
-                                .stdout(Stdio::null())
-                                .stderr(Stdio::null())
-                                .status();
-                        }
-                    }
-                }
-            }
-        }
-        let _ = fs::remove_dir_all(&self.pid_dir);
-    }
-}
-
-fn parent_alive(parent_pid: Option<u32>) -> bool {
-    let Some(ppid) = parent_pid else { return true };
-    PathBuf::from(format!("/proc/{}", ppid)).exists()
-}
-
-pub fn run_popup(
-    kind: &str,
-    duration_ms: u64,
-    seed: u64,
-    parent_pid: Option<u32>,
-    pid_file: Option<PathBuf>,
-) -> io::Result<()> {
-    if let Some(ref pf) = pid_file {
-        let _ = fs::write(pf, format!("{}\n", std::process::id()));
-    }
-
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, Hide, SetTitle(kind))?;
-    let _ = stdout.write_all(b"\x1b]11;#020308\x07");
-    let _ = stdout.flush();
-
-    let (tw, th) = size().unwrap_or((36, 16));
-    let mut canvas = Canvas::new(tw as usize, th as usize);
-    let mut fire = DoomFire::new(tw as usize, (th as usize).max(4) * 2);
-    let mut frame_buf = String::with_capacity(16_384);
-    let origin = Instant::now();
-    let frame_dur = Duration::from_millis(24);
-
-    let res = (|| -> io::Result<()> {
-        loop {
-            let elapsed_ms = origin.elapsed().as_millis() as u64;
-            if elapsed_ms >= duration_ms || !parent_alive(parent_pid) {
-                break;
-            }
-            while event::poll(Duration::from_millis(0))? {
-                match event::read()? {
-                    Event::Resize(nw, nh) => {
-                        canvas.resize(nw as usize, nh as usize);
-                        fire.resize(nw as usize, (nh as usize).max(4) * 2);
-                    }
-                    Event::Key(k) if matches!(k.code, KeyCode::Char('q') | KeyCode::Esc) => {
-                        return Ok(());
-                    }
-                    _ => {}
-                }
-            }
-
-            let t = elapsed_ms as f32 / 1000.0 + seed as f32 * 0.7;
+pub fn paint(mut canvas:&mut Canvas,kind:&str,elapsed_ms:u64,duration_ms:u64,seed:u64){
+    let mut fire=DoomFire::new(canvas.cols,canvas.rows*2);
+    let t = elapsed_ms as f32 / 1000.0 + seed as f32 * 0.7;
             let cols = canvas.cols;
             let rows = canvas.rows;
             let cx = canvas.px_w as f32 * 0.5;
@@ -574,9 +209,6 @@ pub fn run_popup(
                     canvas.clear(Rgb::new(3, 5, 10));
                     draw_red_blue_pill(&mut canvas, (cols / 2) as isize, (rows / 2) as isize, t);
                 }
-                "rick" => {
-                    draw_rick_astley_popup(&mut canvas, elapsed_ms);
-                }
                 "amiga" => {
                     canvas.clear(Rgb::new(6, 6, 14));
                     draw_amiga_boing(&mut canvas, t * 1.3);
@@ -598,7 +230,7 @@ pub fn run_popup(
                 "forkbomb" => {
                     canvas.clear(Rgb::new(22, 2, 8));
                     let mid = (rows / 2) as isize - 1;
-                    canvas.draw_text_centered(mid - 1, ":(){ :|:& };:", Rgb::CRIMSON, None, true);
+                    canvas.draw_text_centered(mid - 1, "fork(2) → EAGAIN", Rgb::CRIMSON, None, true);
                     let bars = ((elapsed_ms / 70) % (cols.max(4) as u64)) as usize;
                     let bar = "█".repeat(bars.min(cols.saturating_sub(4)));
                     canvas.draw_text(2, mid + 1, &bar, Rgb::GOLD, None, false);
@@ -793,24 +425,4 @@ pub fn run_popup(
                 }
             }
 
-            frame_buf.clear();
-            frame_buf.push_str("\x1b[?2026h");
-            canvas.render_into(&mut frame_buf, 0, 0);
-            frame_buf.push_str("\x1b[?2026l");
-            stdout.write_all(frame_buf.as_bytes())?;
-            stdout.flush()?;
-
-            std::thread::sleep(frame_dur);
-        }
-        Ok(())
-    })();
-
-    let _ = stdout.write_all(b"\x1b]111\x07");
-    let _ = stdout.flush();
-    let _ = execute!(stdout, Show, LeaveAlternateScreen);
-    let _ = disable_raw_mode();
-    if let Some(ref pf) = pid_file {
-        let _ = fs::remove_file(pf);
-    }
-    res
 }

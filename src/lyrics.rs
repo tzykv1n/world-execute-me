@@ -7,7 +7,7 @@ pub enum SceneId {
     PolarityTimeTravel,// 00:44.04 - 00:58.65 | AC->DC / Uzumaki / Steins;Gate + TARDIS / LCL
     ChorusOne,         // 00:58.65 - 01:13.53 | Danmaku / Bad Apple!! (Apple!) / Blade Runner / Cage
     TaxonomyOntology,  // 01:13.53 - 01:28.34 | Eggplant / Tomato / Schrodinger Cat / Godel + MDR
-    SoloRhythmShred,   // 01:28.34 - 01:43.03 | osu!std + Big Numbers + Falling Piano-Tile Lyrics + Dark Hour + Rickroll
+    SoloRhythmShred,   // 01:28.34 - 01:43.03 | osu!std + Big Numbers + Falling Piano-Tile Lyrics + Dark Hour
     VibrationComplete, // 01:43.03 - 01:50.40 | Chladni Nodal Waves / Bloch Sphere / Fibonacci Phi
     YouHaveLeft,       // 01:50.40 - 01:57.95 | 6x You have left / DDLC you.chr ENOENT / Silksong Void
     ChallengeIllegal,  // 01:57.95 - 02:13.90 | GC Erase / Expedition 33 / Elden Ring Boss / BSOD + Floating Windows
@@ -100,7 +100,7 @@ pub struct LyricCue {
     pub words: &'static [WordSlot],
 }
 
-pub const TRACK_DURATION_MS: u64 = 212_000;
+pub const TRACK_DURATION_MS: u64 = 212_304;
 pub const BPM: f32 = 130.0;
 
 pub const CUES: &[LyricCue] = &[
@@ -1217,7 +1217,7 @@ pub const CUES: &[LyricCue] = &[
     },
     LyricCue {
         start_ms: 206850,
-        end_ms: 212000,
+        end_ms: 212304,
         text: "",
         keyword: Some("OS NOT FOUND"),
         scene: SceneId::AlgebraicLoveEnd,

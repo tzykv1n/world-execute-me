@@ -1,12 +1,12 @@
 # Maintainer: tzykv1n
 pkgname=world-execute-me
-pkgver=0.1.0
+pkgver=0.18.0
 pkgrel=1
 pkgdesc="world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"
 arch=('x86_64' 'aarch64')
 url="https://github.com/tzykv1n/world-execute-me"
 license=('MIT')
-depends=('alsa-lib')
+depends=('ffmpeg')
 makedepends=('cargo')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')

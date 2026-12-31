@@ -1543,26 +1543,6 @@ pub fn draw_edge_spectrum(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb,
     }
 }
 
-/// CRT Phosphor Beam Power-Off Collapse
-pub fn draw_crt_collapse(canvas: &mut Canvas, prog: f32) {
-    let prog = prog.clamp(0.0, 1.0);
-    canvas.clear(Rgb::new(2, 4, 8));
-    let cx = canvas.px_w as f32 * 0.5;
-    let cy = canvas.px_h as f32 * 0.5;
-    if prog < 0.65 {
-        let f = prog / 0.65;
-        let half_w = (cx * (1.0 - f * 0.92)).max(2.0);
-        let half_h = ((cy * (1.0 - f).powi(3))).max(0.5);
-        canvas.fill_rect(cx - half_w, cy - half_h, half_w * 2.0, half_h * 2.0, Rgb::WHITE);
-        canvas.draw_line(cx - half_w, cy, cx + half_w, cy, Rgb::CYAN);
-    } else if prog < 0.95 {
-        let f = (prog - 0.65) / 0.30;
-        let r = (3.5 * (1.0 - f)).max(0.5);
-        canvas.draw_circle(cx, cy, r, Rgb::WHITE.scale(1.0 - f * 0.5));
-        canvas.plot_glow(cx, cy, Rgb::WHITE);
-    }
-}
-
 /// Rössler 3D Strange Attractor (vortex ribbon spiralling into chaos)
 pub fn draw_rossler_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;

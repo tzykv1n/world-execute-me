@@ -1,0 +1,110 @@
+use crate::{canvas::{Canvas,Rgb},geometry::{V,Fourier,Model},timeline::{ramp,intensity},typography::{draw_styled_banner_at,BannerStyle}};
+use std::f32::consts::TAU;
+pub struct World{
+ model:Model, points:Vec<V>,orbit:Fourier,heart:Fourier,pub reduced:bool,pub quality:usize,
+}
+impl World{
+ pub fn new()->Self{
+ let points=(0..840).map(|i|{let z=(i as f32+0.5)/420.-1.;let r=(1.-z*z).sqrt();V(r,z,0.).turn(i as f32*2.399963)}).collect();
+ let series=|f:fn(f32)->V|Fourier::new(&(0..96).map(|i|f(i as f32*TAU/96.)).collect::<Vec<_>>());
+ Self{model:Model::default(),points,orbit:series(|a|V((2.*a).cos()*0.65+(5.*a).cos()*0.35,(3.*a).sin()*0.68+(7.*a).sin()*0.32,0.)),
+ heart:series(|a|V(a.sin().powi(3),(-13.*a.cos()+5.*(2.*a).cos()+2.*(3.*a).cos()+(4.*a).cos())/16.,0.)),reduced:false,quality:2}
+ }
+ pub fn draw(&mut self,c:&mut Canvas,ms:u64,pane:usize,remaining:f32){
+ let t=ms as f32*0.001;let k=intensity(ms);let o=V((pane+c.cols)as f32,c.px_h as f32*0.52,0.);
+ let w=(c.cols-pane)as f32;let r=(w*0.68).min(c.px_h as f32*0.32);
+ let cyan=Rgb::CYAN;let gold=Rgb::GOLD;let red=Rgb::CRIMSON;
+ let label=|c:&mut Canvas,msg:&str|{if msg.len()+2<c.cols-pane{c.draw_text((o.0 as isize-msg.len()as isize)/2,c.rows as isize-4,msg,gold,Some(Rgb::new(4,10,22)),true)}};
+ if ms<230{c.clear(Rgb::BLACK);c.plot_glow(o.0,o.1,cyan);return}
+ if (67990..70020).contains(&ms){return}
+ let burst=ramp(ms,10900,11700);let gather=ramp(ms,29280,30890);
+ let flat=ramp(ms,33010,34540);let wave=ramp(ms,35900,37400);let infinity=ramp(ms,40360,41920);
+ let math=(29280..44040).contains(&ms);
+ let count=if math||(10900..14780).contains(&ms){420*self.quality}else{(remaining*(60.+k*100.))as usize};
+ let angle=t*3.4+infinity*(t-40.36)*4.;
+ for(i,&v)in self.points.iter().take(count.min(840)).enumerate(){
+ let a=i as f32*2.399963;let radial=0.6+(i as f32*0.754877).fract();
+ let star=v.turn(t*(0.09+0.035*k))*radial;
+ let mut p=star.project(o,w.min(c.px_h as f32*0.62),0.24);
+ let mut col=cyan.lerp(Rgb::VIOLET,v.1*0.5+0.5).scale(0.4+0.35*(a+t).cos());
+ if (9750..14780).contains(&ms){
+ let zoom=1.-ramp(ms,9750,10890)+burst*1.45;
+ let brain=ramp(ms,11500,12500);
+ let gyri=1.+0.09*(a*4.+v.1*10.).sin()+0.055*(v.2*19.).cos();
+ let lobe=V(v.0*0.56+if i%2==0{0.47}else{-0.47},v.1*0.69+v.2*0.19,v.2*0.83)*gyri;
+ let b=lobe.turn(t*1.8).project(o,r,0.21);
+ p=o.mix(p,zoom);if i%5!=0{p=p.mix(b,brain);col=Rgb::VIOLET.lerp(red,0.5+0.5*v.2).scale(0.7+0.3*v.0);
+ if (v.1*3.+t*6.).sin()>0.95{col=Rgb::WHITE;c.draw_line(p.0,p.1,b.0-4.,b.1+2.,cyan)}}
+ }else if math{
+ let sphere=v.turn(t*1.6).spin(V(1.,0.,0.),0.68);
+ let (s,d)=a.sin_cos();let ring=V(d,s,0.);
+ let mut pos=sphere.mix(V(sphere.0,sphere.1,0.),ramp(ms,33010,33780)).mix(ring,ramp(ms,33780,34540));
+ let u=i as f32/count as f32;let freq=TAU*1.25;
+ pos=pos.mix(V(-0.57+(w/r*1.4)*u,-0.48*(angle-u*freq).sin(),0.),wave);
+ let knot=V(1.28*d,(2.*a).sin()*0.62,0.38*s);
+ pos=pos.mix(knot.turn(0.45*(t*2.).sin()),infinity);
+ p=p.mix(pos.project(o,r,0.25),gather);col=cyan.lerp(gold,0.5+0.5*pos.2).scale(0.75-0.4*pos.2);
+ if flat>0.&&wave<1.&&i<65{let b=angle-i as f32*0.023;c.plot_glow(o.0+b.cos()*r,o.1-b.sin()*r,gold.scale(1.-i as f32/65.))}
+ }
+ if i%19==0{c.plot_glow(p.0,p.1,col)}else{c.plot_px(p.0 as i32,p.1 as i32,col)}
+ }
+ match ms{
+ 0..3580=>{
+ for j in 0..7{let x=o.0-w+6.;let y=o.1+(j as f32-3.)*r*0.28;let l=w*0.55;
+ c.draw_line(x,y,x+l,y,cyan.scale(0.45));c.draw_line(x+l,y,o.0,o.1,cyan.scale(0.3));c.plot_glow(x+l*(t*2.+j as f32*0.13).fract(),y,gold)}
+ if ms>=1330{shield(c,o,r,t);label(c,"RX / W^X   0x002A  DENY  ⏚")}
+ },
+ 5160..7190=>{self.model.draw(c,o,r,(t-5.16)/2.03);label(c,match ms{0..5470=>"* Cube.001   [G] Z",5470..5990=>"E / extrude   S / bevel",5990..6130=>"X delete?  ^Z",_=>"Subdivide × 3  /  apply"})},
+ 10900..14780=>{
+ for j in [-1.,1.]{let mut p=o+V(j*w*0.92,r,0.);for n in 1..80{let u=n as f32/80.;let b=o+V(j*w*(0.92-0.72*u),r*(1.-u+0.13*(u*16.+t*3.).sin()),0.);c.draw_line(p.0,p.1,b.0,b.1,if (u-t*2.).rem_euclid(1.)<0.1{gold}else{cyan});p=b}}
+ if ms>=12470{let y=c.rows as isize-9;for x in pane+2..c.cols{for j in y..y+5{c.set_bg(x,j as usize,Rgb::new(13,48,130).lerp(Rgb::new(18,135,111),(x-pane)as f32/w))}}
+ draw_styled_banner_at(c,o.0 as isize/2,y,"SIMULATION",BannerStyle::HalfBlock3D,Rgb::WHITE,cyan,0)}
+ },
+ 18500..22000=>{let x=pane as isize+3;c.draw_text(x,2," 74 ┃ 8 ",Rgb::WHITE,Some(Rgb::new(3,60,32)),false);c.draw_text(x,3," W  ┃ O ",Rgb::MATRIX_GREEN,Some(Rgb::new(4,48,25)),true);c.draw_text(x,4," 99.1 % ",Rgb::MATRIX_GREEN,Some(Rgb::BLACK),false)},
+ 29280..36770=>{
+ for v in [V(1.,0.,0.),V(0.,1.,0.),V(0.,0.,1.)]{let q=v.turn(t*1.6).spin(V(1.,0.,0.),0.68).project(o,r*1.2,0.25);c.draw_line(o.0,o.1,q.0,q.1,cyan)}
+ if ms>=33010{let p=o+V(angle.cos(),-angle.sin(),0.)*r;c.draw_line(o.0,o.1,p.0,p.1,gold);c.plot_glow(p.0,p.1,Rgb::WHITE);
+ let radius=(w-8.)/std::f32::consts::PI;c.draw_line(o.0-w+8.,o.1+r+4.,o.0-w+8.+TAU*radius*ramp(ms,34540,36500),o.1+r+4.,gold);label(c,"C = 2πr   /   ds = r dθ")}else{label(c,"R³   x² + y² + z² = r²")}
+ },
+ 36770..40360=>{
+ let center=o+V(-0.57*r-0.48*r,0.,0.);let p=center+V(angle.cos(),-angle.sin(),0.)*(r*0.48);
+ c.draw_circle(center.0,center.1,r*0.48,cyan);c.draw_line(center.0,center.1,p.0,p.1,gold);c.draw_line(p.0,p.1,o.0-r*0.57,p.1,gold);c.plot_glow(p.0,p.1,Rgb::WHITE);
+ if ms>=38270{for i in 0..5{let u=i as f32*0.19;let b=angle-u*TAU*1.25;let x=o.0-r*0.57+w*1.4*u;let y=o.1-r*0.48*b.sin();let dy=r*0.48*b.cos()*TAU*1.25/1.4*0.12;
+ c.draw_line(x-w*0.12,y-dy,x+w*0.12,y+dy,red);c.plot_glow(x,y,gold)}label(c,"d sin θ / dθ = cos θ")}
+ },
+ 40360..44040=>{for n in 1..9{let x=o.0+w*0.94*(1.-2f32.powi(-n));c.draw_line(x,o.1-r/n as f32,x,o.1+r/n as f32,red)}label(c,"1 - 2⁻ⁿ    n → ∞")},
+ 44040..47270=>bridge(c,o,r,w,t),
+ 47270..50950=>self.orbit.trace(c,o,r*0.44,t*0.6,4),
+ 50950..54740=>{let n=((ms-50950)/422)as usize;label(c,["GPU / 2026","PC / 1986","IC / 1958","BJT / 1947","ENIAC / 1946","ENGINE / 1837","PASCAL / 1642","ASTROLABE","ANTIKYTHERA"][n]);self.orbit.trace(c,o,r,t*-0.35,4)},
+ 54740..58650=>{let d=ramp(ms,54740,58650);for i in 0..48{let u=(t*0.33+i as f32*0.618).fract();let x=o.0+(i as f32*4.).sin()*w*0.8+(t*2.+u*9.).cos()*6.;c.draw_circle(x,c.px_h as f32*(1.-u*u),1.+u*2.,cyan.scale(0.5))}
+ for side in [-1.,1.]{c.draw_circle(o.0+side*r*(1.-d),o.1+r*(d-0.5),r*0.22,if side<0.{gold}else{cyan})}label(c,"P = P₀ + ρgh")},
+ 91440..95280=>self.orbit.trace(c,o,r*1.07,t*0.39,4),
+ 103030..110400 if !self.reduced&& (t*130./60.).fract()<0.16=>c.shake((ms/230)%2==0),
+ 184330..187970=>self.heart.trace(c,o,r*0.9,t*0.32,8),
+ _=>{}
+ }
+ }
+}
+fn shield(c:&mut Canvas,o:V,r:f32,t:f32){
+ let mut last=[o;12];for j in 0..=6{let b=TAU*(j as f32/12.-0.25);let mut row=[o;12];
+ for (i,p) in row.iter_mut().enumerate(){let a=(i as f32+0.5*(j%2)as f32)*TAU/12.+t;
+ *p=V(a.cos()*b.cos(),b.sin(),a.sin()*b.cos()).spin(V(1.,0.,0.),0.4).project(o,r*(1.+0.06*(t*15.-b*4.).sin()),0.18)}
+ for i in 0..12{let p=row[i];for q in [row[(i+1)%12],last[i],last[(i+if j%2==0{11}else{1})%12]]{if j>0{c.draw_line(p.0,p.1,q.0,q.1,Rgb::CYAN.scale(0.58-0.35*p.2))}}}last=row}
+}
+// Node order: AC left/right, positive rail, negative rail. Diodes are anode -> cathode.
+const DIODES:[(usize,usize);4]=[(0,2),(1,2),(3,0),(3,1)];
+fn conducts(i:usize,v:f32)->bool{if v>0.{i==0||i==3}else{v<0.&&(i==1||i==2)}}
+fn bridge(c:&mut Canvas,o:V,r:f32,w:f32,t:f32){
+ let phase=t*TAU*130./120.;let nodes=[o+V(-r*0.83,0.,0.),o+V(r*0.83,0.,0.),o+V(0.,-r*0.68,0.),o+V(0.,r*0.68,0.)];
+ for(i,&(a,b))in DIODES.iter().enumerate(){let(p,q)=(nodes[a],nodes[b]);let u=(q-p).unit();let v=V(-u.1,u.0,0.);let m=p.mix(q,0.5);
+ let on=conducts(i,phase.sin());let col=if on{Rgb::GOLD}else{Rgb::new(64,98,140)};
+ c.draw_line(p.0,p.1,q.0,q.1,col);
+ for side in [-1.,1.]{let l=m-u*4.+v*(side*4.);let tip=m+u*3.;c.draw_line(l.0,l.1,tip.0,tip.1,col);let bar=tip+v*(side*5.);c.draw_line(bar.0,bar.1,tip.0,tip.1,col);c.draw_line(m.0-u.0*4.,m.1-u.1*4.,l.0,l.1,col)}
+ if on{let p=p.mix(q,(t*4.).fract());c.plot_glow(p.0,p.1,Rgb::WHITE)}
+ }
+ c.draw_line(o.0,nodes[2].1,o.0,nodes[3].1,Rgb::CYAN);for (p,s)in [(nodes[2],"+"),(o,"[R]"),(nodes[3],"-")]{c.draw_text((p.0/2.)as isize-s.len()as isize/2,(p.1/4.)as isize,s,Rgb::WHITE,Some(Rgb::BLACK),true)}
+ let mut cap=0f32;for j in 0..160{let u=j as f32/160.;let v=(phase-u*TAU*2.).sin();cap=v.abs().max(cap*0.993);
+ let x=o.0-w*0.88+u*w*1.76;for (y,col)in [(-0.98-v*0.16,Rgb::CYAN),(1.04-v.abs()*0.21,Rgb::GOLD),(1.04-cap*0.21,Rgb::CRIMSON)]{c.plot_px(x as i32,(o.1+r*y)as i32,col)}}
+ c.draw_text((o.0/2.)as isize-11,c.rows as isize-4," FULL BRIDGE RECTIFIER ",Rgb::BLACK,Some(Rgb::GOLD),true);
+}
+#[test]fn polarity(){for (v,hi,lo)in [(1.,0,1),(-1.,1,0)]{let path:Vec<_>=DIODES.iter().enumerate().filter(|(i,_)|conducts(*i,v)).map(|(_,d)|*d).collect();assert_eq!(path,[(hi,2),(3,lo)])}}

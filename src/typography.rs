@@ -55,7 +55,7 @@ impl BannerStyle {
     }
 }
 
-fn glyph_5x5(ch: char) -> [&'static str; 5] {
+pub fn glyph_5x5(ch: char) -> [&'static str; 5] {
     match ch.to_ascii_uppercase() {
         'A' => [" ███ ", "█   █", "█████", "█   █", "█   █"],
         'B' => ["████ ", "█   █", "████ ", "█   █", "████ "],
@@ -753,18 +753,13 @@ pub fn draw_exec_multilang_art_at(
 ) {
     let variants: &[(&str, BannerStyle)] = &[
         ("EXÉCUTION", BannerStyle::LaserScan),
-        ("EXECUTION", BannerStyle::BlockNeon),
         ("処刑", BannerStyle::HalfBlock3D),
+        ("HINRICHTUNG", BannerStyle::CrossHatch),
         ("처형", BannerStyle::HatchMatrix),
         ("处决", BannerStyle::CircuitBoard),
-        ("處決", BannerStyle::DotMatrix),
         ("إعدام", BannerStyle::BlockNeon),
-        ("SIGKILL", BannerStyle::NeonOutline),
-        ("קטל", BannerStyle::ShadeGradient),
-        ("EXIT(1)", BannerStyle::PlasmaWave),
         ("КАЗНЬ", BannerStyle::CyberSlant),
         ("ΕΚΤΕΛΕΣΗ", BannerStyle::HollowBevel),
-        ("HINRICHTUNG", BannerStyle::CrossHatch),
         ("EJECUCIÓN", BannerStyle::PlasmaBraille),
         ("ESECUZIONE", BannerStyle::MosaicBlock),
         ("EXECUÇÃO", BannerStyle::DoubleStroke),
