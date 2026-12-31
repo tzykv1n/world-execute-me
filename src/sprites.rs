@@ -126,7 +126,7 @@ pub fn draw_twitch_chat(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, h: 
     }
 }
 
-/// Compact authentic YouTube player overlay (`?v=ESx_hy1n7HA`, `1080p60`, live red scrub bar!)
+/// Compact authentic YouTube player overlay (`?v=ESx_hy1n7HA`, `4K 23fps`, live red scrub bar!)
 pub fn draw_youtube_bar(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, ms: u64, prog: f32) {
     if w < 24 || oy < 0 || (oy + 2) as usize >= canvas.rows {
         return;
@@ -141,7 +141,7 @@ pub fn draw_youtube_bar(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, ms:
         canvas.put_char(ox as usize + 1 + i, oy as usize, ch, col, Some(bg), i == filled);
     }
     let t_cur = format!("{}:{:02}", ms / 60000, (ms / 1000) % 60);
-    let row_txt = format!("▶ {} / 3:32  ?v=ESx_hy1n7HA  1080p60", t_cur);
+    let row_txt = format!("▶ {} / 3:32  ?v=ESx_hy1n7HA  4K 23fps", t_cur);
     let clipped: String = row_txt.chars().take(inner).collect();
     for i in 0..w {
         canvas.put_char(ox as usize + i, (oy + 1) as usize, ' ', Rgb::WHITE, Some(bg), false);
@@ -1254,6 +1254,14 @@ pub fn draw_stonks_rocket(canvas: &mut Canvas, t: f32) {
     canvas.draw_text(rx, ry + 1, "▓", Rgb::GOLD, None, true);
 }
 
+#[test]
+fn youtube_bar_shows_4k_23fps() {
+    let mut c = Canvas::new(124, 36);
+    draw_youtube_bar(&mut c, 78, 31, 44, 22_000, 0.1);
+    let row: String = (0..124).map(|x| c.pixel(32 * 124 + x).0).collect();
+    assert!(row.contains("4K 23fps"), "row was: {row}");
+    assert!(!row.contains("1080p"));
+}
 #[test]
 fn contact_reverses_pursuit_without_teleporting() {
     for cols in [64, 124, 200] {

@@ -72,6 +72,9 @@ pub const STYLES: &[(u64, &str, char, char)] =
         (193460, "z/OS DELETE", '#', ' '),
         (203000, "moss remove", '━', '─'),
     ];
+pub fn style_index(ms: u64) -> usize {
+    STYLES.partition_point(|s| s.0 <= ms) - 1
+}
 // Palette samples are deliberately restrained to preserve syntax and the
 // original two material colours. Sweep each new desktop across the cell grid.
 pub fn palette(i:usize)->(Rgb,Rgb) {

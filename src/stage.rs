@@ -249,7 +249,9 @@ impl Show {
         crate::render_bottom_glitch_bar(c, ms, cue, f);
         c.desktop(ms);
         self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
-        self.colony.draw(c,ms,ShellSandbox::pane_width(c.cols,ms));
+        if !(158790..162230).contains(&ms) {
+            self.colony.draw(c,ms,ShellSandbox::pane_width(c.cols,ms));
+        }
         self.finale.remember(c,ms);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {

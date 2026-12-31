@@ -1402,7 +1402,7 @@ pub fn draw_rule110_strip(canvas: &mut Canvas, y: usize, frame: u64, col: Rgb) {
     }
 }
 
-/// Beat-reactive vertical oscilloscope / spectrum edge rails on wide screens (1920x1080!)
+/// Beat-reactive vertical oscilloscope / spectrum edge rails on wide screens (wide/4K displays!)
 pub fn draw_edge_spectrum(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb, col_b: Rgb) {
     if canvas.cols < 92 || canvas.rows < 20 {
         return;

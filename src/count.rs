@@ -8,8 +8,8 @@ const MARKS: [&str; 6] = ["0001", ">> <<", " /3 ", "10+01", "1 2 3 5", "0x06"];
 // Fixed-cell 네 and 六 avoid ambiguous double-width glyphs in ANSI diffs.
 const NE: [&str; 7] = ["#     # #", "#     # #", "#     # #", "#   ### #",
                         "#     # #", "##### # #", "      # #"];
-const LIU: [&str; 7] = ["   #     ", "    #    ", "#########", "         ",
-                         "   # #   ", "  #   #  ", " #     # "];
+const LIU: [&str; 7] = ["    #    ", "    #    ", "#########", "  #   #  ",
+                         "  #   #  ", " #     # ", "#       #"];
 
 fn glyph(n: usize, word: &str, x: usize, y: usize) -> bool {
     match n {

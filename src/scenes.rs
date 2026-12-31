@@ -253,7 +253,7 @@ impl SceneEngine {
                     draw_konami_flash(canvas, (pane_w + 4) as isize, canvas.rows.saturating_sub(4) as isize, frac(15_200, 18_200));
                 }
                 if ms >= 22_000 && ms < 29_000 && canvas.cols >= 84 {
-                    let yt_w = 40usize.min(canvas.cols.saturating_sub(pane_w + 6));
+                    let yt_w = 44usize.min(canvas.cols.saturating_sub(pane_w + 6));
                     draw_youtube_bar(canvas, (canvas.cols - yt_w - 2) as isize, canvas.rows.saturating_sub(5) as isize, yt_w, ms, ms as f32 / 212_000.0);
                 }
                 let phase = if ms < 18_500 { 0 } else if ms < 22_000 { 1 } else if ms < 25_500 { 2 } else { 3 };

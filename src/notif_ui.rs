@@ -25,7 +25,7 @@ const PILLS: &[PillCue] = &[
     PillCue { start_ms: 3_600, dur_ms: 2_500, level: Level::Lore, badge: "TRON", title: "END OF LINE", body: "grid.place(pieces)" },
     PillCue { start_ms: 6_600, dur_ms: 2_600, level: Level::Info, badge: "EVA", title: "MAGI-01 · 02 · 03", body: "MELCHIOR · BALTHASAR" },
     PillCue { start_ms: 9_800, dur_ms: 2_400, level: Level::Warn, badge: "JVM", title: "0xCAFEBABE", body: "b64:dGhlX2NhZ2U=" },
-    PillCue { start_ms: 14_780, dur_ms: 3_200, level: Level::Crit, badge: "YT", title: "youtu.be/ESx_hy1n7HA", body: "world.execute(me); 1080p" },
+    PillCue { start_ms: 14_780, dur_ms: 3_200, level: Level::Crit, badge: "YT", title: "youtu.be/ESx_hy1n7HA", body: "world.execute(me); 4K 23fps" },
     PillCue { start_ms: 19_200, dur_ms: 2_800, level: Level::Crit, badge: "HAL", title: "I'm sorry, Dave.", body: "2001 // 0x0000002A" },
     PillCue { start_ms: 23_400, dur_ms: 2_600, level: Level::Lore, badge: "MATRIX", title: "Follow the white rabbit", body: "Red pill / Blue pill" },
     PillCue { start_ms: 29_300, dur_ms: 2_400, level: Level::Info, badge: "INTERST", title: "TARS // 90% HONESTY", body: "S-T-A-Y  dim -> R4" },

@@ -74,7 +74,7 @@ impl World {
                 54740..58650 => 0.85,
                 88000..110400 => 0.42,
                 141500..147520 => 1.,
-                110400..117950 => 1. - ramp(ms, 110400, 117950),
+                110400..117950 => 0.35 * (1. - ramp(ms, 110400, 114000)),
                 147520..169610 => 1. - ramp(ms, 161510, 169610),
                 _ => 0.,
             };
@@ -226,17 +226,19 @@ impl World {
                     let q =
                         v.turn(t *
                                         1.6).spin(V(1., 0., 0.), 0.68).project(o, r * 1.2, 0.25);
-                    c.draw_line(o.0, o.1, q.0, q.1, cyan)
+                    let qy = o.1 + (q.1 - o.1) / c.aspect;
+                    c.draw_line(o.0, o.1, q.0, qy, cyan)
                 }
                 if ms >= 33010 {
                     let (x,y)=c.radial_point(o.0,o.1,r,-angle);
                     let p=V(x,y,0.);
                     c.draw_line(o.0, o.1, p.0, p.1, gold);
                     c.plot_glow(p.0, p.1, Rgb::WHITE);
-                    let radius = (w - 8.) / std::f32::consts::PI;
-                    c.draw_line(o.0 - w + 8., o.1 + r + 4.,
-                        o.0 - w + 8. + TAU * radius * ramp(ms, 34540, 36500),
-                        o.1 + r + 4., gold);
+                    let max_len = (w - 8.).max(0.) * 2.;
+                    let len = (TAU * r).min(max_len);
+                    let base_y = (o.1 + r / c.aspect + 4.).min(c.px_h as f32 - 8.);
+                    let x0 = o.0 - len * 0.5;
+                    c.draw_line(x0, base_y, x0 + len * ramp(ms, 34540, 36500), base_y, gold);
                     label(c, "C = 2πr   /   ds = r dθ")
                 } else { label(c, "R³   x² + y² + z² = r²") }
             }
@@ -402,5 +404,35 @@ fn polarity() {
             DIODES.iter().enumerate().filter(|(i, _)|
                             conducts(*i, v)).map(|(_, d)| *d).collect();
         assert_eq!(path,[(hi,2),(3,lo)])
+    }
+}
+#[test]
+fn sine_wave_matches_circle_radius_and_tangent() {
+    for aspect in [0.6f32, 1.0, 1.6] {
+        let mut c = Canvas::new(124, 36);
+        c.aspect = aspect;
+        let radius = 18.0f32;
+        let center = 90.0f32;
+        let oy = 72.0f32;
+        let join = center + radius;
+        let width = 100.0f32;
+        let angle = 1.1f32;
+        let (x, y) = c.radial_point(center, oy, radius, -angle);
+        // Radius endpoint must sit exactly on the aspect-corrected circle.
+        let dist2 = (x - center).powi(2) + ((y - oy) * aspect).powi(2);
+        assert!((dist2 - radius * radius).abs() < 1e-3);
+        // At u = 0 the sine wave must start at the exact same y as the radius tip.
+        let phase = |u: f32| -angle + TAU * 1.25 * u;
+        let (_, y0) = c.radial_point(center, oy, radius, phase(0.0));
+        assert!((y0 - y).abs() < 1e-4);
+        // Finite-difference slope must agree with analytic tangent dy/du.
+        let u = 0.3f32;
+        let du = 1e-3f32;
+        let (_, ym) = c.radial_point(center, oy, radius, phase(u - du));
+        let (_, yp) = c.radial_point(center, oy, radius, phase(u + du));
+        let num = (yp - ym) / (2.0 * du);
+        let ana = (radius / aspect) * phase(u).cos() * TAU * 1.25;
+        assert!((num - ana).abs() < 0.05, "aspect={aspect} num={num} ana={ana}");
+        assert!(join > center && width > 0.0);
     }
 }

@@ -50,11 +50,11 @@ fn performer(c:&mut Canvas,ms:u64) {
         c.draw_line(x-a*r*0.52,y,x+a*r*0.52,y,teal.scale(0.65-a*0.4));
     }
     let origin=V(o.0+r*0.24*lift,hand.1,0.);
-    for j in 0..38 {
-        let brim=j<10;
-        let u=if brim {j as f32/9.} else {(j-10) as f32/27.};
-        for i in 0..148 {
-            let a=i as f32*TAU/148.;
+    for j in 0..50 {
+        let brim=j<14;
+        let u=if brim {j as f32/13.} else {(j-14) as f32/35.};
+        for i in 0..240 {
+            let a=i as f32*TAU/240.;
             let (sn,cs)=a.sin_cos();
             let radius=if brim {0.87+u*0.62} else {0.94-0.19*u-0.17*u*sn.abs().powi(8)};
             let y=if brim {u*u*(0.17*sn-0.19*cs*cs)} else {-u+0.18*u*u*sn*sn};

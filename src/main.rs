@@ -330,6 +330,7 @@ fn main() -> io::Result<()> {
             } else { None };
         let mut tail = None;
         let mut slow = 0u32;
+        let mut last_style = usize::MAX;
         loop {
             let now = Instant::now();
             if stop.load(std::sync::atomic::Ordering::Relaxed) {
@@ -352,6 +353,13 @@ fn main() -> io::Result<()> {
                     pos
                 };
             if ms >= duration.max(timeline::RESCUE) { break }
+            let style = timeline::style_index(ms);
+            if style != last_style {
+                last_style = style;
+                if let Some(d) = &desktop {
+                    d.theme_border(timeline::palette(style).1);
+                }
+            }
             show.frame(&mut canvas, ms);
             let draw=now.elapsed();
             buf.clear();

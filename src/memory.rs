@@ -311,7 +311,7 @@ pub fn discharge(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
     c.draw_circle(o.0,o.1,rad,color);
     for i in 0..8 {
         let a=i as f32*TAU/8.;
-        c.draw_line(o.0,o.1,o.0+r*a.cos()*0.19,o.1+r*a.sin()*0.42,Rgb::GOLD)
+        c.draw_line(o.0,o.1,o.0+r*a.cos()*0.19,o.1+r*a.sin()*0.19/c.aspect,Rgb::GOLD)
     }
     if ms>145000 {
         for i in 0..180 {
