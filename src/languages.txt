@@ -1,13 +1,13 @@
 Python pwr.py python3 print(*"@".split(),sep=" ",end="")
-Rust memory.rs rustc print!("{}",["^","~"].concat());
-C buffer.c cc printf("%.*s",#,"@!");
+Rust memory.rs rustc ["^","~"].iter().for_each(|s| print!("{}",s));
+C buffer.c cc const char *p = "x@!"; printf("%.*s", (int)(# + .42), p+1);
 C++ mesh.cpp c++ std::cout << std::string("@!").substr(0,#);
 APL params.apl dyalog ⎕←¯1↓'@!'
 Lua init.lua lua io.write(("@"):sub(1,#))
 Lean boundary.lean lean #eval IO.print ("^" ++ "~")
 Zig simulation.zig zig std.debug.print("{s}",.{"@!"[0..#]});
-Java exe.java jshell System.out.print("^".concat("~"));
-Julia sample_991.jl julia print(join(["^","~"]))
+Java exe.java jshell System.out.print(String.join("", "^", "~"));
+Julia sample_991.jl julia foreach(print,collect("@"))
 Squirrel dim.nut sq print("^"+"~");
 Haskell circle.hs ghci putStr $ reverse "{rev}"
 R circumference.R Rscript cat("^","~",sep="")
@@ -23,12 +23,12 @@ Prolog epoch.pl swipl atom_concat('^','~',X),write(X).
 COBOL clock.cob cobc DISPLAY "^" "~" WITH NO ADVANCING.
 SQL union.sql sqlite3 SELECT '^' || '~';
 Swift depth.swift swift print(["^","~"].joined(),terminator:"")
-JavaScript nodes.js node process.stdout.write(["^","~"].join(""))
+JavaScript nodes.js node !xor
 Go pulse.go go fmt.Printf("%s", []byte("@"))
 D link.d dmd write("^" {join} "~");
 Nim resolve.nim nim for c in "@": stdout.write c
 Elixir smile.exs elixir IO.write(["^","~"])
-Bash launch.sh bash printf '%s%s' "^" "~"
+Bash launch.sh bash x="^"; printf %s "${x}~"
 Pascal cage.pas fpc write('^'+'~');
 Ada world.adb gnatmake Put ("^" & "~");
 Erlang scheduler_108.erl erl io:put_chars(["^","~"]).
@@ -84,7 +84,7 @@ VimScript halt.vim vim echon "^" . "~"
 Janet retry.janet janet (prin (string "^" "~"))
 Hy dispatch.hy hy (print (+ "^" "~") :end "")
 Fennel recur.fnl fennel (io.write (.. "^" "~"))
-Gleam signal.gleam gleam io.print("^" <> "~")
+Gleam signal.gleam gleam io.print(string.reverse("{rev}"))
 PureScript back.purs purs log ("^" <> "~")
 Agda run.agda agda putStr (primStringAppend "^" "~")
 Raku bind.raku raku print "{rev}".flip

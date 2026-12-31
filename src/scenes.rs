@@ -26,7 +26,7 @@ use crate::sprites::{
     draw_youtube_bar, DoomFire,
 };
 use crate::typography::{
-    draw_exec_multilang_art_at, draw_styled_banner_at, BannerStyle,
+    draw_styled_banner_at, BannerStyle,
 };
 
 pub struct SceneEngine {
@@ -442,11 +442,6 @@ impl SceneEngine {
                 if ms >= 169_610 && ms < 173_110 {
                     // "If I can have you back / I will run the execution"
                     draw_ghost_reach(canvas, pane_w, t, frac(169_610, 173_110));
-                    if ms >= 171_770 {
-                        let cy = ((canvas.rows / 2) as isize - 2).max(min_banner_y);
-                        let cx = stage_x_slot(canvas.cols, pane_w, (ms / 923) as usize);
-                        draw_exec_multilang_art_at(canvas, Some(cx), cy, 17, ms);
-                    }
                     glitch = if ms >= 171_770 { 0.65 } else { 0.18 };
                 } else if ms >= 173_110 {
                     // "Though we are trapped / We are trapped, ah"
@@ -474,7 +469,7 @@ impl SceneEngine {
                     }
                     glitch = 0.72;
 
-                    crate::stage::execution(canvas,ms,pane_w);
+
                 }
             }
             SceneId::AlgebraicLoveEnd => {

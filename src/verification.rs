@@ -204,3 +204,16 @@ fn distinct_scripts() {
     }
     assert_eq!(typography::EXECUTIONS[0].0,"EXÉCUTION");
 }
+
+#[test]
+fn removal_precedes_purge() {
+    let mut shell = ShellSandbox::new();
+    for (i, name, start, end) in [(0,"plotter",40360,44040),(1,"libpulse-dev",80930,88340)] {
+        shell.update_to(start-1);
+        assert!(shell.vm.live(name));
+        shell.update_to(start);
+        assert!(!shell.vm.live(name) && shell.vm.config[i]);
+        shell.update_to(end);
+        assert!(!shell.vm.config[i]);
+    }
+}

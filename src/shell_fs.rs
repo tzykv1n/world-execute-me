@@ -104,109 +104,110 @@ pub struct Program {
     pub output: String,
 }
 pub fn registry() -> &'static [Program] {
-    static CACHE: std::sync::OnceLock<Vec<Program>> =
-        std::sync::OnceLock::new();
-    CACHE.get_or_init(||
-            {
-                let mut seen = std::collections::HashSet::new();
-                let programs: Vec<_> =
-                    include_str!("languages.txt").lines().enumerate().map(|(i,
-                                    row)|
-                                {
-                                    let mut fields = row.splitn(4, ' ');
-                                    let [language, name, tool, body] =
-                                        std::array::from_fn(|_| fields.next().unwrap());
-                                    assert!(seen.insert(language)&&name.contains('.'));
-                                    let text =
-                                        match i {
-                                            8 => "world.execute(me);",
-                                            66 => "orbit",
-                                            99 => "halt",
-                                            101 => "OS not found",
-                                            _ => CUES[i].text,
-                                        };
-                                    let (a, b) = text.split_at(text.len() / 2);
-                                    let reverse: String = text.chars().rev().collect();
-                                    let mut output = String::new();
-                                    let source =
-                                        match body {
-                                            "!bf" => {
-                                                let mut cell = 0i16;
-                                                let mut s = String::new();
-                                                for byte in text.bytes() {
-                                                    let delta = byte as i16 - cell;
-                                                    s.push_str(&if delta > 0 {
-                                                                    "+"
-                                                                } else { "-" }.repeat(delta.unsigned_abs() as usize));
-                                                    s.push('.');
-                                                    cell += delta;
-                                                }
-                                                cell = 0;
-                                                for ch in s.bytes() {
-                                                    match ch {
-                                                        b'+' => cell += 1,
-                                                        b'-' => cell -= 1,
-                                                        _ => output.push(cell as u8 as char),
-                                                    }
-                                                }
-                                                s
-                                            }
-                                            "!unl" => {
-                                                let mut s = String::new();
-                                                for c in text.chars().rev() {
-                                                    s.push_str(&format!("`.{c}"));
-                                                }
-                                                s.push('i');
-                                                output = text.into();
-                                                s
-                                            }
-                                            "!ws" => {
-                                                let mut s = String::new();
-                                                for c in text.bytes() {
-                                                    s.push_str("   ");
-                                                    for j in (0..7).rev() {
-                                                        s.push(if (c >> j) & 1 == 1 { '\t' } else { ' ' })
-                                                    }
-                                                    s.push_str("\n\t\n  ");
-                                                    output.push(c as char)
-                                                }
-                                                s + "\n\n\n"
-                                            }
-                                            _ => {
-                                                output =
-                                                    if body.contains("{rev}") {
-                                                        reverse.chars().rev().collect()
-                                                    } else if body.contains('^') {
-                                                        [a, b].concat()
-                                                    } else { assert!(body.contains('@')); text.into() };
-                                                let mut s =
-                                                    body.replace("{rev}",
-                                                                            &reverse).replace('^',
-                                                                        a).replace('~',
-                                                                    b).replace("{xor}",
-                                                                "^").replace("{join}", "~").replace('@', text);
-                                                if language != "Lean" {
-                                                    s = s.replace('#', &text.len().to_string())
-                                                }
-                                                if matches!(language,"LLVM"|"ObjectiveC"|"Befunge") {
-                                                    s = s.replace('$', "@")
-                                                }
-                                                if matches!(language,"NASM"|"LLVM") {
-                                                    s = s.replace('|', "\n")
-                                                }
-                                                s
-                                            }
-                                        };
-                                    assert_eq!(output,text);
-                                    Program { language, name, tool, source, output }
-                                }).collect();
-                assert_eq!(programs.len(),CUES.len());
-                programs
-            })
+    static CACHE: std::sync::OnceLock<Vec<Program>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut seen = std::collections::HashSet::new();
+        let mut programs = Vec::with_capacity(CUES.len());
+        for (i, row) in include_str!("languages.txt").lines().enumerate() {
+            let mut fields = row.splitn(4, ' ');
+            let [language, name, tool, body] = std::array::from_fn(|_| fields.next().unwrap());
+            assert!(seen.insert(language) && name.contains('.'));
+            let text = match i {
+                8 => "world.execute(me);",
+                66 => "orbit",
+                99 => "halt",
+                101 => "OS not found",
+                _ => CUES[i].text,
+            };
+            let (source, output) = expand(language, body, text);
+            assert_eq!(output, text, "cue {i}");
+            programs.push(Program { language, name, tool, source, output });
+        }
+        assert_eq!(programs.len(), CUES.len());
+        programs
+    })
+}
+
+// Templates are a small display language. The output below validates payload
+// transformations only. Interpreter checks live separately in verification.rs.
+fn expand(language: &str, body: &str, text: &str) -> (String, String) {
+    let mut output = String::new();
+    let mut source = String::new();
+    match body {
+        "!bf" => {
+            let mut cell = 0i16;
+            for byte in text.bytes() {
+                let delta = byte as i16 - cell;
+                let op = if delta > 0 { '+' } else { '-' };
+                source.extend(std::iter::repeat_n(op, delta.unsigned_abs() as usize));
+                source.push('.');
+                cell += delta;
+            }
+            cell = 0;
+            for ch in source.bytes() {
+                match ch {
+                    b'+' => cell += 1,
+                    b'-' => cell -= 1,
+                    _ => output.push(cell as u8 as char),
+                }
+            }
+        }
+        "!unl" => {
+            for c in text.chars().rev() {
+                source.push_str(&format!("`.{c}"));
+            }
+            source.push('i');
+            output = text.into();
+        }
+        "!ws" => {
+            for c in text.bytes() {
+                source.push_str("   ");
+                for j in (0..7).rev() {
+                    source.push(if (c >> j) & 1 == 1 { '\t' } else { ' ' })
+                }
+                source.push_str("\n\t\n  ");
+                output.push(c as char)
+            }
+            source.push_str("\n\n\n");
+        }
+        "!xor" => {
+            let bytes: Vec<_> = text.bytes().map(|b| b ^ 42).collect();
+            source = format!("process.stdout.write(Buffer.from({bytes:?}.map(x=>x^42)))");
+            output = bytes.iter().map(|b| (b ^ 42) as char).collect();
+        }
+        _ => {
+            let (a,b) = text.split_at(text.len()/2);
+            let reverse: String = text.chars().rev().collect();
+            output = if body.contains("{rev}") {
+                reverse.chars().rev().collect()
+            } else if body.contains('^') {
+                assert!(body.contains('~'));
+                [a,b].concat()
+            } else {
+                assert!(body.contains('@'));
+                text.into()
+            };
+            source = body.replace("{rev}", &reverse)
+                .replace('^', a).replace('~', b)
+                .replace("{xor}", "^").replace("{join}", "~").replace('@', text);
+            if language != "Lean" {
+                source = source.replace('#', &text.len().to_string())
+            }
+            if matches!(language, "LLVM" | "ObjectiveC" | "Befunge") {
+                source = source.replace('$', "@")
+            }
+            if matches!(language, "NASM" | "LLVM") {
+                source = source.replace('|', "\n")
+            }
+        }
+    }
+    (source,output)
 }
 
 #[derive(Default)]
 pub struct Machine {
+    // Residual /etc entries survive removal until the corresponding purge.
+    pub config: [bool; 2],
     pub packages: Vec<(&'static str, bool)>,
     pub files: Vec<String>,
     pub removed: usize,
@@ -233,11 +234,15 @@ impl Machine {
             files.push(format!("/{s}"))
         }
         Self {
+            config: [true; 2],
             packages: crate::timeline::PACKAGES.iter().map(|(_, name)|
                         (*name, true)).collect(),
             files,
             ..Self::default()
         }
+    }
+    pub fn live(&self, name: &str) -> bool {
+        self.packages.iter().any(|&(key, present)| key == name && present)
     }
     pub fn advance(&mut self, ms: u64) {
         if ms / 250 < self.tick { *self = Self::boot() }
@@ -261,6 +266,9 @@ impl Machine {
                             1).map_or(crate::timeline::FINAL, |a| a.0);
             entry.1 = ms < end;
         }
+        self.config = [ms < 44040, ms < 88340];
+        if ms >= 40360 {self.packages[6].1 = false;}
+        if ms >= 80930 {self.packages[10].1 = false;}
         let n = self.files.len();
         self.removed =
             match ms {

@@ -32,7 +32,7 @@ impl Rect {
         }
     }
 }
-pub fn execution(c: &mut Canvas, ms: u64, pane: usize) {
+fn execution(c: &mut Canvas, surface: &mut Canvas, ms: u64, pane: usize) {
     let left = pane + 2;
     let width = c.cols.saturating_sub(left + 1);
     if (158790..161510).contains(&ms) {
@@ -64,37 +64,22 @@ pub fn execution(c: &mut Canvas, ms: u64, pane: usize) {
                 83..=86 => 13 + idx - 83,
                 _ => 17,
             };
-        let cy =
-            ((c.rows / 2) as isize -
-                            2).max(ShellSandbox::pane_height(c.rows) as isize +
-                        2).min(c.rows as isize - 9);
-        if c.rows < 23 || c.cols < 86 {
-            let label = crate::typography::EXECUTIONS[variant].0;
-            c.draw_text((left + (width - label.chars().count()) / 2) as isize,
-                cy, &label, Rgb::WHITE, Some(Rgb::BLACK), true);
-            return
-        }
-        let age = ms - CUES[idx].start_ms;
-        let center =
-            if crate::typography::EXECUTIONS[variant].0.len() * 6 + 4 <= width
-                {
-                left + width / 2
-            } else { c.cols / 2 };
-        for y in cy - 1..=cy + 6 {
-            for x in 0..c.cols {
-                if y > ShellSandbox::pane_height(c.rows) as isize || x > pane
-                    {
-                    c.set_bg(x, y as usize, Rgb::new(18, 3, 14))
-                }
-            }
-        }
-        draw_exec_multilang_art_at(c, Some(center as isize), cy, variant, ms);
         let word = crate::typography::EXECUTIONS[variant].0;
-        let x = center.saturating_sub(word.chars().count() / 2);
-        if age > 80 {
-            c.draw_text(x as isize, cy + 6, word, Rgb::WHITE,
-                Some(Rgb::BLACK), true)
+        let y = (c.rows / 2).saturating_sub(4).max(8);
+        // Native glyph silhouettes can be wider than their UTF-8 labels.
+        // Give them a local coordinate system and clip before compositing.
+        surface.resize(width, 10);
+        surface.clear(Rgb::new(18, 3, 14));
+        if width >= 60 {
+            draw_exec_multilang_art_at(surface, None, 2, variant, ms);
+        } else {
+            let expanded = word.chars().map(|ch|format!(" {ch} ")).collect::<String>();
+            surface.draw_text_centered(4, &expanded, Rgb::CYAN, Some(Rgb::BLACK), true);
         }
+        if ms - CUES[idx].start_ms > 80 {
+            surface.draw_text_centered(9, word, Rgb::WHITE, Some(Rgb::BLACK), true);
+        }
+        c.blit(surface, left, y);
     }
 }
 struct Fragment {
@@ -229,9 +214,12 @@ impl Show {
         let cue = cue_at(ms);
         self.shell.update_to(ms);
         self.engine.update_and_render(c, ms, dt, f, cue);
+        if (147520..169610).contains(&ms) || (171770..173110).contains(&ms) {
+            execution(c, &mut self.inset, ms, ShellSandbox::pane_width(c.cols, ms));
+        }
         self.shell.render_overlay(c, ms);
-        if self.windows { self.windows(c, ms) }
-        if !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
+        if self.windows && self.shell.vm.live("memory") { self.windows(c, ms) }
+        if self.shell.vm.live("time.service") && !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
                 !(88340..103030).contains(&ms) {
             crate::notif_ui::render_custom_notification(c, ms)
         }
