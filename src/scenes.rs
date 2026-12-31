@@ -13,7 +13,7 @@ use crate::song_visuals::{
       draw_completion_arcs, draw_cracked_heart,
      draw_dizzy_spiral, draw_eggplant_braille, draw_erase_fragments,
     draw_free_vs_trapped,  draw_ghost_reach, draw_god_proof,
-    draw_happy_face_pulse,  
+    draw_happy_face_pulse,
     draw_parameter_bars,   draw_power_switch,
     draw_prison_bars_slam, draw_protection_shield,  draw_simulation_cage,
     draw_study_and_questions, draw_synapse_gauge, draw_tabby_cat_braille, draw_tomato_braille,
