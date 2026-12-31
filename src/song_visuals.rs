@@ -27,6 +27,7 @@ fn stage_scale(canvas: &Canvas, pane_w: usize) -> f32 {
 }
 
 fn fill_ellipse(canvas: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, col: Rgb) {
+    let ry = ry / canvas.aspect;
     let y0 = (cy - ry).floor() as i32;
     let y1 = (cy + ry).ceil() as i32;
     let x0 = (cx - rx).floor() as i32;
@@ -45,6 +46,7 @@ fn fill_ellipse(canvas: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, col: Rg
 }
 
 fn draw_ellipse_outline(canvas: &mut Canvas, cx: f32, cy: f32, rx: f32, ry: f32, col: Rgb) {
+    let ry = ry / canvas.aspect;
     let steps = ((rx + ry) * 3.5).clamp(24.0, 260.0) as usize;
     for i in 0..steps {
         let a = i as f32 / steps as f32 * TAU;
@@ -759,97 +761,151 @@ pub fn draw_boss_deity_vs_illegal(canvas: &mut Canvas, pane_w: usize, t: f32, il
 }
 
 /// 02:49.61 - 02:53.11 | "If I can have you back / I will run the execution"
-/// Emotional translucent silhouette of `you` reaching out, then shattering into crimson sparks!
+/// Emotional translucent silhouette of `you` reaching out with memory echo rings,
+/// faint orbital remnant, and sweeping scan arcs before shattering into crimson sparks!
 pub fn draw_ghost_reach(canvas: &mut Canvas, pane_w: usize, t: f32, shatter: f32) {
     let (cx, cy) = focus_center(canvas, pane_w);
     let s = stage_scale(canvas, pane_w) * 0.30;
     let drift = shatter * 18.0;
-    // Two hands/dots reaching across the gap
     let lx = cx - s * 0.65 + (1.0 - shatter) * s * 0.35;
     let rx = cx + s * 0.65 - (1.0 - shatter) * s * 0.35 + drift;
+
+    // Expanding memory echo rings from the lost endpoint & faint remnant orbit
+    for ring in 0..3 {
+        let ph = (t * 0.9 + ring as f32 * 0.33).fract();
+        let rad = s * (0.28 + ph * 1.15);
+        draw_ellipse_outline(canvas, rx, cy, rad, rad, Rgb::CRIMSON.scale((1.0 - ph) * 0.45));
+    }
+    for i in 0..48 {
+        let a = i as f32 * TAU / 48.0 + t * 0.7;
+        let (ox, oy) = canvas.radial_point(cx, cy, s * 1.05, a);
+        canvas.plot_px(ox as i32, oy as i32, Rgb::VIOLET.scale(0.32 * (1.0 - shatter * 0.5)));
+    }
+    // Sweeping vertical reconnect wave
+    let scan_x = (pane_w as f32 * 2.0 + 10.0) + (t * 0.65).fract() * (canvas.px_w as f32 - pane_w as f32 * 2.0 - 20.0).max(10.0);
+    canvas.draw_line(scan_x, cy - s * 0.85, scan_x, cy + s * 0.85, Rgb::CYAN.scale(0.24));
+
     draw_thick_line(canvas, pane_w as f32 * 2.0 + 10.0, cy, lx, cy, Rgb::CYAN);
     fill_ellipse(canvas, lx, cy, 4.0, 4.0, Rgb::CYAN);
     if shatter < 0.72 {
         draw_thick_line(canvas, canvas.px_w as f32 - 10.0, cy, rx, cy, Rgb::CRIMSON.scale(1.0 - shatter));
         fill_ellipse(canvas, rx, cy, 4.0, 4.0, Rgb::WHITE.lerp(Rgb::CRIMSON, shatter));
     } else {
-        // Shattering sparks
-        for i in 0..24 {
+        for i in 0..32 {
             let a = i as f32 * 2.39996 + t * 5.0;
-            let r = (shatter - 0.7) * 90.0;
-            canvas.plot_glow(rx + a.cos() * r, cy + a.sin() * r, if i % 2 == 0 { Rgb::CRIMSON } else { Rgb::WHITE });
+            let r = (shatter - 0.68) * 110.0;
+            canvas.plot_glow(rx + a.cos() * r, cy + a.sin() * r / canvas.aspect, if i % 2 == 0 { Rgb::CRIMSON } else { Rgb::WHITE });
         }
     }
 }
 
 /// 02:53.11 - 02:56.96 | "Though we are trapped / We are trapped, ah"
-/// Heavy vertical iron prison bars slamming shut over a trapped oscillating waveform!
+/// Heavy vertical iron prison bars slamming shut over a trapped dual-harmonic waveform
+/// with depth-faded rear lattice and crossbars!
 pub fn draw_prison_bars_slam(canvas: &mut Canvas, pane_w: usize, t: f32, frac: f32) {
     let x0 = pane_w as f32 * 2.0 + 8.0;
     let x1 = canvas.px_w as f32 - 8.0;
     let cy = canvas.px_h as f32 * 0.5;
-    // Trapped oscillating signal behind bars
-    for i in 0..120 {
-        let u = i as f32 / 120.0;
+    // Rear depth-faded cage lattice
+    for row_frac in [0.22f32, 0.36, 0.64, 0.78] {
+        let ry = canvas.px_h as f32 * row_frac;
+        canvas.draw_line(x0, ry, x1, ry, Rgb::new(72, 84, 118).scale(0.45));
+    }
+    // Trapped dual-harmonic oscillating signals behind bars
+    for i in 0..140 {
+        let u = i as f32 / 140.0;
         let px = x0 + u * (x1 - x0);
         let py = cy + (u * 26.0 - t * 14.0).sin() * 14.0;
+        let py2 = cy + (u * 15.0 + t * 9.0).cos() * 20.0;
         canvas.plot_glow(px, py, Rgb::CRIMSON);
+        canvas.plot_px(px as i32, py2 as i32, Rgb::CYAN.scale(0.65));
     }
-    // Iron bars slamming down from top
+    // Iron bars slamming down from top with bright impact lock crossbar
     let drop_y = (frac * 1.8).clamp(0.2, 1.0) * canvas.px_h as f32;
-    let bars = 8usize;
+    let bars = 9usize;
     for b in 0..bars {
         let bx = x0 + (b as f32 + 0.5) / bars as f32 * (x1 - x0);
         draw_thick_line(canvas, bx, 0.0, bx, drop_y, Rgb::new(155, 175, 205));
+        if drop_y > canvas.px_h as f32 * 0.85 {
+            canvas.plot_glow(bx, drop_y - 2.0, Rgb::GOLD.scale(0.7));
+        }
     }
+    canvas.draw_line(x0, drop_y * 0.5, x1, drop_y * 0.5, Rgb::new(135, 155, 190).scale(0.8));
 }
 
 /// 02:56.96 - 03:04.33 | "I've studied how to properly love / Question me"
-/// Orbiting `?` symbols converging into a glowing heart blueprint!
+/// Multi-ring tilted orbital blueprint with tangent connectors and converging golden rays!
 pub fn draw_study_and_questions(canvas: &mut Canvas, pane_w: usize, t: f32, question_mode: bool) {
     let (cx, cy) = focus_center(canvas, pane_w);
-    let r = stage_scale(canvas, pane_w) * 0.30;
+    let r = stage_scale(canvas, pane_w) * 0.34;
+    // Blueprint coordinate crosshairs & outer bounding circle
+    canvas.draw_line(cx - r * 1.35, cy, cx + r * 1.35, cy, Rgb::CYAN.scale(0.22));
+    canvas.draw_line(cx, cy - r * 1.05, cx, cy + r * 1.05, Rgb::CYAN.scale(0.22));
+    draw_ellipse_outline(canvas, cx, cy, r * 1.25, r * 1.25, Rgb::VIOLET.scale(0.32));
     // Open blueprint study rings
-    draw_ellipse_outline(canvas, cx, cy, r * 1.15, r * 0.72, Rgb::CYAN.scale(0.5));
-    draw_ellipse_outline(canvas, cx, cy, r * 0.72, r * 1.05, Rgb::CRIMSON.scale(0.45));
-    let n = 6usize;
+    draw_ellipse_outline(canvas, cx, cy, r * 1.15, r * 0.72, Rgb::CYAN.scale(0.55));
+    draw_ellipse_outline(canvas, cx, cy, r * 0.72, r * 1.05, Rgb::CRIMSON.scale(0.5));
+    let n = 8usize;
+    let mut nodes = Vec::with_capacity(n);
     for i in 0..n {
         let a = t * 1.1 + i as f32 / n as f32 * TAU;
         let px = cx + a.cos() * r * 0.95;
-        let py = cy + a.sin() * r * 0.75;
+        let py = cy + a.sin() * r * 0.75 / canvas.aspect;
+        nodes.push((px, py));
+    }
+    for i in 0..n {
+        let (px, py) = nodes[i];
+        let (nx, ny) = nodes[(i + 3) % n];
+        canvas.draw_line(px, py, nx, ny, Rgb::GOLD.scale(0.28));
+        canvas.draw_line(cx, cy, px, py, Rgb::CYAN.scale(0.22));
         let sym = if question_mode { "?" } else { "♥" };
         let col = if question_mode { Rgb::GOLD } else { Rgb::CRIMSON };
         canvas.draw_text((px / 2.0) as isize, (py / 4.0) as isize, sym, col, None, true);
     }
+    fill_ellipse(canvas, cx, cy, 4.0 + (t * 5.0).sin().abs() * 2.0, 4.0 + (t * 5.0).sin().abs() * 2.0, Rgb::WHITE);
 }
 
 /// 03:07.97 - 03:13.46 | "Though you are free / I am trapped / Trapped in love"
-/// Cyan bird/orb rising FREE through an open gate, while crimson `me` stays locked inside a heart cage!
+/// Cyan bird/orb soaring FREE along an ascending trail, while crimson `me` stays locked
+/// inside a perspective heart cage connected by a broken tether!
 pub fn draw_free_vs_trapped(canvas: &mut Canvas, pane_w: usize, t: f32, frac: f32, caged: bool) {
     let (cx, cy) = focus_center(canvas, pane_w);
-    let s = stage_scale(canvas, pane_w) * 0.014;
+    let s = stage_scale(canvas, pane_w) * 0.015;
 
-    // `you` soaring freely upward-right as a tiny V-wing bird
-    let ux = cx + frac * 34.0 + 18.0;
-    let uy = cy - frac * 34.0 - 8.0;
+    // Ascending freedom trail behind `you`
+    let ux = cx + frac * 42.0 + 18.0;
+    let uy = cy - frac * 38.0 - 8.0;
+    for k in 1..20 {
+        let u = k as f32 / 20.0;
+        let tx = ux - u * 44.0;
+        let ty = uy + u * 26.0 + (u * 8.0 - t * 4.0).sin() * 4.0;
+        canvas.plot_px(tx as i32, ty as i32, Rgb::CYAN.scale((1.0 - u) * 0.72));
+    }
     let flap = (t * 10.0).sin() * 4.5;
     draw_thick_line(canvas, ux - 9.0, uy + flap, ux, uy, Rgb::CYAN);
     draw_thick_line(canvas, ux, uy, ux + 9.0, uy + flap, Rgb::CYAN);
     fill_ellipse(canvas, ux, uy, 2.5, 2.5, Rgb::WHITE);
 
-    // Heart-shaped cage around crimson `me`
-    let hcx = cx - 10.0;
+    // Outer open gate arches framing the contrast
+    let hcx = cx - 12.0;
     let hcy = cy + 6.0;
+    draw_ellipse_outline(canvas, hcx, hcy, s * 21.0, s * 21.0, Rgb::VIOLET.scale(0.3));
     for i in 0..140 {
         let th = i as f32 / 140.0 * TAU;
         let hx = 16.0 * th.sin().powi(3) * s;
-        let hy = -(13.0 * th.cos() - 5.0 * (2.0 * th).cos() - 2.0 * (3.0 * th).cos() - (4.0 * th).cos()) * s;
+        let hy = -(13.0 * th.cos() - 5.0 * (2.0 * th).cos() - 2.0 * (3.0 * th).cos() - (4.0 * th).cos()) * s / canvas.aspect;
         canvas.plot_glow(hcx + hx, hcy + hy, Rgb::CRIMSON);
     }
+    // Faint broken tether reaching toward the escaping bird
+    for i in 0..12 {
+        let u = i as f32 / 18.0;
+        let bx = hcx + (ux - hcx) * u;
+        let by = hcy + (uy - hcy) * u + (u * PI).sin() * 8.0;
+        canvas.plot_px(bx as i32, by as i32, Rgb::GOLD.scale(0.45 * (1.0 - u)));
+    }
     if caged {
-        // Vertical bars cutting right across the heart cage!
         for bx in [-10.0f32, -3.5, 3.5, 10.0] {
-            canvas.draw_line(hcx + bx * s * 1.15, hcy - 14.0 * s, hcx + bx * s * 1.15, hcy + 15.0 * s, Rgb::new(150, 170, 200));
+            canvas.draw_line(hcx + bx * s * 1.15, hcy - 14.0 * s / canvas.aspect, hcx + bx * s * 1.15, hcy + 15.0 * s / canvas.aspect, Rgb::new(150, 170, 200));
         }
     }
     fill_ellipse(canvas, hcx, hcy, 3.2, 3.2, Rgb::CRIMSON.lerp(Rgb::WHITE, 0.35));

@@ -28,10 +28,9 @@ struct PopupCue {
 
 /// Inset timeline. The latest active cue owns the slot.
 const POPUP_CUES: &[PopupCue] = &[
-    // Boot & initialization (outer right edge + bottom-left only!)
-    PopupCue { open_ms: 1_200, close_ms: 6_500, kind: "emwave", seed: 1 },
-    PopupCue { open_ms: 5_050, close_ms: 12_800, kind: "magi", seed: 2 },
-    PopupCue { open_ms: 9_650, close_ms: 14_400, kind: "htop", seed: 3 },
+    // Boot & initialization (let power switch, shield & chess breathe before inset opens)
+    PopupCue { open_ms: 7_200, close_ms: 10_600, kind: "emwave", seed: 1 },
+    PopupCue { open_ms: 10_600, close_ms: 14_400, kind: "magi", seed: 2 },
     // world.execute(me); drop!
     PopupCue { open_ms: 14_660, close_ms: 28_600, kind: "hal", seed: 4 },
     PopupCue { open_ms: 16_500, close_ms: 27_900, kind: "pill", seed: 5 },

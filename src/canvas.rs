@@ -407,17 +407,49 @@ impl Canvas {
             }
         }
     }
-    pub fn shake(&mut self, right: bool) {
-        for i in 0..self.rows {
-            let r = i * self.cols..(i + 1) * self.cols;
-            let n = if right { 1 } else { self.cols - 1 };
-            self.text_layer[r.clone()].rotate_right(n);
-            self.bg_cells[r.clone()].rotate_right(n);
-            self.braille_bits[r.clone()].rotate_right(n);
-            self.braille_r[r.clone()].rotate_right(n);
-            self.braille_g[r.clone()].rotate_right(n);
-            self.braille_b[r.clone()].rotate_right(n);
-            self.braille_hits[r].rotate_right(n);
+    /// Whole-frame camera shake with overscan edge-clamping (zero wraparound,
+    /// zero exposed blank strips). Moves text, braille, and background coherently.
+    pub fn camera_shake(&mut self, dx: isize, dy: isize) {
+        if dx == 0 && dy == 0 { return; }
+        let cols = self.cols;
+        let rows = self.rows;
+        let src_text = self.text_layer.clone();
+        let src_bg = self.bg_cells.clone();
+        let src_bits = self.braille_bits.clone();
+        let src_r = self.braille_r.clone();
+        let src_g = self.braille_g.clone();
+        let src_b = self.braille_b.clone();
+        let src_h = self.braille_hits.clone();
+        let max_x = cols.saturating_sub(1) as isize;
+        let max_y = rows.saturating_sub(1) as isize;
+        for y in 0..rows {
+            let sy = (y as isize - dy).clamp(0, max_y) as usize;
+            let oob_y = y as isize - dy < 0 || y as isize - dy > max_y;
+            let dst_row = y * cols;
+            let src_row = sy * cols;
+            for x in 0..cols {
+                let raw_sx = x as isize - dx;
+                let oob = oob_y || raw_sx < 0 || raw_sx > max_x;
+                let si = src_row + raw_sx.clamp(0, max_x) as usize;
+                let di = dst_row + x;
+                // Overscan fills exposed edge with the nearest background tone rather than wrapping text.
+                self.bg_cells[di] = src_bg[si];
+                if oob {
+                    self.text_layer[di] = None;
+                    self.braille_bits[di] = 0;
+                    self.braille_r[di] = 0;
+                    self.braille_g[di] = 0;
+                    self.braille_b[di] = 0;
+                    self.braille_hits[di] = 0;
+                } else {
+                    self.text_layer[di] = src_text[si];
+                    self.braille_bits[di] = src_bits[si];
+                    self.braille_r[di] = src_r[si];
+                    self.braille_g[di] = src_g[si];
+                    self.braille_b[di] = src_b[si];
+                    self.braille_hits[di] = src_h[si];
+                }
+            }
         }
     }
     pub fn render_into(&mut self, out: &mut String, x: usize, y: usize) {

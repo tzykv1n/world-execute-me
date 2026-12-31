@@ -106,7 +106,7 @@ pub fn eye(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
                 if (u-t*2.).rem_euclid(1.)<0.1 {Rgb::GOLD} else {Rgb::CYAN});
         }
     }
-    if !reduced && ms>=49110 && ms%231<56 {c.shake(ms%462<231)}
+    let _ = reduced;
 }
 
 // Coordinates are years on an astronomical scale. Display labels use civil
@@ -321,7 +321,7 @@ pub fn discharge(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
             c.plot_glow(o.0+r*(x*2.-1.),o.1+y,color);
         }
     }
-    if !reduced && ms>=146800 && ms%140<40 {c.shake(ms%280<140)}
+    let _ = reduced;
     c.draw_text((o.0/2.) as isize-7,c.rows as isize-4,&format!("PWR {:05}",(power*10028.) as u32),
         Rgb::WHITE,None,true)
 }

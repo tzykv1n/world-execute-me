@@ -253,6 +253,8 @@ impl Show {
             self.colony.draw(c,ms,ShellSandbox::pane_width(c.cols,ms));
         }
         self.finale.remember(c,ms);
+        let (dx, dy) = camera_offset(ms, self.engine.world.reduced);
+        c.camera_shake(dx, dy);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
         if (147520..169610).contains(&ms) {
@@ -368,6 +370,78 @@ impl Show {
     }
 }
 
+/// Unified whole-window camera shake envelope driven by musical and narrative impacts.
+/// Quiet during calm scenes; moves every rendered layer coherently.
+pub fn camera_offset(ms: u64, reduced: bool) -> (isize, isize) {
+    if reduced || ms >= CRT { return (0, 0); }
+    let t = ms as f32 * 0.001;
+    let damped = |start: u64, dur: u64, amp: f32, freq: f32, dir: (f32, f32)| -> (f32, f32) {
+        if ms < start || ms >= start + dur { return (0., 0.); }
+        let u = (ms - start) as f32 / dur as f32;
+        let env = (1. - u).powi(2) * (u * freq * std::f32::consts::TAU).sin() * amp;
+        (env * dir.0, env * dir.1)
+    };
+    let mut fx = 0.0f32;
+    let mut fy = 0.0f32;
+    // Discrete directional impact kicks (drop, Bad Apple cut, final slam)
+    for (at, dur, amp, freq, dir) in [
+        (1300u64, 240u64, 1.4f32, 6.0f32, (0.6, 1.0)),
+        (14780, 420, 2.2, 8.0, (1.0, 0.5)),
+        (67990, 260, 2.0, 7.0, (-1.0, 0.4)),
+        (171770, 340, 2.0, 8.0, (0.8, 0.6)),
+        (173110, 300, 1.6, 6.0, (0.0, 1.0)),
+        (205560, 480, 2.6, 9.0, (1.0, 0.8)),
+    ] {
+        let (dx, dy) = damped(at, dur, amp, freq, dir);
+        fx += dx;
+        fy += dy;
+    }
+    // Dizzy double-vision low-freq wobble
+    if (49110..50950).contains(&ms) {
+        let env = ((ms - 49110) as f32 / 400.).min(1.) * ((50950 - ms) as f32 / 350.).min(1.);
+        fx += env * (t * 14.).sin() * 1.4;
+        fy += env * (t * 9.).cos() * 0.7;
+    }
+    // Vibration resonance gentle damped rumble
+    if (103030..110400).contains(&ms) && (t * 130. / 60.).fract() < 0.14 {
+        fx += (t * 41.).sin() * 1.2;
+    }
+    // Illegal argument glitch impacts
+    if (128420..133900).contains(&ms) && ms % 462 < 90 {
+        fx += if (ms / 45) % 2 == 0 { 1.6 } else { -1.6 };
+    }
+    // Incursion beam clash structural rumble + final release blast
+    if (143500..147520).contains(&ms) {
+        let build = ramp(ms, 143500, 147200);
+        fx += (t * 37.).sin() * (0.6 + 1.8 * build);
+        fy += (t * 29.).cos() * (0.4 + 0.8 * build);
+    }
+    // Execution hit pulses
+    if (147520..169610).contains(&ms) {
+        let beat_ms = (ms - 147520) % 462;
+        if beat_ms < 110 {
+            let k = 1. - beat_ms as f32 / 110.;
+            fx += (t * 53.).sin() * 2.0 * k;
+            fy += (t * 31.).cos() * 0.8 * k;
+        }
+    }
+    (fx.round().clamp(-3., 3.) as isize, fy.round().clamp(-2., 2.) as isize)
+}
+#[test]
+fn camera_shake_moves_all_layers_without_wrapping() {
+    let mut c = Canvas::new(20, 10);
+    c.clear(Rgb::new(10, 20, 30));
+    c.put_char(18, 5, 'X', Rgb::WHITE, Some(Rgb::CYAN), true);
+    c.plot_px(37, 22, Rgb::GOLD);
+    c.camera_shake(2, 0);
+    // Old edge cell must not wrap around to column 0.
+    assert_eq!(c.pixel(5 * 20).0, ' ');
+    assert_eq!(c.pixel(5 * 20).2, Rgb::new(10, 20, 30));
+    // And calm / reduced-motion scenes must return zero offset.
+    assert_eq!(camera_offset(114000, false), (0, 0));
+    assert_eq!(camera_offset(147000, true), (0, 0));
+    assert_ne!(camera_offset(14785, false), (0, 0));
+}
 #[test]
 fn escaped_glyph_enters_final_mask() {
     let mut show = Show::new(124);

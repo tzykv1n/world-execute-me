@@ -158,12 +158,12 @@ impl World {
         }
         match ms {
             0..3580 => {
-                for j in 0..7 {
+                for j in 0..5 {
                     let x = o.0 - w + 6.;
-                    let y = o.1 + (j as f32 - 3.) * r * 0.28;
+                    let y = o.1 + (j as f32 - 2.) * r * 0.34;
                     let l = w * 0.55;
-                    c.draw_line(x, y, x + l, y, cyan.scale(0.45));
-                    c.draw_line(x + l, y, o.0, o.1, cyan.scale(0.3));
+                    c.draw_line(x, y, x + l, y, cyan.scale(0.36));
+                    c.draw_line(x + l, y, o.0, o.1, cyan.scale(0.24));
                     c.plot_glow(x + l * (t * 2. + j as f32 * 0.13).fract(), y,
                         gold)
                 }
@@ -243,35 +243,64 @@ impl World {
                 } else { label(c, "R³   x² + y² + z² = r²") }
             }
             36770..40360 => {
-                let radius = r*0.48;
-                let center = o.0-r*1.05;
-                let join = center+radius;
-                let width = w*1.4;
-                let (x,y) = c.radial_point(center,o.1,radius,-angle);
-                c.draw_circle(center,o.1,radius,cyan);
-                c.draw_line(center,o.1,x,y,gold);
-                c.draw_line(x,y,join,y,gold);
-                c.plot_glow(x,y,Rgb::WHITE);
-                let phase = |u:f32| -angle+TAU*1.25*u;
-                let mut prev=(join,y);
-                for i in 1..=(width as usize).max(1) {
-                    let u=i as f32/(width as usize).max(1) as f32;
-                    let (_,next_y)=c.radial_point(center,o.1,radius,phase(u));
-                    let next=(join+width*u,next_y);
-                    c.draw_line(prev.0,prev.1,next.0,next.1,cyan);
-                    prev=next;
-                }
+                // Shared geometry: circle, rotating radius, circle tangent, projection line,
+                // sine curve, and sine tangents all stay inside the open stage and share c.aspect.
+                let radius = (r * 0.44).min(w * 0.25);
+                let center = (pane * 2) as f32 + radius + 12.;
+                let join = center + radius;
+                let avail = (c.px_w as f32 - 8. - join).max(w * 0.5);
+                let width = avail.min(w * 1.32);
+                let (sn, cs) = (-angle).sin_cos();
+                let (x, y) = c.radial_point(center, o.1, radius, -angle);
+
+                // Subtle equilibrium baseline & join vertical axis
+                c.draw_line(center - radius - 4., o.1, join + width, o.1, cyan.scale(0.18));
+                c.draw_line(join, o.1 - radius / c.aspect - 4., join, o.1 + radius / c.aspect + 4., cyan.scale(0.24));
+
+                // Circle, rotating radius, and horizontal projection to wave start
+                c.draw_circle(center, o.1, radius, cyan);
+                c.draw_line(center, o.1, x, y, gold);
+                c.draw_line(x, y, join, y, gold.scale(0.85));
+
+                // True tangent to the circle at (x, y): orthogonal to (cos θ, sin θ) in world space.
                 if ms >= 38270 {
-                    for i in 1..=5 {
-                        let u=i as f32*0.15;
-                        let x=join+width*u;
-                        let (_,y)=c.radial_point(center,o.1,radius,phase(u));
-                        let dx=width*0.065;
-                        let dy=radius/c.aspect*phase(u).cos()*TAU*1.25*0.065;
-                        c.draw_line(x-dx,y-dy,x+dx,y+dy,red);
-                        c.plot_glow(x,y,gold);
+                    let tlen = radius * 0.56;
+                    let tx = -sn * tlen;
+                    let ty = cs * tlen / c.aspect;
+                    c.draw_line(x - tx, y - ty, x + tx, y + ty, red);
+                }
+                c.plot_glow(x, y, Rgb::WHITE);
+
+                // Sine wave sharing the exact same radius, phase, and cell aspect ratio
+                let phase = |u: f32| -angle + TAU * 1.25 * u;
+                let steps = (width as usize).max(1);
+                let mut prev = (join, y);
+                for i in 1..=steps {
+                    let u = i as f32 / steps as f32;
+                    let (_, next_y) = c.radial_point(center, o.1, radius, phase(u));
+                    let next = (join + width * u, next_y);
+                    c.draw_line(prev.0, prev.1, next.0, next.1, cyan);
+                    prev = next;
+                }
+                c.plot_glow(join, y, gold);
+
+                // Proper analytic tangents on the sine wave with consistent visual half-length
+                if ms >= 38270 {
+                    let seg = (radius * 0.68).clamp(12., 26.);
+                    for i in 0..3 {
+                        let u = 0.18 + i as f32 * 0.30;
+                        let px = join + width * u;
+                        let (_, py) = c.radial_point(center, o.1, radius, phase(u));
+                        let slope_world = (radius * phase(u).cos() * TAU * 1.25) / width;
+                        let norm = (1. + slope_world * slope_world).sqrt();
+                        let dx = seg / norm;
+                        let dy = dx * slope_world / c.aspect;
+                        c.draw_line(px - dx, py - dy, px + dx, py + dy, red);
+                        c.draw_line(px - dx, py - dy + 1., px + dx, py + dy + 1., red.scale(0.55));
+                        c.plot_glow(px, py, Rgb::WHITE);
+                        c.plot_glow(px, py, gold);
                     }
-                    label(c,"d sin θ / dθ = cos θ");
+                    label(c, "d sin θ / dθ = cos θ");
                 }
             }
             40360..44040 => {
@@ -310,8 +339,7 @@ impl World {
                 }
                 crate::incursion::draw(c,o,w,r,ms,self.reduced);
             }
-            103030..110400 if !self.reduced && (t * 130. / 60.).fract() < 0.16
-                => c.shake((ms / 230) % 2 == 0),
+            103030..110400 => {}
             184330..187970 => self.heart.trace(c, o, r * 0.9, t * 0.32, 8),
             _ => {}
         }
@@ -433,6 +461,17 @@ fn sine_wave_matches_circle_radius_and_tangent() {
         let num = (yp - ym) / (2.0 * du);
         let ana = (radius / aspect) * phase(u).cos() * TAU * 1.25;
         assert!((num - ana).abs() < 0.05, "aspect={aspect} num={num} ana={ana}");
+        // Circle tangent vector (-sin θ, cos θ / aspect) must be orthogonal to radius in world space.
+        let (sn, cs) = (-angle).sin_cos();
+        let (rx, ry) = (x - center, (y - oy) * aspect);
+        let (tx, ty) = (-sn, cs);
+        assert!((rx * tx + ry * ty).abs() < 1e-3, "aspect={aspect} circle tangent not orthogonal");
+        // Normalized sine tangent segment must preserve exact slope dy/dx.
+        let slope_world = (radius * phase(u).cos() * TAU * 1.25) / width;
+        let norm = (1. + slope_world * slope_world).sqrt();
+        let dx = 18. / norm;
+        let dy = dx * slope_world / aspect;
+        assert!(((dy / dx) - (ana / width)).abs() < 1e-3, "aspect={aspect} sine tangent slope mismatch");
         assert!(join > center && width > 0.0);
     }
 }

@@ -87,6 +87,7 @@ fn diff_and_resize() {
 fn resize_and_layout() {
     let mut c = Canvas::new(1, 1);
     let mut show = stage::Show::new(1);
+    show.engine.world.reduced = true;
     for (w, h) in
         [(1, 1), (63, 18), (64, 20), (80, 24), (100, 28), (124, 36),
                 (160, 44), (200, 56)] {

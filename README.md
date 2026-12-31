@@ -32,9 +32,9 @@ The original terminal remains the stage. The player uses its alternate screen. O
 
 **Live runs request desktop capture by default.** This may record other visible applications and system audio. Pass `--no-record` to disable it. The default destination is ~/Videos. Choose a new MP4 path with `--record-out`. Capture needs wf-recorder or grim plus FFmpeg with libopenh264. Recording is best effort. The fallback uses the local audio file and a nominal 24 fps capture rate.
 
-## Performance in v0.21.0
+## Performance in v0.22.0
 
-The 14 scenes follow the original 102 cues. Each of the 98 nonempty lyrics has a distinct language. The editor shows simulated execution and preserves the supplied output. The four other slots carry visual or system events. The stage combines the existing fluid, rhythm, eye and title animation with a depth-buffered mesh, Fourier paths, an electrical bridge, spring-linked bodies and a character collapse.
+The 14 scenes follow the original 102 cues. Each of the 98 nonempty lyrics has a distinct language. v0.22.0 adds edge-to-edge Hyprland takeover (hiding Noctalia, zeroing gaps/border/shadow in one batch, syncing terminal default background via OSC 11/111, and saving a recovery snapshot for `--recover`), unified whole-frame camera shake with overscan edge-clamping, sustainable game-theoretic colony evolution gated to its owned scenes, proper circle + normalized sine tangents, aspect-corrected shapes, balanced opening and 65–95% compositions, and `scripts/record-takeover.sh` to start capture before typing the command. `4K 23fps` is confined strictly to the YouTube playback overlay (`22000–28999 ms`).
 
 Watch the amber ship shed every plank, then look for both ships during the shutdown. The clock rewinds through invention, civilization and geological time. A thread loses its parent and keeps running. See [cue coverage](docs/CUE-COVERAGE.md) for the rhythm and departure sequences.
 

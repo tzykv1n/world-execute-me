@@ -1,7 +1,8 @@
 // Only the terminal that owns this process may enter compositor fullscreen.
-// Hide Noctalia's bar temporarily when running live and restore every change on drop.
+// Hide Noctalia, zero compositor gaps/borders/shadows for true edge-to-edge
+// takeover, persist a recovery snapshot for SIGKILL, and restore everything on drop.
 use crate::canvas::Rgb;
-use std::process::Command;
+use std::{path::PathBuf, process::Command};
 
 fn ctl(args: &[&str]) -> Option<String> {
     let r = Command::new("hyprctl").args(args).output().ok()?;
@@ -26,6 +27,33 @@ fn parse_border(out: &str) -> Option<String> {
     }
     None
 }
+fn parse_int(out: &str) -> Option<i32> {
+    out.lines().find_map(|l| l.trim().strip_prefix("int:")).and_then(|v| v.trim().parse().ok())
+}
+fn parse_bool(out: &str) -> Option<bool> {
+    match out.lines().find_map(|l| l.trim().strip_prefix("bool:"))?.trim() {
+        "true" | "1" => Some(true),
+        "false" | "0" => Some(false),
+        _ => None,
+    }
+}
+fn parse_gap(out: &str) -> Option<String> {
+    let raw = out.lines().find_map(|l| l.trim().strip_prefix("css gap data:"))?.trim();
+    let nums: Vec<&str> = raw.split_whitespace().collect();
+    if nums.len() == 4 && nums.iter().all(|n| n.bytes().all(|b| b.is_ascii_digit())) {
+        return Some(nums.join(" "));
+    }
+    if nums.len() == 1 && nums[0].bytes().all(|b| b.is_ascii_digit()) {
+        return Some(nums[0].to_string());
+    }
+    None
+}
+fn state_path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))?;
+    Some(base.join("world-execute-me").join("desktop.bak"))
+}
 fn active() -> Option<(String,u32,u8,u8)> {
     let s = ctl(&["activewindow"])?;
     let id = s.strip_prefix("Window ")?.split_whitespace().next()?.trim_start_matches("0x");
@@ -43,70 +71,170 @@ fn owns(pid:u32) -> bool {
     }
     false
 }
-pub struct Desktop {
+#[derive(Default)]
+struct Saved {
     window: Option<(String,u32,u8,u8)>,
     hid_bar: bool,
-    bar_name: &'static str,
-    old_border: Option<String>,
+    bar_name: String,
+    border: Option<String>,
+    border_size: Option<i32>,
+    gaps_in: Option<String>,
+    gaps_out: Option<String>,
+    rounding: Option<i32>,
+    shadow: Option<bool>,
 }
+impl Saved {
+    fn save(&self) {
+        let Some(p) = state_path() else { return };
+        if let Some(dir) = p.parent() { let _ = std::fs::create_dir_all(dir); }
+        let mut s = String::new();
+        if let Some((id,pid,a,b)) = &self.window {
+            s.push_str(&format!("window={id} {pid} {a} {b}\n"));
+        }
+        if self.hid_bar { s.push_str(&format!("bar={}\n", self.bar_name)); }
+        if let Some(v) = &self.border { s.push_str(&format!("border={v}\n")); }
+        if let Some(v) = self.border_size { s.push_str(&format!("border_size={v}\n")); }
+        if let Some(v) = &self.gaps_in { s.push_str(&format!("gaps_in={v}\n")); }
+        if let Some(v) = &self.gaps_out { s.push_str(&format!("gaps_out={v}\n")); }
+        if let Some(v) = self.rounding { s.push_str(&format!("rounding={v}\n")); }
+        if let Some(v) = self.shadow { s.push_str(&format!("shadow={v}\n")); }
+        let _ = std::fs::write(p, s);
+    }
+    fn load() -> Option<Self> {
+        let raw = std::fs::read_to_string(state_path()?).ok()?;
+        let mut out = Self::default();
+        for line in raw.lines() {
+            let Some((k,v)) = line.split_once('=') else { continue };
+            match k {
+                "window" => {
+                    let parts: Vec<&str> = v.split_whitespace().collect();
+                    if parts.len() == 4 && let (Ok(pid),Ok(a),Ok(b)) =
+                        (parts[1].parse(), parts[2].parse(), parts[3].parse()) {
+                        out.window = Some((parts[0].into(), pid, a, b));
+                    }
+                }
+                "bar" => { out.hid_bar = true; out.bar_name = v.into(); }
+                "border" => out.border = Some(v.into()),
+                "border_size" => out.border_size = v.parse().ok(),
+                "gaps_in" => out.gaps_in = Some(v.into()),
+                "gaps_out" => out.gaps_out = Some(v.into()),
+                "rounding" => out.rounding = v.parse().ok(),
+                "shadow" => out.shadow = v.parse().ok(),
+                _ => {}
+            }
+        }
+        Some(out)
+    }
+    fn restore(&self, check_owner: bool) {
+        let mut cmds = Vec::new();
+        if let Some(v) = &self.gaps_in { cmds.push(format!("keyword general:gaps_in {v}")); }
+        if let Some(v) = &self.gaps_out { cmds.push(format!("keyword general:gaps_out {v}")); }
+        if let Some(v) = self.border_size { cmds.push(format!("keyword general:border_size {v}")); }
+        if let Some(v) = self.rounding { cmds.push(format!("keyword decoration:rounding {v}")); }
+        if let Some(v) = self.shadow { cmds.push(format!("keyword decoration:shadow:enabled {v}")); }
+        if let Some(v) = &self.border { cmds.push(format!("keyword general:col.active_border {v}")); }
+        if !cmds.is_empty() {
+            let _ = ctl(&["--batch", &cmds.join(" ; ")]);
+        }
+        if self.hid_bar {
+            if self.bar_name.is_empty() {
+                let _ = noctalia(&["msg","bar-show"]);
+            } else {
+                let _ = noctalia(&["msg","bar-show",&self.bar_name]);
+            }
+        }
+        if let Some((id,pid,a,b)) = &self.window {
+            let previous = active();
+            let switched = previous.as_ref().is_none_or(|p| p.0 != *id);
+            if switched { ctl(&["dispatch","focuswindow",id]); }
+            let ok = active().is_some_and(|p| p.0 == *id && (!check_owner || p.1 == *pid) && p.2 == 2);
+            if ok {
+                ctl(&["dispatch","fullscreenstate",&format!("{a} {b} set")]);
+            }
+            if switched && let Some(p) = previous { ctl(&["dispatch","focuswindow",&p.0]); }
+        }
+        if let Some(p) = state_path() { let _ = std::fs::remove_file(p); }
+    }
+}
+pub struct Desktop(Saved);
 impl Desktop {
     pub fn enter(enabled:bool)->Self {
         if !(enabled && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()) {
-            return Self { window: None, hid_bar: false, bar_name: "default", old_border: None };
+            return Self(Saved::default());
         }
-        let window = active().and_then(|old| {
+        let mut saved = Saved::default();
+        // Capture original Hyprland state before touching anything.
+        saved.gaps_in = ctl(&["getoption","general:gaps_in"]).and_then(|s| parse_gap(&s));
+        saved.gaps_out = ctl(&["getoption","general:gaps_out"]).and_then(|s| parse_gap(&s));
+        saved.border_size = ctl(&["getoption","general:border_size"]).and_then(|s| parse_int(&s));
+        saved.rounding = ctl(&["getoption","decoration:rounding"]).and_then(|s| parse_int(&s));
+        saved.shadow = ctl(&["getoption","decoration:shadow:enabled"]).and_then(|s| parse_bool(&s));
+        saved.border = ctl(&["getoption","general:col.active_border"]).and_then(|s| parse_border(&s));
+
+        // 1. Hide Noctalia first so its 30px exclusive zone releases before fullscreen sizing.
+        if noctalia(&["msg","status"]).is_some_and(|s| bar_visible(&s)) {
+            if noctalia(&["msg","bar-hide","default"]).is_some() {
+                saved.hid_bar = true;
+                saved.bar_name = "default".into();
+            } else if noctalia(&["msg","bar-hide"]).is_some() {
+                saved.hid_bar = true;
+            }
+        }
+        // 2. Apply zero gaps/border/rounding/shadow in one batch (no repeated resize jumps).
+        let mut cmds = Vec::new();
+        if saved.gaps_in.is_some() { cmds.push("keyword general:gaps_in 0"); }
+        if saved.gaps_out.is_some() { cmds.push("keyword general:gaps_out 0"); }
+        if saved.border_size.is_some() { cmds.push("keyword general:border_size 0"); }
+        if saved.rounding.is_some() { cmds.push("keyword decoration:rounding 0"); }
+        if saved.shadow.is_some() { cmds.push("keyword decoration:shadow:enabled false"); }
+        if !cmds.is_empty() {
+            let _ = ctl(&["--batch", &cmds.join(" ; ")]);
+        }
+        // 3. Request fullscreen on the owning terminal window only.
+        saved.window = active().and_then(|old| {
             if old.2!=2 && owns(old.1) &&
                 ctl(&["dispatch","fullscreenstate","2 2 set"]).is_some_and(|s|s.trim()=="ok") {
                 Some(old)
             } else { None }
         });
-        let mut hid_bar = false;
-        let mut bar_name = "default";
-        if noctalia(&["msg","status"]).is_some_and(|s| bar_visible(&s)) {
-            if noctalia(&["msg","bar-hide","default"]).is_some() {
-                hid_bar = true;
-            } else if noctalia(&["msg","bar-hide"]).is_some() {
-                hid_bar = true;
-                bar_name = "";
-            }
+        saved.save();
+        Self(saved)
+    }
+    pub fn recover() {
+        if let Some(saved) = Saved::load() {
+            saved.restore(false);
         }
-        let old_border = ctl(&["getoption","general:col.active_border"]).and_then(|s| parse_border(&s));
-        Self { window, hid_bar, bar_name, old_border }
     }
     pub fn theme_border(&self, accent: Rgb) {
-        if self.old_border.is_none() { return }
+        // Keep border_size = 0 during full edge-to-edge takeover; border tinting is skipped
+        // when border_size was zeroed so no bezel is reintroduced.
+        if self.0.border.is_none() || self.0.border_size.is_some() { return }
         let color = format!("rgba({:02x}{:02x}{:02x}ee)", accent.r, accent.g, accent.b);
         let _ = ctl(&["keyword","general:col.active_border",&color]);
     }
 }
 impl Drop for Desktop {
     fn drop(&mut self) {
-        if let Some(border) = &self.old_border {
-            let _ = ctl(&["keyword","general:col.active_border",border]);
+        if self.0.window.is_some() || self.0.hid_bar || self.0.border.is_some()
+            || self.0.gaps_in.is_some() || self.0.gaps_out.is_some()
+            || self.0.border_size.is_some() || self.0.rounding.is_some()
+            || self.0.shadow.is_some()
+        {
+            self.0.restore(true);
         }
-        if self.hid_bar {
-            if self.bar_name.is_empty() {
-                let _ = noctalia(&["msg","bar-show"]);
-            } else {
-                let _ = noctalia(&["msg","bar-show",self.bar_name]);
-            }
-        }
-        let Some((id,pid,a,b))=&self.window else {return};
-        let previous=active();
-        let switched=previous.as_ref().is_none_or(|p|p.0!=*id);
-        if switched { ctl(&["dispatch","focuswindow",id]); }
-        if active().is_some_and(|p|p.0==*id && p.1==*pid && p.2==2) {
-            ctl(&["dispatch","fullscreenstate",&format!("{a} {b} set")]);
-        }
-        if switched && let Some(p)=previous { ctl(&["dispatch","focuswindow",&p.0]); }
     }
 }
 
 #[test]
-fn parses_noctalia_and_hypr_border() {
+fn parses_noctalia_and_hypr_options() {
     assert!(bar_visible("{\n  \"barVisible\": true,\n  \"panelOpen\": false\n}"));
     assert!(bar_visible("{\"barVisible\":true}"));
     assert!(!bar_visible("{\"barVisible\": false}"));
     assert_eq!(parse_border("gradient data: ee818cf8 0deg\nset: true"), Some("rgba(818cf8ee)".into()));
     assert_eq!(parse_border("invalid"), None);
+    assert_eq!(parse_gap("css gap data: 3 3 3 3\nset: true"), Some("3 3 3 3".into()));
+    assert_eq!(parse_gap("css gap data: 6\nset: true"), Some("6".into()));
+    assert_eq!(parse_int("int: 1\nset: true"), Some(1));
+    assert_eq!(parse_bool("bool: true\nset: true"), Some(true));
+    assert_eq!(parse_bool("bool: false\nset: true"), Some(false));
 }

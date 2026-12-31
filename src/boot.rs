@@ -143,7 +143,7 @@ pub fn run(out:&mut io::Stdout,c:&mut Canvas,subject:Option<&str>,record:bool,st
     loop {
         let ms=start.elapsed().as_millis() as u64;
         if stop.load(Ordering::Relaxed) || (subject.is_none() && ms>=END) {return Ok(())}
-        if subject.is_none() && !expanded && ms>=760 {
+        if subject.is_none() && !expanded && ms>=900 {
             expand();
             expanded=true;
         }

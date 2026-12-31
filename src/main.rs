@@ -144,6 +144,8 @@ impl TerminalGuard {
         let mut stdout = io::stdout();
         execute!(stdout, EnterAlternateScreen, Hide,
                 crossterm::terminal::DisableLineWrap)?;
+        // Sync default terminal background (e.g. Kitty padding strip) to deep canvas color.
+        let _ = stdout.write_all(b"\x1b]11;#060810\x07");
         let _ = stdout.flush();
         Ok(guard)
     }
@@ -152,7 +154,7 @@ impl TerminalGuard {
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let mut stdout = io::stdout();
-        let _ = stdout.write_all(b"\x1b[?2026l\x1b[0m");
+        let _ = stdout.write_all(b"\x1b]111\x07\x1b[?2026l\x1b[0m");
         let _ = stdout.flush();
         let _ =
             execute!(stdout, Show, crossterm::terminal::EnableLineWrap,
@@ -278,6 +280,7 @@ fn main() -> io::Result<()> {
     }
 
     if cli.recover {
+        desktop::Desktop::recover();
         let _guard = TerminalGuard;
         let _ = std::process::Command::new("stty").arg("sane").status();
         return Ok(())

@@ -205,7 +205,7 @@ impl SceneEngine {
         };
         match cue.scene {
             SceneId::BootPowerOn => {
-                draw_tron_grid(canvas, t, Rgb::CYAN.scale(0.30));
+                draw_tron_grid(canvas, t, Rgb::CYAN.scale(if ms < 5_160 { 0.14 } else { 0.24 }));
                 if ms < 1_330 {
                     draw_power_switch(canvas, pane_w, t, frac(0, 1_330));
                 } else if ms < 3_580 {
@@ -226,17 +226,17 @@ impl SceneEngine {
                     draw_wireframe_globe(canvas, pane_w, t, 1.0, frac(12_470, 14_780));
                 }
                 // Brief single-pass Chrome Dino sprint along bottom floor (plays once & exits!)
-                if ms >= 1_500 && ms < 3_500 {
-                    draw_dino_once(canvas, canvas.rows.saturating_sub(4) as isize, frac(1_500, 3_500));
+                if ms >= 1_900 && ms < 3_450 {
+                    draw_dino_once(canvas, canvas.rows.saturating_sub(4) as isize, frac(1_900, 3_450));
                 }
-                draw_magic_sparkles(canvas, t, 12, Rgb::CYAN, Rgb::MATRIX_GREEN);
+                draw_magic_sparkles(canvas, t, 6, Rgb::CYAN, Rgb::MATRIX_GREEN);
             }
 
             SceneId::WorldExecuteDrop => {
                 // UNMISTAKABLE, TRANSPARENT NEON `world.execute(me);` jumping dynamically around open stage!
-                self.rain.render(canvas, Rgb::WHITE.scale(0.50), Rgb::MATRIX_GREEN.scale(0.42), 3, frame);
-                draw_3d_torus(canvas, t * 0.85, Rgb::CYAN.scale(0.42), Rgb::CRIMSON.scale(0.42));
-                draw_magic_sparkles(canvas, t, 26, Rgb::CYAN, Rgb::GOLD);
+                self.rain.render(canvas, Rgb::WHITE.scale(0.45), Rgb::MATRIX_GREEN.scale(0.36), 3, frame);
+                draw_3d_torus(canvas, t * 0.85, Rgb::CYAN.scale(0.38), Rgb::CRIMSON.scale(0.38));
+                draw_magic_sparkles(canvas, t, 14, Rgb::CYAN, Rgb::GOLD);
                 if ms >= 19_000 && canvas.cols >= 60 {
                     draw_hal_eye(
                         canvas,
@@ -461,15 +461,42 @@ impl SceneEngine {
                 } else if ms < 187_970 {
                     // "I know the algebraic expression of lo-o-ove"
                     draw_algebraic_heart(canvas, t, beat_pulse, Rgb::CRIMSON, Rgb::CYAN);
+                    // Expanding harmonic heart echoes & polar coordinate reticle
+                    let hcx = canvas.px_w as f32 * 0.5;
+                    let hcy = canvas.px_h as f32 * 0.48;
+                    let hr = (canvas.px_h as f32 * 0.34).min(canvas.px_w as f32 * 0.28);
+                    for ring in 0..3 {
+                        let ph = (t * 0.8 + ring as f32 * 0.33).fract();
+                        canvas.draw_circle(hcx, hcy, hr * (0.45 + ph * 0.9), Rgb::CYAN.scale((1.0 - ph) * 0.45));
+                    }
+                    canvas.draw_line(hcx - hr * 1.1, hcy, hcx + hr * 1.1, hcy, Rgb::VIOLET.scale(0.28));
+                    canvas.draw_line(hcx, hcy - hr * 0.9, hcx, hcy + hr * 0.9, Rgb::VIOLET.scale(0.28));
                     draw_magic_sparkles(canvas, t, 20, Rgb::CRIMSON, Rgb::CYAN);
                     canvas.draw_text_centered(info_y, "(x²+y²-1)³ = x²y³", Rgb::GOLD, Some(Rgb::new(4, 2, 8)), true);
                 } else if ms < 193_460 {
                     // "Though you are free / I am trapped / Trapped in lo-o-ove"
                     draw_free_vs_trapped(canvas, pane_w, t, frac(187_970, 193_460), ms >= 189_260);
                 } else if ms < 205_560 {
-                    // Cinematic pre-end shutdown: cracked heart embers + decelerating ECG -> flatline + systemd teardown!
+                    // Cinematic pre-end shutdown: cracked heart embers + decelerating ECG -> flatline + memory horizon + systemd teardown!
                     let p = frac(193_460, 205_560);
+                    // Subtle receding horizon line kept cleanly above the bottom margin actor slots.
+                    let hz_y = canvas.px_h as f32 * 0.62;
+                    let hx0 = (pane_w as f32 * 2.0 + 4.0).min(canvas.px_w as f32 * 0.45);
+                    canvas.draw_line(hx0, hz_y, canvas.px_w as f32 - 4.0, hz_y, Rgb::VIOLET.scale(0.28 * (1.0 - p * 0.5)));
                     draw_cracked_heart(canvas, pane_w, t, p, true);
+                    // Linked constellation fragments fading across the upper-right sky
+                    let mut last_star: Option<(f32, f32)> = None;
+                    for i in 0..10 {
+                        let fi = i as f32;
+                        let sx = (pane_w as f32 * 2.0 + 14.0) + ((i * 37) % 100) as f32 / 100.0 * (canvas.px_w as f32 - pane_w as f32 * 2.0 - 24.0).max(16.0);
+                        let sy = 12.0 + ((i * 23 + 7) % 44) as f32 / 100.0 * canvas.px_h as f32 + (t * 0.8 + fi).sin() * 3.0;
+                        let fade = (1.0 - p * 0.65).max(0.18);
+                        if let Some((lx, ly)) = last_star {
+                            canvas.draw_line(lx, ly, sx, sy, Rgb::CYAN.scale(0.28 * fade));
+                        }
+                        canvas.plot_glow(sx, sy, Rgb::GOLD.lerp(Rgb::CYAN, fi / 10.0).scale(fade));
+                        last_star = Some((sx, sy));
+                    }
 
                     // Rising glowing embers drifting away from heart
                     for i in 0..24 {

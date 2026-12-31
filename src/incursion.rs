@@ -77,6 +77,6 @@ pub fn draw(c: &mut Canvas, o: V, w: f32, r: f32, ms: u64, reduced: bool) {
             c.draw_circle(contact,o.1,r*(0.22+1.2*p),
                 blue.lerp(purple,p).scale((1.-p)*(1.-release)));
         }
-        if !reduced && (t*130./60.).fract() < 0.12 { c.shake((ms/230)%2==0); }
+        let _ = reduced;
     }
 }
