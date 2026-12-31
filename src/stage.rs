@@ -65,6 +65,10 @@ fn execution(c: &mut Canvas, surface: &mut Canvas, ms: u64, pane: usize) {
                 _ => 17,
             };
         let word = crate::typography::EXECUTIONS[variant].0;
+        let label = match variant {
+            1 => "SHOKEI", 3 => "CHEOHYEONG", 4 => "CHUJUE", 5 => "I'DAM",
+            _ => word,
+        };
         let y = (c.rows / 2).saturating_sub(4).max(8);
         // Native glyph silhouettes can be wider than their UTF-8 labels.
         // Give them a local coordinate system and clip before compositing.
@@ -73,11 +77,11 @@ fn execution(c: &mut Canvas, surface: &mut Canvas, ms: u64, pane: usize) {
         if width >= 60 {
             draw_exec_multilang_art_at(surface, None, 2, variant, ms);
         } else {
-            let expanded = word.chars().map(|ch|format!(" {ch} ")).collect::<String>();
+            let expanded = label.chars().map(|ch|format!(" {ch} ")).collect::<String>();
             surface.draw_text_centered(4, &expanded, Rgb::CYAN, Some(Rgb::BLACK), true);
         }
         if ms - CUES[idx].start_ms > 80 {
-            surface.draw_text_centered(9, word, Rgb::WHITE, Some(Rgb::BLACK), true);
+            surface.draw_text_centered(9, label, Rgb::WHITE, Some(Rgb::BLACK), true);
         }
         c.blit(surface, left, y);
     }
@@ -240,6 +244,17 @@ impl Show {
                         };
                     sub.border(c,
                         Rgb::CRIMSON.lerp(Rgb::VIOLET, j as f32 / 4.));
+                    if j+1 == levels {
+                        // Last generation consumes its remaining address space.
+                        let mut state = (ms / 90) as u32 ^ self.shell.vm.state[5] as u32;
+                        for y in 2..sub.h-1 {
+                            for x in 1..sub.w-1 {
+                                state = state.rotate_left(5) ^ state.wrapping_mul(37);
+                                let ch = b" .:x#"[state as usize % 5] as char;
+                                c.put_char(sub.x+x,sub.y+y,ch,Rgb::CRIMSON.scale(0.7),Some(Rgb::BLACK),false);
+                            }
+                        }
+                    }
                     let line =
                         format!("pid {} / depth {}",28+j,1usize<<((ms/170+j as
                             u64)%12));
@@ -276,6 +291,18 @@ impl Show {
             return
         }
         if (88340..103030).contains(&ms) { return }
+        if (22000..29280).contains(&ms) || (117950..121800).contains(&ms) {
+            r.border(c, Rgb::CYAN);
+            self.inset.resize(r.w-2, r.h-2);
+            self.inset.clear(Rgb::BLACK);
+            if ms<29280 {
+                crate::popups::boulevard(&mut self.inset, ms);
+            } else {
+                crate::popups::pass(&mut self.inset, ms);
+            }
+            c.blit(&self.inset, r.x+1, r.y+1);
+            return
+        }
         if let Some((kind, age, duration, seed)) = crate::popups::inset(ms) {
             if r.h < 10 || ms >= 193460 ||
                     matches!(kind,"exec"|"rmrf"|"count") {

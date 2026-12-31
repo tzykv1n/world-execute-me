@@ -262,19 +262,43 @@ impl SceneEngine {
                     2 => "EXECUTE(ME)",
                     _ => "RUNNING",
                 };
-                let cx = stage_x_slot(canvas.cols, pane_w, phase);
+                let free = canvas.cols.saturating_sub(pane_w + 4);
+                let half = big_word.len() * 3;
+                let cx = if half*2 <= free {
+                    stage_x_slot(canvas.cols, pane_w, phase).clamp(
+                        (pane_w + 2 + half) as isize, (canvas.cols - 2 - half) as isize)
+                } else { ((pane_w + canvas.cols)/2) as isize };
                 let cy = match phase {
                     0 => ((canvas.rows as f32 * 0.38) as isize).max(min_banner_y),
                     1 => ((canvas.rows as f32 * 0.50) as isize).max(min_banner_y),
                     2 => ((canvas.rows as f32 * 0.42) as isize).max(min_banner_y),
                     _ => ((canvas.rows as f32 * 0.56) as isize).max(min_banner_y),
                 };
+                let cy = cy.min(canvas.rows as isize - 11);
                 let reveal_frac = ((ms.saturating_sub(14_780)) as f32 / 1_450.0).clamp(0.0, 1.0);
                 let full_sig = "world.execute(me);";
                 let typed = (reveal_frac * full_sig.len() as f32).ceil() as usize;
                 let cur_sig = &full_sig[..typed.min(full_sig.len())];
                 let style = if beat_pulse > 0.65 { BannerStyle::HalfBlock3D } else { BannerStyle::BlockNeon };
-                draw_styled_banner_at(canvas, cx, cy - 1, big_word, style, Rgb::CYAN.lerp(Rgb::WHITE, beat_pulse * 0.5), Rgb::CRIMSON, if beat_pulse > 0.78 { 1 } else { 0 });
+                if half*2 <= free {
+                    draw_styled_banner_at(canvas,cx,cy-1,big_word,style,
+                        Rgb::CYAN.lerp(Rgb::WHITE,beat_pulse*0.5),Rgb::CRIMSON,
+                        if beat_pulse>0.78 {1} else {0});
+                } else {
+                    // Keep the same glyphs in 2×4 dot space on a narrow stage.
+                    let x0 = cx * 2 - half as isize;
+                    for (j,ch) in big_word.chars().enumerate() {
+                        for (y,line) in crate::typography::glyph_5x5(ch).iter().enumerate() {
+                            for (x,bit) in line.chars().enumerate() {
+                                if bit=='█' {
+                                    canvas.fill_rect((x0+(j*6+x) as isize) as f32,
+                                        (cy*4+y as isize*3) as f32,1.,3.,
+                                        Rgb::CYAN.lerp(Rgb::CRIMSON,y as f32/5.));
+                                }
+                            }
+                        }
+                    }
+                }
                 let cursor = if (ms / 240) % 2 == 0 { "█" } else { " " };
                 let sig_line = format!("> {}{}", cur_sig, cursor);
                 canvas.draw_text((cx - sig_line.len() as isize / 2).max(pane_w as isize + 2), cy + 5, &sig_line, Rgb::GOLD, None, true);

@@ -1,4 +1,5 @@
-use std::io::Write;use std::path::{Path, PathBuf};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -12,9 +13,9 @@ pub struct ScreenRecorder {
 }
 
 fn cmd_exists(bin: &str) -> bool {
-    Command::new("sh").args(["-c",
-                            &format!("command -v {} >/dev/null 2>&1",
-                                    bin)]).status().map(|s| s.success()).unwrap_or(false)
+    std::env::var_os("PATH").is_some_and(|path| {
+        std::env::split_paths(&path).any(|dir|dir.join(bin).is_file())
+    })
 }
 
 pub fn default_record_path() -> PathBuf {

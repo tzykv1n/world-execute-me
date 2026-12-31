@@ -50,7 +50,7 @@ use crate::shell_fs::ShellSandbox;
 
 #[derive(Parser, Debug)]
 #[command(name = "world.execute(me)", version, about =
-"world.execute(me); — Free-shell ASCII/Braille Navier-Stokes fluid physics, live filesystem lyrics, and hyper-referenced terminal experience")]
+"world.execute(me); — An ASCII and Braille universe uninstalls itself")]
 struct Cli {
     /// Optional local audio file (MP3, FLAC, OGG, WAV) to sync with visuals
     #[arg(short, long, value_name = "FILE")]
@@ -100,14 +100,18 @@ struct Cli {
     #[arg(long, value_name = "FILE")]
     record_out: Option<PathBuf>,
 
+    /// Suppress tearing, shake and the final spiral
     #[arg(long)]
     reduced_motion: bool,
     #[arg(long,default_value="auto",value_parser=["auto","low","high"])]
     quality: String,
+    /// Start at an absolute song timestamp in milliseconds
     #[arg(long)]
     seek_ms: Option<u64>,
+    /// Capture headless ANSI frames in a new directory
     #[arg(long)]
     replay: Option<PathBuf>,
+    /// Restore terminal defaults after an uncatchable interruption
     #[arg(long)]
     recover: bool,
     #[arg(long,hide=true)]

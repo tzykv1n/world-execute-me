@@ -29,7 +29,7 @@ struct PopupCue {
 /// Inset timeline. The latest active cue owns the slot.
 const POPUP_CUES: &[PopupCue] = &[
     // Boot & initialization (outer right edge + bottom-left only!)
-    PopupCue { open_ms: 1_200, close_ms: 6_500, kind: "dmesg", seed: 1 },
+    PopupCue { open_ms: 1_200, close_ms: 6_500, kind: "emwave", seed: 1 },
     PopupCue { open_ms: 5_050, close_ms: 12_800, kind: "magi", seed: 2 },
     PopupCue { open_ms: 9_650, close_ms: 14_400, kind: "htop", seed: 3 },
     // world.execute(me); drop!
@@ -425,4 +425,70 @@ pub fn paint(mut canvas:&mut Canvas,kind:&str,elapsed_ms:u64,duration_ms:u64,see
                 }
             }
 
+}
+
+// Three processes hand the same virtual camera to one another. The horizon
+// is shared by the lane projection, skyline and phase-shifted setting sun.
+pub fn boulevard(c: &mut Canvas, ms: u64) {
+    let t = ms.saturating_sub(22000) as f32 / 1000.;
+    let driver = (t / 2.35) as usize % 3;
+    let w = c.px_w as f32;
+    let h = c.px_h as f32;
+    let horizon = h * 0.56;
+    let bend = (t * 1.3).sin() * w * 0.22;
+    let x0 = w * 0.5 + bend;
+    let pink = Rgb::new(255, 48, 141);
+    for y in 0..c.rows {
+        for x in 0..c.cols {
+            let sky = (y as f32 / c.rows as f32 * 1.8).min(1.);
+            c.set_bg(x, y, if y*4 < horizon as usize {
+                Rgb::new(28, 5, 66).lerp(pink.scale(0.55), sky)
+            } else { Rgb::new(8, 7, 24) });
+        }
+    }
+    for j in -8i32..=8 {
+        if j > 0 && j%3 == 0 { continue }
+        let r = ((64-j*j) as f32).sqrt();
+        let y = horizon-7.+j as f32;
+        c.draw_line(x0-r,y,x0+r,y,Rgb::GOLD);
+    }
+    for lane in -3..=3 {
+        let x = w * 0.5 + lane as f32 * w * 0.24;
+        c.draw_line(x0,horizon,x,h,Rgb::CYAN);
+    }
+    for i in 0..8 {
+        let z = ((i as f32+t*5.)/8.).fract().powi(2);
+        let y = horizon + z*(h-horizon);
+        c.draw_line(0.,y,w,y,pink.scale(z));
+    }
+    for i in 0..3 {
+        let x = ((i as f32+1.)*w/4.) as usize/2;
+        c.put_char(x,c.rows-2,(b'A'+i) as char,if driver==i as usize{Rgb::GOLD}else{Rgb::CYAN},None,true);
+    }
+    c.draw_text(1,0,&format!("1986 / PID {}  {}",[4,8,15][driver],"*".repeat(1+(t*0.7)as usize)),Rgb::WHITE,None,true);
+}
+
+// A decoy leads the pursuers around the ridge while the convoy reaches
+// the undefended resource. No collision or attrition is needed.
+pub fn pass(c: &mut Canvas, ms: u64) {
+    use crate::timeline::ramp;
+    let w = c.px_w as f32;
+    let h = c.px_h as f32;
+    let route = |u:f32, side:f32| {
+        let x = u.clamp(0.,1.);
+        (w*(0.08+0.84*x),h*(0.5+side*0.36*(x*std::f32::consts::PI).sin()))
+    };
+    for i in 0..6 {c.draw_circle(w*0.5,h*0.5,h*(0.11+0.027*i as f32),Rgb::VIOLET.scale(0.5))}
+    let bait = ramp(ms,117950,120900);
+    let convoy = ramp(ms,119200,121800);
+    let (x,y)=route(bait,-1.);
+    c.plot_glow(x,y,Rgb::GOLD);
+    for j in 0..7 {
+        let delay=j as f32*0.028;
+        let (x,y)=route((bait*0.75-delay).max(0.04),-1.);
+        c.plot_glow(x,y,Rgb::CRIMSON);
+        let (x,y)=route(convoy-delay,1.);
+        c.plot_glow(x,y,Rgb::CYAN);
+    }
+    c.draw_circle(w*0.92,h*0.5,4.,if convoy>0.94{Rgb::CYAN}else{Rgb::GOLD});
 }
