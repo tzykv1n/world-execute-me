@@ -161,7 +161,7 @@ struct Pursuit {
 fn pursuit(cols: usize, ms: u64) -> Pursuit {
     let turn = cols as f32 - 16.;
     let approach = (ms.saturating_sub(59_200) as f32 / 2200.).min(1.);
-    let x = -9. + (turn + 9.) * approach;
+    let x = -9. + (turn + 9.) * approach * (1. + 0.52 * (1. - approach));
     let retreat = |delay| {
         let t = ms.saturating_sub(BITE + delay) as f32 / 2010.;
         (x - (turn + 11.) * t * (0.72 + 0.28 * t)).round() as isize
