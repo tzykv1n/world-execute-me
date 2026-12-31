@@ -219,3 +219,13 @@ fn removal_precedes_purge() {
         assert!(!shell.vm.config[i]);
     }
 }
+
+#[test]
+fn rossler_reaches_the_fold_in_an_inset() {
+    let mut c = Canvas::new(44,14);
+    for t in [0.,10.,35.,44.,165.] {
+        c.clear(Rgb::BLACK);
+        crate::math_art::draw_rossler_attractor(&mut c,t,Rgb::GOLD,Rgb::CYAN);
+        assert!((0..44*14).filter(|&i| !c.vacant(i)).count()>45);
+    }
+}

@@ -1546,39 +1546,34 @@ pub fn draw_edge_spectrum(canvas: &mut Canvas, ms: u64, energy: f32, col_a: Rgb,
 /// Rössler 3D Strange Attractor (vortex ribbon spiralling into chaos)
 pub fn draw_rossler_attractor(canvas: &mut Canvas, t: f32, col_a: Rgb, col_b: Rgb) {
     let cx = canvas.px_w as f32 * 0.5;
-    let cy = canvas.px_h as f32 * 0.56;
-    let scale = (canvas.px_h as f32 / 34.0).min(canvas.px_w as f32 / 46.0);
-    let (a, b, c) = (0.2f32, 0.2f32, 5.7f32);
-    let (mut x, mut y, mut z) = (0.1f32, 0.0f32, 0.0f32);
-    let dt = 0.03f32;
-    let (cr, sr) = ((t * 0.5).cos(), (t * 0.5).sin());
-    let mut prev: Option<(f32, f32)> = None;
-    let steps = 820usize;
-    for i in 0..steps {
-        let dx = -y - z;
-        let dy = x + a * y;
-        let dz = b + z * (x - c);
-        x += dx * dt;
-        y += dy * dt;
-        z += dz * dt;
-        if x.abs() > 30.0 || y.abs() > 30.0 || z.abs() > 40.0 {
-            x = 0.1;
-            y = 0.0;
-            z = 0.0;
-            prev = None;
-            continue;
-        }
-        if i > 40 {
-            let rx = x * cr - y * sr;
-            let ry = x * sr + y * cr;
-            let sx = cx + rx * scale * 1.15;
-            let sy = cy - (z * 0.65 - ry * 0.35 - 2.0) * scale;
-            if let Some((lx, ly)) = prev {
-                let col = col_a.lerp(col_b, i as f32 / steps as f32);
-                canvas.draw_line(lx, ly, sx, sy, col);
-            }
-            prev = Some((sx, sy));
-        }
+    // Integrate through the initial spiral once. The old 820-step trace
+    // ended before the first fold and shrank to a dot in the inset.
+    use crate::geometry::V;
+    static TRACK: std::sync::OnceLock<Vec<V>> = std::sync::OnceLock::new();
+    let track = TRACK.get_or_init(|| {
+        let field = |V(x,y,z): V| V(-y-z, x+0.2*y, 0.2+z*(x-5.7));
+        let mut p = V(0.1,0.,0.);
+        let dt = 0.03;
+        (0..7200).map(|_| {
+            let a = field(p);
+            let b = field(p+a*(dt*0.5));
+            let c = field(p+b*(dt*0.5));
+            let d = field(p+c*dt);
+            p = p + (a+b*2.+c*2.+d)*(dt/6.);
+            p
+        }).skip(2400).collect()
+    });
+    let cy = canvas.px_h as f32 * 0.64;
+    let scale = (canvas.px_h as f32 / 26.).min(canvas.px_w as f32 / 29.);
+    let (sr,cr) = (t*0.5).sin_cos();
+    let start = (1050. + 1040.*(t*0.47).sin()) as usize;
+    for (i,&V(x,y,z)) in track[start..start+2600].iter().enumerate() {
+        let sx = cx + (x*cr-y*sr)*scale;
+        let sy = cy - (z*0.54-(x*sr+y*cr)*0.58)*scale;
+        let u = i as f32/2600.;
+        let ink = col_a.lerp(col_b,u).scale(0.45+u*0.55);
+        if i==2599 { canvas.plot_glow(sx,sy,col_a) }
+        else { canvas.plot_px(sx as i32,sy as i32,ink) }
     }
 }
 
