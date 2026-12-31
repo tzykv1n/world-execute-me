@@ -10,11 +10,11 @@ use crate::math_art::{
 use crate::sprites::{
     draw_amiga_boing, draw_among_us, draw_bad_apple_apple, draw_bongo_cat, draw_hal_eye,
     draw_hornet_moving, draw_matrix_skull, draw_maxwell_spin, draw_nixie_tube, draw_nyan_rainbow,
-    draw_pacman_chase, draw_red_blue_pill, draw_soul_heart,
+    draw_red_blue_pill, draw_soul_heart,
     draw_tetris_mini, DoomFire,
 };
 
-use crate::typography::{draw_exec_multilang_art, draw_styled_banner, BannerStyle};
+use crate::typography::draw_exec_multilang_art;
 
 
 
@@ -89,10 +89,6 @@ const POPUP_CUES: &[PopupCue] = &[
     PopupCue { open_ms: 155_080, close_ms: 157_020, kind: "exec", seed: 7 },
     PopupCue { open_ms: 156_060, close_ms: 158_000, kind: "skull", seed: 55 },
     PopupCue { open_ms: 157_000, close_ms: 158_700, kind: "exec", seed: 8 },
-    // 6-beat Ein / Dos / Trois / Ne / Fem / Liu: clean low bottom strip only (ZERO overlap on 2x3 grid!)
-    PopupCue { open_ms: 158_690, close_ms: 162_230, kind: "count", seed: 1 },
-    PopupCue { open_ms: 159_560, close_ms: 162_230, kind: "count", seed: 3 },
-    PopupCue { open_ms: 160_810, close_ms: 162_230, kind: "count", seed: 6 },
     // Poweroff countdown on outer edge
     PopupCue { open_ms: 173_200, close_ms: 176_800, kind: "poweroff", seed: 63 },
     // Algebraic Love serene outer frame
@@ -358,12 +354,6 @@ pub fn paint(mut canvas:&mut Canvas,kind:&str,elapsed_ms:u64,duration_ms:u64,see
                     canvas.clear(if flash { Rgb::new(40, 2, 12) } else { Rgb::new(8, 2, 5) });
                     draw_exec_multilang_art(&mut canvas, (rows / 2) as isize - 1, (seed as usize) * 3 + (elapsed_ms / 480) as usize, elapsed_ms);
                 }
-                "count" => {
-                    let labels = ["1", "2", "3", "4", "5", "6"];
-                    let lbl = labels[(seed.saturating_sub(1) as usize) % 6];
-                    canvas.clear(Rgb::new(36, 4, 14));
-                    draw_styled_banner(&mut canvas, (rows / 2) as isize - 2, lbl, BannerStyle::from_idx(seed as usize * 2), Rgb::WHITE, Rgb::CRIMSON, 1);
-                }
                 "heart" => {
                     canvas.clear(Rgb::new(10, 3, 14));
                     let beat = (1.0 - (t * (130.0 / 60.0)).fract() * 2.4).max(0.0);
@@ -385,10 +375,6 @@ pub fn paint(mut canvas:&mut Canvas,kind:&str,elapsed_ms:u64,duration_ms:u64,see
                 "trefoil" => {
                     canvas.clear(Rgb::new(5, 5, 16));
                     draw_trefoil_knot(&mut canvas, t * 1.2, 2.0, 3.0, Rgb::GOLD, Rgb::CYAN);
-                }
-                "pacman" => {
-                    canvas.clear(Rgb::new(4, 5, 14));
-                    draw_pacman_chase(&mut canvas, (rows as isize - 4) / 2, t * 1.2);
                 }
                 "poincare" => {
                     canvas.clear(Rgb::new(4, 7, 16));

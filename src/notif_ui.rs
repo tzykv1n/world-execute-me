@@ -60,7 +60,6 @@ const PILLS: &[PillCue] = &[
     PillCue { start_ms: 147_520, dur_ms: 2_800, level: Level::Crit, badge: "KILL", title: "rm -fr /locale/fr", body: "EXÉCUTION // 0xDEAD" },
     PillCue { start_ms: 151_200, dur_ms: 2_400, level: Level::Crit, badge: "NERV", title: "Pattern Blue: Confirmed", body: "0x4641524557454C4C" },
     PillCue { start_ms: 155_000, dur_ms: 2_400, level: Level::Crit, badge: "WHO", title: "BAD WOLF // 0x02D7", body: "kill -9 1" },
-    PillCue { start_ms: 158_790, dur_ms: 3_000, level: Level::Warn, badge: "MILI", title: "1 · 2 · 3 · 4 · 5 · 6", body: "EIN DOS TROIS NE FEM LIU" },
     PillCue { start_ms: 169_700, dur_ms: 2_700, level: Level::Info, badge: "GIT", title: "checkout HEAD you.chr", body: "detached HEAD" },
     PillCue { start_ms: 173_400, dur_ms: 2_600, level: Level::Warn, badge: "LAIN", title: "Present day. Present time.", body: "E_IN_LOOP" },
     PillCue { start_ms: 177_200, dur_ms: 2_900, level: Level::Lore, badge: "BEBOP", title: "See You Space Cowboy...", body: "e^{iπ} + 1 = 0" },

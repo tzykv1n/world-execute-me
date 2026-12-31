@@ -716,7 +716,7 @@ pub const REFERENCES: &[Reference] = &[
         category: RefCategory::Games,
         title: "Pac-Man & Ghosts",
         origin: "Namco (1980)",
-        detail: "Animated half-block chomp chase across the chorus margin.",
+        detail: "Cherry contact reverses the pursuit into a blue escape aperture.",
     },
     Reference {
         id: "TETRIS_MINI",

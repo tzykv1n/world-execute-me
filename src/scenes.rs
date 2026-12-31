@@ -22,7 +22,7 @@ use crate::song_visuals::{
 use crate::sprites::{
     draw_aperture_iris, draw_bad_apple_apple, draw_dino_once,  draw_hal_eye,
     draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
-    draw_pacman_cars_once, draw_red_blue_pill,  draw_twitch_chat,
+    draw_red_blue_pill,  draw_twitch_chat,
     draw_youtube_bar, DoomFire,
 };
 use crate::typography::{
@@ -355,10 +355,6 @@ impl SceneEngine {
                     // "Though we are trapped in this strange, strange simulation"
                     draw_red_room_floor(canvas, t);
                     draw_simulation_cage(canvas, pane_w, t, frac(70_020, 73_530));
-                }
-                // Snappy single-pass Pac-Man chased by ghost-CARS -> pellet -> blue cars flee -> CHERRY +100!
-                if !bad_apple_now && ms >= 59_200 && ms < 63_600 {
-                    draw_pacman_cars_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(59_200, 63_600));
                 }
                 // Live scrolling Twitch chat cameo on the far right rail!
                 if !bad_apple_now && ms >= 60_000 && ms < 65_900 && canvas.cols >= 100 && canvas.rows >= 24 {

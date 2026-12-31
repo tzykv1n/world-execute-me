@@ -8,7 +8,6 @@ pub enum BannerStyle {
     PlasmaBraille,
     HatchMatrix,
     HalfBlock3D,
-    AsciiClassic,
     CircuitBoard,
     WaveSine,
     GlitchSlice,
@@ -24,35 +23,6 @@ pub enum BannerStyle {
     BrickWall,
     MosaicBlock,
     LaserScan,
-}
-
-impl BannerStyle {
-    pub fn from_idx(i: usize) -> Self {
-        match i % 22 {
-            0 => BannerStyle::BlockNeon,
-            1 => BannerStyle::CyberSlant,
-            2 => BannerStyle::HollowBevel,
-            3 => BannerStyle::PlasmaBraille,
-            4 => BannerStyle::HatchMatrix,
-            5 => BannerStyle::HalfBlock3D,
-            6 => BannerStyle::AsciiClassic,
-            7 => BannerStyle::CircuitBoard,
-            8 => BannerStyle::WaveSine,
-            9 => BannerStyle::GlitchSlice,
-            10 => BannerStyle::DotMatrix,
-            11 => BannerStyle::DoubleStroke,
-            12 => BannerStyle::DiagonalHatch,
-            13 => BannerStyle::ShadeGradient,
-            14 => BannerStyle::SparkleStars,
-            15 => BannerStyle::BinaryFill,
-            16 => BannerStyle::NeonOutline,
-            17 => BannerStyle::PlasmaWave,
-            18 => BannerStyle::CrossHatch,
-            19 => BannerStyle::BrickWall,
-            20 => BannerStyle::MosaicBlock,
-            _ => BannerStyle::LaserScan,
-        }
-    }
 }
 
 pub fn glyph_5x5(ch: char) -> [&'static str; 5] {
@@ -415,7 +385,6 @@ pub fn draw_styled_banner(
                             }
                             let row_col = fg.lerp(shadow, ry as f32 / 6.0);
                             let glyph_ch = match style {
-                                BannerStyle::AsciiClassic => '#',
                                 BannerStyle::HatchMatrix => if ry % 2 == 0 { '█' } else { '▓' },
                                 BannerStyle::CircuitBoard => '╋',
                                 BannerStyle::DotMatrix => '●',
@@ -568,7 +537,6 @@ pub fn draw_styled_banner(
 
     let total_w = chars.len() as isize * stride - 1;
     let start_x = (canvas.cols as isize - total_w) / 2;
-    let ascii_ramp = ['#', '@', '%', '*', '+', '=', ':', 'X'];
     let shade_ramp = ['█', '▓', '▒', '░', '▒'];
 
     for (ci, ch) in chars.iter().enumerate() {
@@ -624,7 +592,6 @@ pub fn draw_styled_banner(
                             2 => '┼',
                             _ => '░',
                         },
-                        BannerStyle::AsciiClassic => ascii_ramp[(ci * 3 + rx + ry) % ascii_ramp.len()],
                         BannerStyle::CircuitBoard => match (rx + ry) % 5 {
                             0 => '╋',
                             1 => '━',

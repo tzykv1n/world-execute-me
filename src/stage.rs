@@ -16,8 +16,9 @@ impl Rect {
     pub fn inset(cols: usize, rows: usize, ms: u64) -> Option<Self> {
         let w = ShellSandbox::pane_width(cols, ms);
         let y = ShellSandbox::pane_height(rows) + 2;
-        if w < 32 || rows < y + 12 { return None }
-        Some(Self { x: 2, y, w: w - 2, h: (rows - y - 4).min(16) })
+        let margin = if (59200..63600).contains(&ms) { 8 } else { 4 };
+        if w < 32 || rows < y + margin + 8 { return None }
+        Some(Self { x: 2, y, w: w - 2, h: (rows - y - margin).min(16) })
     }
     fn border(self, c: &mut Canvas, col: Rgb) {
         for j in 0..self.h {
@@ -227,6 +228,7 @@ impl Show {
                 !(88340..103030).contains(&ms) {
             crate::notif_ui::render_custom_notification(c, ms)
         }
+        if (59200..63600).contains(&ms) { crate::sprites::draw_pursuit(c, ms) }
         crate::render_bottom_glitch_bar(c, ms, cue, f);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
@@ -305,7 +307,7 @@ impl Show {
         }
         if let Some((kind, age, duration, seed)) = crate::popups::inset(ms) {
             if r.h < 10 || ms >= 193460 ||
-                    matches!(kind,"exec"|"rmrf"|"count") {
+                    matches!(kind,"exec"|"rmrf") {
                 return
             }
             r.border(c, Rgb::VIOLET);

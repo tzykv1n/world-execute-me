@@ -150,11 +150,31 @@ pub fn draw_youtube_bar(canvas: &mut Canvas, ox: isize, oy: isize, w: usize, ms:
     canvas.draw_text(ox + 3, oy + 1, &clipped[clipped.find(' ').map(|p| p + 1).unwrap_or(0)..], Rgb::WHITE, Some(bg), false);
 }
 
-/// PLAY-ONCE Pac-Man running from ghost-CARS -> eats power pellet -> chases frightened BLUE cars back!
-pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
-    if !(0.0..=1.0).contains(&prog) || canvas.cols < 36 || oy < 0 || (oy + 5) as usize >= canvas.rows {
-        return;
+const BITE: u64 = 61_400;
+struct Pursuit {
+    runner: isize,
+    convoy: isize,
+    cherry: bool,
+    blue: bool,
+    left: bool,
+}
+fn pursuit(cols: usize, ms: u64) -> Pursuit {
+    let turn = cols as f32 - 16.;
+    let approach = (ms.saturating_sub(59_200) as f32 / 2200.).min(1.);
+    let x = -9. + (turn + 9.) * approach;
+    let retreat = |delay| {
+        let t = ms.saturating_sub(BITE + delay) as f32 / 2010.;
+        (x - (turn + 11.) * t * (0.72 + 0.28 * t)).round() as isize
+    };
+    Pursuit {
+        runner: retreat(105), convoy: retreat(0) - 14,
+        cherry: (60_460..BITE).contains(&ms), blue: ms >= BITE, left: ms >= BITE + 105,
     }
+}
+
+pub fn draw_pursuit(canvas: &mut Canvas, ms: u64) {
+    let oy = canvas.rows as isize - 7;
+    let state = pursuit(canvas.cols, ms);
     const PAC_R: &[&str] = &[
         "..YYYYY..",
         ".YYYYYYY.",
@@ -205,70 +225,7 @@ pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
         ".KK.....KK.",
         "...........",
     ];
-    let mouth = ((prog * 22.0) as usize) % 2 == 0;
-    let right_x = canvas.cols as f32 - 14.0;
-    let pellet_x = (right_x - 3.0) as isize;
-
-    if prog < 0.44 {
-        // Phase 1: Pac-Man runs LEFT -> RIGHT fleeing two chasing ghost-cars!
-        let u = prog / 0.44;
-        let px = (-10.0 + u * (right_x + 10.0)) as isize;
-        // Pellets + giant flashing power pellet on right
-        for tx in (4..canvas.cols.saturating_sub(14)).step_by(5) {
-            if (tx as isize) > px + 8 && oy + 2 >= 0 {
-                canvas.put_char(tx, (oy + 2) as usize, '•', Rgb::GOLD, None, true);
-            }
-        }
-        let big_col = if ((prog * 18.0) as usize) % 2 == 0 { Rgb::WHITE } else { Rgb::GOLD };
-        canvas.draw_text(pellet_x, oy + 2, "◉", big_col, None, true);
-
-        draw_halfblock_sprite(canvas, px, oy, if mouth { PAC_R } else { PAC_SHUT }, |c| match c {
-            'Y' => Some(Rgb::GOLD),
-            _ => None,
-        });
-        draw_halfblock_sprite(canvas, px - 14, oy, CAR_R, |c| match c {
-            'C' => Some(Rgb::CRIMSON),
-            'W' => Some(Rgb::WHITE),
-            'Y' => Some(Rgb::GOLD),
-            'K' => Some(Rgb::new(35, 38, 48)),
-            _ => None,
-        });
-        draw_halfblock_sprite(canvas, px - 28, oy, CAR_R, |c| match c {
-            'C' => Some(Rgb::new(255, 130, 200)),
-            'W' => Some(Rgb::WHITE),
-            'Y' => Some(Rgb::GOLD),
-            'K' => Some(Rgb::new(35, 38, 48)),
-            _ => None,
-        });
-    } else if prog < 0.80 {
-        // Phase 2: Roles REVERSE! Both cars turn frightened flashing BLUE fleeing LEFT as Pac-Man chases!
-        let u = (prog - 0.44) / 0.36;
-        let cx = (right_x - u * (right_x + 36.0)) as isize;
-        let flash_white = ((prog * 24.0) as usize) % 2 == 0 && u > 0.65;
-        let blue_body = if flash_white { Rgb::WHITE } else { Rgb::new(40, 105, 255) };
-        let eye_col = if flash_white { Rgb::CRIMSON } else { Rgb::WHITE };
-
-        draw_halfblock_sprite(canvas, cx - 14, oy, CAR_L, |c| match c {
-            'C' => Some(blue_body),
-            'W' => Some(eye_col),
-            'Y' => Some(Rgb::CYAN),
-            'K' => Some(Rgb::new(20, 24, 42)),
-            _ => None,
-        });
-        draw_halfblock_sprite(canvas, cx, oy, CAR_L, |c| match c {
-            'C' => Some(blue_body),
-            'W' => Some(eye_col),
-            'Y' => Some(Rgb::CYAN),
-            'K' => Some(Rgb::new(20, 24, 42)),
-            _ => None,
-        });
-        draw_halfblock_sprite(canvas, cx + 15, oy, if mouth { PAC_L } else { PAC_SHUT }, |c| match c {
-            'Y' => Some(Rgb::GOLD),
-            _ => None,
-        });
-    } else {
-        // Phase 3: Iconic bright red pixel CHERRY pops in -> Pac-Man eats it -> `+100`!
-        const CHERRY: &[&str] = &[
+    const CHERRY: &[&str] = &[
             "....GGGG..",
             "...G...GG.",
             "..G.....G.",
@@ -278,22 +235,39 @@ pub fn draw_pacman_cars_once(canvas: &mut Canvas, oy: isize, prog: f32) {
             ".RRR...RRR",
             "..........",
         ];
-        let u = (prog - 0.80) / 0.20;
-        let cherry_x = (canvas.cols as f32 * 0.54) as isize;
-        let px = ((canvas.cols as f32 * 0.25) + u * (canvas.cols as f32 * 0.34)) as isize;
-        if u < 0.72 {
-            draw_halfblock_sprite(canvas, cherry_x, oy, CHERRY, |c| match c {
-                'G' => Some(Rgb::MATRIX_GREEN),
-                'R' => Some(Rgb::CRIMSON),
-                'W' => Some(Rgb::WHITE),
-                _ => None,
-            });
-            draw_halfblock_sprite(canvas, px, oy, if mouth { PAC_R } else { PAC_SHUT }, |c| match c {
-                'Y' => Some(Rgb::GOLD),
-                _ => None,
-            });
-        } else {
-            canvas.draw_text(cherry_x + 2, oy + 1, "+100", Rgb::CYAN, None, true);
+    let fruit = canvas.cols as isize - 11;
+    if state.cherry {
+        let bob = isize::from(ms < 60_600);
+        draw_halfblock_sprite(canvas, fruit, oy - bob, CHERRY, |c| match c {
+            'G' => Some(Rgb::MATRIX_GREEN),
+            'R' => Some(Rgb::CRIMSON),
+            'W' => Some(Rgb::WHITE),
+            _ => None,
+        });
+    }
+    if (BITE..BITE + 380).contains(&ms) {
+        canvas.draw_text(fruit + 4, oy + 1 - ((ms - BITE) / 190) as isize,
+            "+100", Rgb::CYAN, None, true);
+    }
+    for (i, color) in [Rgb::CRIMSON, Rgb::new(255,130,200)].into_iter().enumerate() {
+        let x = state.convoy - 14 * i as isize;
+        draw_halfblock_sprite(canvas, x, oy, if state.blue { CAR_L } else { CAR_R }, |c| match c {
+            'C' => Some(if state.blue { Rgb::new(40,105,255) } else { color }),
+            'W' => Some(Rgb::WHITE),
+            'Y' => Some(if state.blue { Rgb::CYAN } else { Rgb::GOLD }),
+            'K' => Some(Rgb::new(35,38,48)),
+            _ => None,
+        });
+    }
+    let sprite = if (BITE..BITE + 105).contains(&ms) { PAC_SHUT }
+        else if (BITE - 140..BITE).contains(&ms) { PAC_R }
+        else if ms / 105 % 2 == 0 { PAC_SHUT }
+        else if state.left { PAC_L } else { PAC_R };
+    draw_halfblock_sprite(canvas, state.runner, oy, sprite, |c| (c == 'Y').then_some(Rgb::GOLD));
+    if ms > 62_200 {
+        for j in 0..4 {
+            canvas.draw_text(0, oy+j, ["╭","│","│","╰"][j as usize],
+                Rgb::CYAN.lerp(Rgb::VIOLET, (ms%180) as f32/180.), None, true);
         }
     }
 }
@@ -914,70 +888,6 @@ pub fn draw_cascade_windows(
     }
 }
 
-/// Animated Pac-Man chomping pellets chased by Blinky & Pinky across a strip (pure pixel joy!)
-pub fn draw_pacman_chase(canvas: &mut Canvas, oy: isize, t: f32) {
-    if canvas.cols < 24 {
-        return;
-    }
-    const PAC_OPEN: &[&str] = &[
-        "..YYYYY..",
-        ".YYYYYYY.",
-        "YYYYY....",
-        "YYYY.....",
-        "YYYYY....",
-        ".YYYYYYY.",
-        "..YYYYY..",
-        ".........",
-    ];
-    const PAC_SHUT: &[&str] = &[
-        "..YYYYY..",
-        ".YYYYYYY.",
-        "YYYYYYYYY",
-        "YYYYYYYYY",
-        "YYYYYYYYY",
-        ".YYYYYYY.",
-        "..YYYYY..",
-        ".........",
-    ];
-    const GHOST: &[&str] = &[
-        "..GGGGG..",
-        ".GGGGGGG.",
-        "GWWGGWWGG",
-        "GBWGGPWGG",
-        "GGGGGGGGG",
-        "GGGGGGGGG",
-        "GGGGGGGGG",
-        "G.GG.GG.G",
-    ];
-    let span = (canvas.cols + 30) as isize;
-    let x_pac = ((t * 18.0) as isize).rem_euclid(span) - 10;
-    let mouth = ((t * 8.0) as usize) % 2 == 0;
-
-    // Pellets ahead of Pac-Man
-    for px in (2..canvas.cols).step_by(4) {
-        if (px as isize) > x_pac + 8 && oy + 2 >= 0 && ((oy + 2) as usize) < canvas.rows {
-            canvas.put_char(px, (oy + 2) as usize, '•', Rgb::GOLD, None, true);
-        }
-    }
-    draw_halfblock_sprite(canvas, x_pac, oy, if mouth { PAC_OPEN } else { PAC_SHUT }, |c| match c {
-        'Y' => Some(Rgb::GOLD),
-        _ => None,
-    });
-    // Blinky (red) & Pinky (pink)
-    draw_halfblock_sprite(canvas, x_pac - 13, oy, GHOST, |c| match c {
-        'G' => Some(Rgb::CRIMSON),
-        'W' => Some(Rgb::WHITE),
-        'B' | 'P' => Some(Rgb::new(30, 80, 255)),
-        _ => None,
-    });
-    draw_halfblock_sprite(canvas, x_pac - 25, oy, GHOST, |c| match c {
-        'G' => Some(Rgb::new(255, 145, 210)),
-        'W' => Some(Rgb::WHITE),
-        'B' | 'P' => Some(Rgb::new(30, 80, 255)),
-        _ => None,
-    });
-}
-
 /// Poptart rainbow zoomer cat sprite streaking across the screen!
 pub fn draw_nyan_rainbow(canvas: &mut Canvas, oy: isize, t: f32) {
     if canvas.cols < 24 || oy < 0 || (oy + 4) as usize >= canvas.rows {
@@ -1342,4 +1252,24 @@ pub fn draw_stonks_rocket(canvas: &mut Canvas, t: f32) {
     }
     canvas.draw_text(rx, ry, "▲", Rgb::WHITE, None, true);
     canvas.draw_text(rx, ry + 1, "▓", Rgb::GOLD, None, true);
+}
+
+#[test]
+fn contact_reverses_pursuit_without_teleporting() {
+    for cols in [64, 124, 200] {
+        let first = pursuit(cols, 59_300);
+        assert!(first.runner > -9 && first.convoy < -11);
+        let chase = pursuit(cols, 60_400);
+        assert!(!chase.cherry && !chase.blue && chase.convoy > 14);
+        let before = pursuit(cols, BITE - 1);
+        let bite = pursuit(cols, BITE);
+        assert!(before.cherry && !before.blue && !bite.cherry && bite.blue);
+        assert_eq!(before.runner, bite.runner);
+        assert_eq!(before.convoy, bite.convoy);
+        let pivot = pursuit(cols, BITE + 100);
+        assert!(pivot.convoy < bite.convoy && pivot.runner == bite.runner);
+        let back = pursuit(cols, BITE + 500);
+        assert!(back.left && back.runner < pivot.runner && back.runner > back.convoy);
+        assert!(pursuit(cols, 63_599).runner <= -9);
+    }
 }
