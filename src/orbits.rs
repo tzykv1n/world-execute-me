@@ -92,6 +92,13 @@ impl Chain {
             c.draw_line(p.0, p.1, q.0, q.1, color.scale(0.3));
             c.draw_circle(p.0, p.1, 2.5, color);
             c.plot_glow(p.0, p.1, color);
+            if (141500..147520).contains(&ms) {
+                c.draw_circle(p.0,p.1,6.,Rgb::GOLD);
+                for k in 0..=i {
+                    let a=k as f32*std::f32::consts::TAU/(i+1) as f32;
+                    c.plot_glow(p.0+4.*a.cos(),p.1+4.*a.sin(),Rgb::GOLD);
+                }
+            }
             if weight > 0.72 {
                 c.put_char((p.0 / 2.) as usize, (p.1 / 4.) as usize,
                     (b'1' + i as u8) as char, Rgb::GOLD,

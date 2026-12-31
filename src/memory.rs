@@ -47,6 +47,7 @@ pub fn chess(c:&mut Canvas,pane:usize,p:f32) {
     }
 }
 
+fn lid_at(u:f32,blink:f32)->f32 {0.51*blink*(1.-u*u)}
 pub fn eye(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
     let t=(ms-47270) as f32*0.001;
     let failure=ramp(ms,48600,50300);
@@ -58,7 +59,7 @@ pub fn eye(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
     let (sn,cs)=gaze.sin_cos();
     for x in -(rx as i32)..=rx as i32 {
         let u=x as f32/rx;
-        let lid=0.51*blink*(1.-u*u);
+        let lid=lid_at(u,blink);
         let at=o.0+x as f32;
         for sign in [-1.,1.] {c.plot_glow(at,o.1+ry*lid*sign,Rgb::WHITE)}
         let extent=(lid*ry) as i32;
@@ -82,6 +83,14 @@ pub fn eye(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
             if failure>0. && !reduced && (d-0.44).abs()<0.025 {
                 c.plot_px((at+failure*r*0.36) as i32,o.1 as i32+j,Rgb::CRIMSON);
             }
+        }
+    }
+    for i in 0..150 {
+        let a=TAU*i as f32/150.;
+        let x=o.0+rx*(sn+0.43*a.cos());
+        let y=ry*(0.43*a.sin()-0.09*(t*2.1).sin());
+        if y.abs()<ry*lid_at((x-o.0)/rx,blink) {
+            c.plot_glow(x,o.1+y,Rgb::CYAN);
         }
     }
     for side in [-1.,1.] {
@@ -222,7 +231,11 @@ pub fn rhythm(c:&mut Canvas,layer:&mut Canvas,ms:u64,pane:usize) {
                 let orbit=V(angle.cos(),angle.sin(),(3.*angle+t).cos()).turn(t);
                 let pos=a[i%a.len()].mix(b[i%b.len()],p)*0.36;
                 let q=orbit.mix(pos,form).turn(PI*2.*p).project(center,r,0.22);
-                layer.plot_glow(q.0,q.1,Rgb::CYAN.lerp(Rgb::GOLD,i as f32/144.));
+                let ink=Rgb::CYAN.lerp(Rgb::GOLD,i as f32/144.);
+                layer.plot_glow(q.0,q.1,ink);
+                if form>0.85 {
+                    layer.draw_text((q.0/2.) as isize,(q.1/4.) as isize,"▓",ink,None,true);
+                }
             }
             layer.draw_text(1,0,"id 028",Rgb::CYAN,None,false);
         }
@@ -255,4 +268,44 @@ pub fn rhythm(c:&mut Canvas,layer:&mut Canvas,ms:u64,pane:usize) {
     layer.clear(Rgb::BLACK);
     piano(layer,ms);
     c.over(layer,2,y);
+}
+
+pub fn discharge(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
+    let power=ramp(ms,141500,146800);
+    let blast=ramp(ms,146800,147520);
+    let t=(ms-141500) as f32/1000.;
+    let color=Rgb::GOLD.lerp(Rgb::WHITE,power*0.65);
+    for i in 0..180 {
+        let a=i as f32*2.4;
+        let d=r*((i as f32*0.19-t*0.64).rem_euclid(1.)+0.16+blast);
+        let theta=a+d*0.012*power;
+        c.plot_glow(o.0+d*theta.cos(),o.1+d*theta.sin(),color);
+    }
+    for k in 0..7 {
+        let mut last=o;
+        for i in 1..16 {
+            let a=k as f32*TAU/7.+t+0.13*(i as f32*43.+t*8.).cos();
+            let d=r*power*i as f32/18.;
+            let next=o+V(a.cos(),a.sin(),0.)*d;
+            c.draw_line(last.0,last.1,next.0,next.1,color);
+            last=next;
+        }
+    }
+    let rad=r*(0.34+0.08*(14.*t).sin()+blast);
+    c.draw_circle(o.0,o.1,rad,color);
+    for i in 0..8 {
+        let a=i as f32*TAU/8.;
+        c.draw_line(o.0,o.1,o.0+r*a.cos()*0.19,o.1+r*a.sin()*0.42,Rgb::GOLD)
+    }
+    if ms>145000 {
+        for i in 0..180 {
+            let x=i as f32/180.;
+            let a=x*TAU*1.6+t;
+            let y=(a.sin()+0.26*(3.*a).sin())*r*0.55;
+            c.plot_glow(o.0+r*(x*2.-1.),o.1+y,color);
+        }
+    }
+    if !reduced && ms>=146800 && ms%140<40 {c.shake(ms%280<140)}
+    c.draw_text((o.0/2.) as isize-7,c.rows as isize-4,&format!("PWR {:05}",(power*10028.) as u32),
+        Rgb::WHITE,None,true)
 }

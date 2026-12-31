@@ -209,12 +209,12 @@ impl Model {
         }
         if rise>0. && p<=1. {
             let sx=(span-3.)/48.;
-            let sy=(r*0.45/20.).min(sx*0.42);
+            let sy=(r*0.78/20.).min(sx*0.71);
             for (i,v) in letters("OBJECT CREATION").into_iter().enumerate() {
                 let a=center+V(if i%2==0 {-span*0.48} else {span*0.48},0.,0.);
                 let end=center+V(v.0*sx,r*0.46+v.1*sy*4.,0.);
                 let point=a.mix(end,rise);
-                c.draw_line(point.0,point.1,point.0+sx*0.8,point.1,
+                c.fill_rect(point.0,point.1,sx.max(1.),(sy*3.).max(1.),
                     if i%2==0 {Rgb::GOLD} else {Rgb::CYAN});
             }
         }

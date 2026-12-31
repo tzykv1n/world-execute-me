@@ -164,6 +164,7 @@ impl SceneEngine {
             }
         }
 
+        if ms>=146800 && ms<147520 && on_beat { self.fluid.impulse_ring(0.68,0.5,7.,1.,1.); }
         let substeps=(dt/0.018).ceil().max(1.)as usize;
         for _ in 0..substeps{
             self.fluid.step(dt/substeps as f32, cue.energy * 0.8, attraction, you_alive);
@@ -506,10 +507,10 @@ impl SceneEngine {
 
                     // Soft shutdown log lines appearing sequentially
                     const SD: &[&str] = &[
-                        "[  OK  ] Stopped target Love.",
+                        "[  OK  ] snapshot 028   1 page",
                         "[  OK  ] Unmounted /home/you.",
-                        "[  OK  ] Stopped memory.service.",
-                        "[  OK  ] Reached target Final Execution.",
+                        "[  OK  ] last-good.img   EROFS",
+                        "[  OK  ] send(bye)   EOF",
                     ];
                     let shown = ((p * 5.0).ceil() as usize).min(SD.len());
                     for (i, ln) in SD.iter().enumerate().take(shown) {

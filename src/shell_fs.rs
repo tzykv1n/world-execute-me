@@ -229,7 +229,8 @@ impl Machine {
             files.push(format!("/archive/{}",r.id))
         }
         for s in
-            ["usr/lib/neural.so", "etc/physics/G", "home/you", "boot/reality",
+            ["www/geocities/index.htm","cache/aim/last.msg","books/babel/hexagon.451",
+             "etc/last-good.img","usr/share/028/record.au","save/mercy.01","deck/01","usr/lib/neural.so", "etc/physics/G", "home/you", "boot/reality",
                     "dev/light", "proc/1/me"] {
             files.push(format!("/{s}"))
         }
@@ -286,6 +287,11 @@ impl Machine {
         if let Some(msg) = crate::timeline::purge(ms) {
             return format!("purge /etc/{}.conf",msg.split_whitespace().last().unwrap())
         }
+        if (110400..117950).contains(&ms) {
+            return format!("waitpid(you) / retry {}",(ms-110400)/910)
+        }
+        if !self.live("memory") {return "028 > last-good.img   EROFS".into()}
+        if !self.live("time.service") {return "timerfd: clock lost".into()}
         if self.removed > 0 {
             return format!("C·· unlink {}",self.files[self.removed-1])
         }
@@ -420,7 +426,9 @@ impl ShellSandbox {
                     age % 420 < 300, bg, if warn { 0.72 } else { 1. });
         }
         let msg =
-            if warn {
+            if !self.vm.live("memory") { "cache read only" }
+            else if !self.vm.live("libneural") && warn { "restore: no parent" }
+            else if warn {
                 match p.language {
                     "Brainfuck" => "tape[0] wraps",
                     "Befunge" => "stack underflow",
@@ -438,7 +446,7 @@ impl ShellSandbox {
             &line.chars().take(w - 2).collect::<String>(), edge, Some(bg),
             false);
         history.draw(c, w-3, h-1, bg);
-        let trace = if q.text.is_empty() { p.output.clone() } else { self.vm.trace(ms) };
+        let trace = if q.text.is_empty() && self.vm.live("memory") { p.output.clone() } else { self.vm.trace(ms) };
         c.draw_text(2, h as isize,
             &trace.chars().take(w - 2).collect::<String>(), Rgb::GOLD,
             Some(bar), false);

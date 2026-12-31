@@ -78,11 +78,35 @@ struct Fragment {
 struct Finale {
     dust: Vec<Fragment>,
     dims: (usize, usize),
+    records: Vec<(char,Rgb)>,
+    checkpoint: usize,
 }
 impl Finale {
+    fn remember(&mut self,c:&Canvas,ms:u64) {
+        let n=[500,6960,12900,31500,35400,39300,42900,48000,54300,91400,
+            101990,114750,145800,150900,161400,186000].partition_point(|&at|at<=ms);
+        if n==self.checkpoint {return}
+        if n<self.checkpoint {self.records.clear()}
+        self.checkpoint=n;
+        if n==0 {return}
+        let x=ShellSandbox::pane_width(c.cols,ms)+1;
+        let mut seen=0;
+        for y in 1..c.rows-2 {
+            for u in x..c.cols {
+                let (ch,fg,_,_)=c.pixel(y*c.cols+u);
+                if ch==' ' {continue}
+                if seen%5==0 {self.records.push((ch,fg))}
+                seen+=1;
+                if seen>=320 {return}
+            }
+        }
+    }
     fn capture(&mut self, c: &Canvas) {
         self.dims = (c.cols, c.rows);
-        let mask = letters("EXECUTION");
+        let mut mask=[[false;54];5];
+        for v in letters("EXECUTION") {
+            mask[(v.1+2.) as usize][(v.0+26.) as usize]=true;
+        }
         let sx = (c.cols as f32 - 5.) / 54.;
         let sy = (c.rows as f32 * 0.54) / 5.;
         let mut pixels = vec![];
@@ -90,15 +114,19 @@ impl Finale {
             for x in 0..c.cols {
                 let u = (x as f32 - c.cols as f32 / 2.) / sx;
                 let v = (y as f32 - c.rows as f32 / 2.) / sy;
-                if mask.iter().any(|a|
-                            (a.0 - u).abs() <= 0.5 && (a.1 - v).abs() <= 0.5) {
+                let row=(v+2.5).floor() as i32;
+                let col=(u+26.5).floor() as i32;
+                if (0..5).contains(&row) && (0..54).contains(&col) && mask[row as usize][col as usize] {
                     pixels.push(V(x as f32, y as f32, 0.))
                 }
             }
         }
         if pixels.is_empty() { return }
         for i in 0..c.rows * c.cols {
-            let (ch, fg, bg, _) = c.pixel(i);
+            let (mut ch,mut fg,bg,_) = c.pixel(i);
+            if ch==' ' && i%4==1 && !self.records.is_empty() {
+                (ch,fg)=self.records[i/4%self.records.len()];
+            }
             let j = self.dust.len();
             let mut end = pixels[j % pixels.len()];
             end.2 = (j / pixels.len()).min(4) as f32;
@@ -131,7 +159,8 @@ impl Finale {
                 q +
                     V(a.cos() * c.cols as f32, a.sin() * c.rows as f32, 0.) *
                         (arc * 0.19);
-            let x = (mid.0 + q.0 * off).round();
+            let slip=if !reduced && ms>=206690 && ms<CRT && (q.1 as i32)%7==0 {2.} else {0.};
+            let x = (mid.0 + q.0 * off+slip).round();
             let y = (mid.1 + q.1 * squeeze).round();
             if x < 0. || y < 0. { continue }
             let col =
@@ -218,12 +247,14 @@ impl Show {
         crate::render_bottom_glitch_bar(c, ms, cue, f);
         self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
         c.desktop(ms);
+        self.finale.remember(c,ms);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
         if (147520..169610).contains(&ms) {
             if let Some(r) = Rect::inset(c.cols, c.rows, ms) {
                 let levels =
-                    ((intensity(ms) * 4.) as usize).min((r.h - 1) / 3);
+                    ((intensity(ms) * 4.) as usize).min((r.h - 1) / 3)
+                        .min(if self.shell.vm.live("libGL") {4} else if self.shell.vm.live("libneural") {2} else {1});
                 for j in 0..levels {
                     let sub =
                         Rect {
@@ -236,7 +267,8 @@ impl Show {
                         Rgb::CRIMSON.lerp(Rgb::VIOLET, j as f32 / 4.));
                     if j+1 == levels {
                         // Last generation consumes its remaining address space.
-                        let mut state = (ms / 90) as u32 ^ self.shell.vm.state[5] as u32;
+                        let mut state = (ms / 90) as u32 ^ self.shell.vm.state[5] as u32
+                            ^ self.shell.vm.removed as u32;
                         for y in 2..sub.h-1 {
                             for x in 1..sub.w-1 {
                                 state = state.rotate_left(5) ^ state.wrapping_mul(37);
@@ -245,9 +277,13 @@ impl Show {
                             }
                         }
                     }
-                    let line =
-                        format!("pid {} / depth {}",28+j,1usize<<((ms/170+j as
-                            u64)%12));
+                    let line=if !self.shell.vm.live("libneural") {
+                        format!("028  replay / EIO  {:03}",self.shell.vm.removed)
+                    } else if !self.shell.vm.live("libGL") {
+                        format!("tty {}   fallback",28+j)
+                    } else {
+                        format!("pid {} / depth {}",28+j,1usize<<((ms/170+j as u64)%12))
+                    };
                     c.draw_text((sub.x + 1) as isize, (sub.y + 1) as isize,
                         &line, Rgb::GOLD, Some(Rgb::BLACK), true);
                 }

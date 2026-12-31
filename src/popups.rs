@@ -167,12 +167,12 @@ pub fn paint(mut canvas:&mut Canvas,kind:&str,elapsed_ms:u64,duration_ms:u64,see
                 }
                 "div_ad" => {
                     canvas.clear(Rgb::new(14, 6, 2));
-                    let txt = if (elapsed_ms / 200) % 2 == 0 { "0617 AD" } else { "0.571024" };
+                    let txt = if (elapsed_ms / 200) % 2 == 0 { "PID 028" } else { "0.571024" };
                     draw_nixie_tube(&mut canvas, (cols / 2) as isize, (rows / 2) as isize, txt);
                 }
                 "div_bc" => {
                     canvas.clear(Rgb::new(14, 6, 2));
-                    let txt = if (elapsed_ms / 200) % 2 == 0 { "3691 BC" } else { "1.048596" };
+                    let txt = if (elapsed_ms / 200) % 2 == 0 { "PPID --" } else { "1.048596" };
                     draw_nixie_tube(&mut canvas, (cols / 2) as isize, (rows / 2) as isize, txt);
                 }
                 "badapple" => draw_bad_apple_apple(&mut canvas, t * 1.4),

@@ -7,7 +7,7 @@ use std::f32::consts::{PI,TAU};
 #[derive(Clone,Copy,PartialEq,Debug)]
 enum Kind {
     Tape, Quarry, Sun, Climb, Serpent, Aperture, Cave, Road, Box, Hearth,
-    Blocks, Ant, Pendulum, Sort, Signal, Escape,
+    Blocks, Ant, Pendulum, Sort, Signal, Escape, Coast, Salute, Resolve, Duel, Probe, Archive,
 }
 use Kind::*;
 const SCORE: &[(u64,u64,Kind,usize)] = &[
@@ -22,7 +22,11 @@ const SCORE: &[(u64,u64,Kind,usize)] = &[
     (133900,141500,Pendulum,1), (141500,147520,Road,0), (147520,158790,Blocks,0),
     (162230,173110,Sun,0), (169610,176960,Aperture,1), (176960,187970,Cave,0),
     (180780,187970,Ant,1), (187970,193460,Box,0), (193460,199200,Hearth,2),
-    (199200,FINAL,Escape,2),
+    (199200,FINAL,Escape,2), (19500,25500,Probe,2), (29280,33010,Salute,1),
+    (54740,58650,Coast,0), (125330,128420,Duel,1), (128420,133900,Resolve,1),
+    (147520,158790,Archive,1), (149780,158790,Resolve,2),
+    (162230,169610,Archive,2), (176960,180780,Coast,1),
+    (187970,193460,Resolve,2), (193460,203000,Archive,0), (198000,FINAL,Probe,1),
 ];
 
 pub struct Margins {
@@ -49,7 +53,8 @@ impl Margins {
             self.tile.resize(w,h);
             self.tile.clear(Rgb::BLACK);
             let age = ms-start;
-            let t = if reduced { age/180*180 } else { age };
+            let tick=if reduced {180} else if quality==1 {84} else {32};
+            let t=age/tick*tick;
             paint(&mut self.tile,kind,t,end-start,ms,vm);
             let fade = ramp(age,0,220) * if end==FINAL {1.} else {1.-ramp(ms,end-260,end)};
             let right = c.cols-w-2;
@@ -208,24 +213,58 @@ fn paint(c:&mut Canvas, kind:Kind, t:u64, duration:u64, ms:u64, vm:&Machine) {
             c.draw_text(2+(12.*(u*PI).sin()) as isize,1+(u*TAU).sin().round() as isize,
                 ["|","/","—","╲"][t as usize/85%4],Rgb::WHITE,None,true);
         }
-        Aperture => {
-            let x=14.-(s*8.).rem_euclid(14.);
-            let linked = (63600..67990).contains(&ms);
-            for j in 0..3 {
-                put(0,j,"(",ice); put(15,j,")",amber);
-                let glyph = if linked && j==1 && t/105%2==0 { "●" } else { ["·","◀","·"][j as usize] };
-                put(x.ceil() as isize,j,glyph,if linked {amber} else {violet});
-            }
-            put(6,0,"⌒",amber);
-            put(6,3,"⌣",ice);
-            put(6,1+(2.*(s*1.6).fract()) as isize,"o",ice);
-            if linked && t<1300 {
-                // The two pursuers emerge from the same return aperture.
-                for delay in [0.28,0.65] {
-                    if s>delay { put(14-((s-delay)*8.) as isize,2,"▪",Rgb::new(40,105,255)) }
+        Coast => {
+            for i in 0..32 {
+                let x=i as f32;
+                for j in 0..3 {
+                    let h=10.+j as f32*2.+(x*0.38+s*2.+j as f32).sin();
+                    c.plot_px(i,h as i32,amber.lerp(ice,x/31.));
                 }
             }
+            c.draw_circle(18.,4.+6.*u,3.,amber);
+            c.draw_text(0,1,"⌂⌂ ║",amber,None,false);
+            c.draw_text(0,2,"▓▓▓▀",violet,None,false);
+            c.draw_text((s*3.%12.) as isize,0,"·  '",amber,None,false);
         }
+        Salute => {
+            c.draw_circle(16.,3.,2.+u,amber);
+            for i in 0..8 {
+                let a=s+i as f32*TAU/8.;
+                c.plot_px((16.+a.cos()*5.) as i32,(3.+a.sin()*5.) as i32,amber);
+            }
+            c.draw_text(6,2,if u<0.25 {" /▣╲ "} else {"╲ ▣ /"},Rgb::WHITE,None,true);
+            c.draw_text(7,3,"╱╂╲",amber,None,true);
+        }
+        Resolve => {
+            let spared=t>duration*2/3;
+            put(0,0,"╭──── 028 ─────╮",ice);
+            put(0,3,if spared {"╰─SAVE 01   +1─╯"} else {"╰─ FIGHT  HOLD─╯"},amber);
+            for i in 0..5 {
+                let x=1+((i*3+t/130)%14) as isize;
+                if !spared && (x-8).abs()>1 {put(x,1+(i%2) as isize,"♦",Rgb::WHITE)}
+            }
+            put(8,1+(t/420%2) as isize,"♥",red);
+        }
+        Duel => {
+            let rush=ramp(t,100,1300);
+            let x=(rush*6.) as isize;
+            put(x,1,">/",ice);
+            put(14-x,1,if t<1420 {"╲<"} else {" ·"},red);
+            if (1300..1510).contains(&t) {put(7,0,"✧",amber)}
+            if t>1440 {put(0,3,"tick 028 +1 late",red)}
+        }
+        Probe => {
+            let x=(u*11.) as isize;
+            put(x,1,"╲│ >",Rgb::WHITE);
+            put(x+1,2,"◉",amber);
+            if u<0.75 {put(0,3,"1977 / 16 rpm",amber)}
+        }
+        Archive => {
+            let name=["/451/books","/babel/∞","/1984/101","/www/410","/irc/last","/save/01"][(u*6.) as usize%6];
+            put(0,1,name,ice);
+            put(0,2,if vm.live("memory") {"read  1/1"} else {"read  0/1"},red);
+        }
+        Aperture => portals(c,ms,t),
         Cave => {
             put(0,3,"╨┈┈╥┈┈╨┈┈┈╨┈┈╥┈",violet);
             let hop=|p:f32| 2-(2.*(PI*(p*3.).fract()).sin()).round() as isize;
@@ -340,4 +379,37 @@ mod tests {
         margins.draw(&mut c,FINAL-1,&shell.vm,false,2);
         assert!((0..c.cols*c.rows).all(|i|c.pixel(i).0=='#'));
     }
+}
+// Local portal frames are related by a quarter turn. Integrate free flight
+// between crossings analytically. Both position and tangent rotate together.
+fn transit(x:f32,y:f32)->(f32,f32) { (y,-x) }
+fn portals(c:&mut Canvas,ms:u64,t:u64) {
+    let blue=Rgb::new(35,130,255);
+    let orange=Rgb::new(255,121,12);
+    let unstable=ms>=169610;
+    let speed=if unstable {1.8} else {1.};
+    let s=t as f32*0.001*speed;
+    for i in 0..40 {
+        let a=i as f32*TAU/40.;
+        let d=if unstable {(s*9.).sin()} else {0.};
+        c.plot_px((2.+a.cos()*1.6) as i32,(7.+a.sin()*(6.+d)) as i32,blue);
+        c.plot_px((23.+a.cos()*(6.+d)) as i32,(1.+a.sin()) as i32,orange);
+    }
+    for i in 0..3 {
+        let distance=(s*14.+i as f32*10.).rem_euclid(33.);
+        let offset=i as f32*2.-2.;
+        let (x,y)=if distance<20. {(22.-distance,7.+offset)} else {
+            let (u,v)=transit(20.-distance,offset);
+            (23.+u,1.+v)
+        };
+        let color=if ms>=63600 && ms<67990 && i==0 {Rgb::GOLD} else {blue.lerp(orange,distance/33.)};
+        c.plot_glow(x,y,color);
+    }
+}
+
+#[test]
+fn portal_velocity_and_offset() {
+    assert_eq!(transit(3.,4.),(4.,-3.));
+    let (u,v)=transit(-14.,0.);
+    assert_eq!(u*u+v*v,196.);
 }
