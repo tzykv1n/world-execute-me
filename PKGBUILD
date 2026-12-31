@@ -1,6 +1,6 @@
 # Maintainer: tzykv1n
 pkgname=world-execute-me
-pkgver=0.18.0
+pkgver=0.19.0
 pkgrel=1
 pkgdesc="world.execute(me); — Real-time ASCII/Braille fluid physics, math art, and hyper-referenced terminal experience for Mili's GodDrinksJava"
 arch=('x86_64' 'aarch64')

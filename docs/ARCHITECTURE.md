@@ -33,6 +33,16 @@ languages.txt stores the identity, filename, tool and source template per cue in
 
 The editor, inset and footer have separate bounds. The six counting windows take word starts directly from cues 79 through 81. Complex banners use a secondary canvas so script silhouettes stay within the stage. Nested processes share a parent rectangle. Source glyphs are preserved separately from background glitches. Canvas stores prior resolved cells and writes changed runs inside synchronized terminal updates. A resize invalidates that cache.
 
+The three-line history is a view of the last three nonempty cue indices. Equal lyrics have distinct identities. Non-vocal programs go to the status strip. Wrapped output takes space from the source viewport, with a separate diagnostic row above it. A 190 ms colour and gutter animation accompanies a one-cell lift. Seeking only needs the cue index and the song clock.
+
+The pursuit uses one approach curve for the runner and both cars. The fruit enters at 60,460 ms. At 61,400 ms both cars reverse at their current coordinates, then the runner turns 105 ms later. The inset shrinks to reserve their lane. The count uses word timestamps from 158,790 to 161,510 ms. Its two native stencils use terminal block halves, keeping wide characters out of the cell cache. The source transcript stays unchanged. At cue 82 the compositor samples the six panels into a separate, short-lived EXECUTION banner below the editor.
+
+## Margins and motion
+
+micro.rs schedules 16 kinds of small actors. Their clocks derive from song time. A reusable tile holds each local drawing. The placer scores eight candidate rectangles and favours the previous position until the region becomes crowded. It rejects overlaps between actors and skips occupied cells including opaque spaces. It leaves the last three rows alone. Reduced motion quantizes local time and low quality limits concurrency.
+
+The ant and Rule 110 run on periodic boundaries. A pendulum fan integrates five independent trajectories. The virtual deletion cursor accelerates falling blocks, and removing gravity at 169,610 ms sends orbiters along their tangents. The escape animation remains active at 205,559 ms so the finale captures its letters with the other cells. The larger Rössler trace in math_art.rs uses a cached fourth-order Runge–Kutta trajectory with a discarded transient and moving observation interval.
+
 ## Host boundary
 
 The application can launch its own fullscreen Kitty client, local playback and capture helpers. It never uses popup PID files. The terminal guard handles raw mode, wrapping, cursor, alternate screen and synchronized output. Catchable termination signals set an atomic flag for normal unwinding. The recovery command resets terminal defaults. No persistent compositor or shell configuration is written during playback.
