@@ -40,7 +40,7 @@ fn window(c: &mut Canvas, r: Rect, n: usize, word: &str, progress: f32, active: 
             return
         }
     }
-    let cols = w*sx.clamp(1,3);
+    let cols = if native && r.w<11 { 7 } else { w*sx.clamp(1,3) };
     let rows = (h*sy.clamp(1,2)).min((r.h-2)*2);
     let x0 = r.x+(r.w-cols)/2;
     let y0 = r.y+(r.h-rows.div_ceil(2))/2;
@@ -58,12 +58,13 @@ fn window(c: &mut Canvas, r: Rect, n: usize, word: &str, progress: f32, active: 
                     4 => ((x*5)%cols) as f32/cols as f32,    // interlaced comb
                     _ => v*0.85+u*0.15,                       // brush
                 };
-                let gx = x*w/cols;
+                let gx = if native && cols<9 { [0,2,4,5,6,7,8][x] } else { x*w/cols };
                 let gx = if condensed { gx/4*6 + [0,2,4,5][gx%4] } else { gx };
-                order <= progress && glyph(n,word,gx,j*(h-1)/(rows-1))
+                let gy = if rows<h { [0,2,3,4,5,6][j] } else { j*h/rows };
+                order <= progress && glyph(n,word,gx,gy)
             };
             let ch = match (on(y),on(y+1)) {
-                (true,true) => ['█','▓','█','█','▒','█'][n],
+                (true,true) => ['█','▓','█','█','▓','█'][n],
                 (true,false) => '▀', (false,true) => '▄', _ => continue,
             };
             c.put_char(x0+x,y0+y/2,ch,ink.lerp(Rgb::WHITE,0.28*(1.-y as f32/rows as f32)),
@@ -132,7 +133,7 @@ fn six_exposures_stay_in_their_lane() {
         if i == 3 { assert_eq!(slot.text,"ne"); assert!(glyph(i,"",8,6)) }
         if i == 5 { assert_eq!(slot.text,"liu"); assert!(glyph(i,"",0,2)) }
     }
-    for (cols,rows) in [(64,20),(80,24),(124,36),(240,65)] {
+    for (cols,rows) in [(64,20),(66,21),(80,24),(124,36),(240,65)] {
         let mut c = Canvas::new(cols,rows);
         let left = ShellSandbox::pane_width(cols,159000)+2;
         for ms in (158790..162230).step_by(30) {
