@@ -1257,7 +1257,7 @@ pub fn draw_stonks_rocket(canvas: &mut Canvas, t: f32) {
 #[test]
 fn contact_reverses_pursuit_without_teleporting() {
     for cols in [64, 124, 200] {
-        let first = pursuit(cols, 59_300);
+        let first = pursuit(cols, 59_260);
         assert!(first.runner > -9 && first.convoy < -11);
         let chase = pursuit(cols, 60_400);
         assert!(!chase.cherry && !chase.blue && chase.convoy > 14);

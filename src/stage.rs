@@ -20,7 +20,7 @@ impl Rect {
         if w < 32 || rows < y + margin + 8 { return None }
         Some(Self { x: 2, y, w: w - 2, h: (rows - y - margin).min(16) })
     }
-    fn border(self, c: &mut Canvas, col: Rgb) {
+    pub(crate) fn border(self, c: &mut Canvas, col: Rgb) {
         for j in 0..self.h {
             for i in 0..self.w {
                 let a =
@@ -36,32 +36,13 @@ impl Rect {
 fn execution(c: &mut Canvas, surface: &mut Canvas, ms: u64, pane: usize) {
     let left = pane + 2;
     let width = c.cols.saturating_sub(left + 1);
-    if (158790..161510).contains(&ms) {
-        let w = width / 3;
-        let y = (c.rows / 2 - 4).max(8);
-        for (i, slot) in CUES[79..82].iter().flat_map(|q| q.words).enumerate()
-            {
-            if ms < slot.start_ms { continue }
-            let r =
-                Rect {
-                    x: left + i % 3 * w,
-                    y: y + i / 3 * 5,
-                    w: w - 1,
-                    h: 4,
-                };
-            let col = if ms < slot.end_ms { Rgb::GOLD } else { Rgb::CYAN };
-            r.border(c, col);
-            let label =
-                format!("{} {}",i+1,slot.text.trim_end_matches(',').to_uppercase());
-            c.draw_text((r.x + (r.w - label.len()) / 2) as isize,
-                (r.y + 1) as isize, &label, col, Some(Rgb::BLACK), true);
-        }
+    if (CUES[79].start_ms..CUES[82].end_ms).contains(&ms) {
+        crate::count::draw(c, ms, left, width);
     } else {
         let idx = CUES.partition_point(|q| q.start_ms <= ms) - 1;
         let variant =
             match idx {
                 67..=78 => idx - 67,
-                82 => 12,
                 83..=86 => 13 + idx - 83,
                 _ => 17,
             };
@@ -223,7 +204,7 @@ impl Show {
             execution(c, &mut self.inset, ms, ShellSandbox::pane_width(c.cols, ms));
         }
         self.shell.render_overlay(c, ms);
-        if self.windows && self.shell.vm.live("memory") { self.windows(c, ms) }
+        if self.windows && !(161510..162230).contains(&ms) && self.shell.vm.live("memory") { self.windows(c, ms) }
         if self.shell.vm.live("time.service") && !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
                 !(88340..103030).contains(&ms) {
             crate::notif_ui::render_custom_notification(c, ms)
