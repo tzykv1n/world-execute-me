@@ -1,75 +1,49 @@
-# `world.execute(me);`
+# world.execute(me);
 
-> *"Switch on the power line. Remember to put on PROTECTION."*
+A Rust terminal performance for the locally supplied *world.execute(me);* by Mili. A universe boots while its uninstaller is already running. The first casualty is a cursor backup. The last is reality.
 
-A 60 FPS terminal visualizer in Rust for Mili's *world.execute(me);* (`ESx_hy1n7HA`, 130 BPM): 2D Navier-Stokes fluid physics with falling lyric letters splashing into live currents, 2×4 Braille math & fractal shaders (Fourier wave synthesis & infinity, Tesseract, Klein bottle, Hopf fibration, Trefoil knot, Maurer rose, modular cardioid, Harmonograph, 3-body figure-8 orbit, Lorenz/Aizawa/Rössler/Halvorsen/Thomas/Clifford attractors, Barnsley fern, Dragon & Hilbert curves, Sierpiński, Apollonian circles, Poincaré disk, Phyllotaxis, Euler spiral, Double-Slit, 3D EM wave, Magnetic Dipole, 3-Source caustics, Burning Ship, Newton `z³−1`, Voronoi, Truchet, Doom fire), 16 ASCII/Unicode banner styles over dark readability plates, 25+ execution scripts/languages, a syntax-highlighted line-by-line typewriter code-lyric pane (polyglot obfuscated code across Rust/Java/C/Python/SQL/Bash/Haskell/TS/JS/GLSL/ASM), osu!std gameplay with falling piano-tile lyrics, unlabeled pixel cameos, live `/tmp/` sandbox logs, full reversible Hyprland Lua + Noctalia system takeover (hides top bar/gaps/blur/transparency, flips wallpaper/theme/nightlight/OSD), synchronized fast `kitty -1` recursive popup terminals, and automatic MP4 recording.
+## Run
 
----
-
-## Install on Linux
+In a shell with the existing project hook, type `world.execute(me)`. The hook and its subject argument are unchanged. From a checkout with Rust and Cargo you can also run the binary directly.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/tzykv1n/world-execute-me/main/install.sh | sh
+cargo build --locked --release
+./target/release/world-execute-me --no-record
 ```
 
-Or build via Cargo / Arch Linux `PKGBUILD`:
+Use a TrueColor terminal with Braille and block glyphs. Try 124 columns by 36 rows or larger. Below 64 × 20 the program shows a resize prompt. **Flashing imagery and rapid movement occur throughout.** The reduced-motion option suppresses some effects. It does not eliminate flashing.
+
+Use a local copy of the track. The player searches the working directory, then the project data directory under ~/.local/share, ~/Music and ~/Downloads. An explicit path wins. Audio requires ffprobe and ffplay with audio master statistics. No audio file is distributed or fetched. The silent path needs neither tool.
 
 ```sh
-cargo install --git https://github.com/tzykv1n/world-execute-me
-# or: makepkg -si
+world-execute-me --audio "$HOME/Downloads/Mili_-_world.execute_me.mp3" --no-record
+world-execute-me --mute --no-desktop-theme --reduced-motion --quality low
+world-execute-me --list-scenes
+world-execute-me --scene 8 --no-record
+world-execute-me --seek-ms 147520 --no-record
+world-execute-me --seek-ms 203000 --no-record
 ```
 
-### Runtime & Build Dependencies
+**Press q, Esc or Ctrl+C to exit.** Enter also dismisses the rescue screen. It closes automatically after eight seconds. If a terminal is left in raw mode after forcible termination, run `world-execute-me --recover` in that terminal.
 
-- **Runtime (audio + notifications):** `ffmpeg`, `pw-play` (`pipewire-utils`), and `notify-send` (`libnotify`):
-  ```sh
-  # Fedora:
-  sudo dnf install -y curl ffmpeg pipewire-utils libnotify
-  ```
-- **Building from source on Fedora:**
-  ```sh
-  sudo dnf install -y gcc cargo rust alsa-lib-devel pkgconf-pkg-config
-  ```
-- **Recommended terminals:** `foot`, `kitty`, `alacritty`, or `wezterm` (24-bit TrueColor + OSC 10/11/12 support).
+## Desktop and recording
 
----
+On a responsive Hyprland session the launcher requests one opaque, fullscreen Kitty client. The performance renders its own notification panels and virtual windows. No wallpaper changes, compositor reloads, notification clearing or changes to system packages are involved. Use `--no-desktop-theme` to stay in your terminal and skip desktop recording. Use `--no-popups` to hide secondary inset windows.
 
-## Usage
+**Live runs request desktop capture by default.** This may record other visible applications and system audio. Pass `--no-record` to disable it. The default destination is ~/Videos. Choose a new MP4 path with `--record-out`. Capture needs wf-recorder or grim plus FFmpeg with libopenh264. Recording is best effort. The fallback uses the local audio file and a nominal 12 fps capture rate.
+
+## Performance
+
+The 14 scenes follow the original 102 cues. Each of the 98 nonempty lyrics has a distinct language. The editor shows simulated execution and preserves the supplied output. The four other slots carry visual or system events. The stage combines the existing fluid, rhythm, eye and title animation with a depth-buffered mesh, Fourier paths, an electrical bridge, spring-linked bodies and a character collapse.
+
+The bottom row tracks **uninstallation** from 0% with one year remaining to 100% with zero seconds remaining. It moves through 33 removal interfaces. Debian and Ubuntu retain fictional configuration files after removing their packages and then show a separate purge. Impossible estimates, dependency errors and apparent damage belong to the simulation. The destructive text is never sent to a shell.
+
+## Development
 
 ```sh
-# Run directly in zsh/bash (installed hook lets you type world.execute(me) unquoted):
-world.execute(me)
-
-# Or pass another subject:
-world.execute(you)
-
-# Sync with a local audio file (auto-discovers *world*execute* audio in ~/Downloads or ~/Music):
-world.execute(me) --audio ~/Downloads/world.execute_me.mp3
-
-# Download & pre-render Piper neural singing vocals (en_US-kristin-medium):
-world.execute(me) --setup-voice
-
-# Jump to a scene (1..14) or loop:
-world.execute(me) --scene 8 --loop
-
-# Disable Hyprland / GTK theme, notifications & popups (keep terminal colors):
-world.execute(me) --no-desktop-theme
-
-# Keep Hyprland border/theme effects but disable floating popup terminals:
-world.execute(me) --no-popups
-
-# List all 14 scenes or the reference codex:
-world.execute(me) --list-scenes
-world.execute(me) --list-refs
+cargo test --locked
+cargo run --locked --release -- --smoke-frames 240
+cargo run --locked --release -- --replay ./frames
 ```
 
-`Ctrl+C` or `q` exits cleanly, closes any spawned popup terminals, and restores your terminal palette (`OSC 110/111/112`), Hyprland configuration (`reload_config()` / `hyprctl reload`), and GTK `color-scheme`.
-
----
-
-## Safety & Desktop Behavior
-
-- **Bounded, non-focus-stealing Hyprland popups:** On Hyprland, choreographed mini-visualizer terminals (`kitty`/`foot`/`alacritty`) open with `float = true` and `no_initial_focus = true`, capped at 10 simultaneous windows. Each popup auto-exits when its cue ends or if the parent exits, and all PIDs are terminated on exit. Pass `--no-popups` or `--no-desktop-theme` to keep everything inside one window.
-- **No destructive filesystem commands:** All file creation/read/unlink/wipe events run inside an isolated temporary directory `/tmp/world.execute(me)-<pid>` (removed on exit).
-- **In-memory Hyprland effects only:** Uses `hyprctl eval 'hl.config(...)'` on Hyprland `0.57+` Lua mode (or `hyprctl --batch "keyword ..."` on classic configs) and restores your Hyprland config on exit via reload without writing config files on disk.
-- **Optional Hyprland opacity rule:** If your compositor applies transparency to terminals, keeping opacity at `1.0` for `title:^(world\.execute\(.*)$` preserves crisp neon contrast.
+Replay creates a new directory of full ANSI snapshots. Filenames are song milliseconds. It runs headless, without audio or screen capture. Turn on the optional interpreter checks with `cargo test --locked -- --include-ignored` on a suitable Linux host. See [architecture](docs/ARCHITECTURE.md), [original audit](docs/AUDIT.md) and [verification](docs/VERIFICATION.md).

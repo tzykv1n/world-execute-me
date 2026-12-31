@@ -13,12 +13,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install ALSA dev headers
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
       - name: Cargo test & smoke check
         run: |
-          cargo test
-          cargo run -- --smoke-frames 30
+          cargo test --locked
+          cargo run --locked -- --smoke-frames 240
 
   release:
     needs: check
@@ -39,7 +37,7 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config musl-tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
       - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }} ${{ matrix.features }}
       - name: Package tarball
