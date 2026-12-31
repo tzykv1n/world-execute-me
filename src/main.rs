@@ -402,7 +402,7 @@ fn replay(cli: &Cli) -> io::Result<()> {
         worst = worst.max((cost, ms));
         if (147520..176960).contains(&ms) { exec = exec.max((cost, ms)) }
         if let Some(dir) = &cli.replay {
-            if (59200..63600).contains(&ms) || (158700..162300).contains(&ms) || f % 5 == 0 || ms >= 205400 || ms < 7200 {
+            if (47270..54740).contains(&ms) || (88340..103030).contains(&ms) || (59200..63600).contains(&ms) || (158700..162300).contains(&ms) || f % 5 == 0 || ms >= 205400 || ms < 7200 {
                 out.clear();
                 c.render_into(&mut out, 0, 0);
                 std::fs::write(dir.join(ms.to_string()), &out)?

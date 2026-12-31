@@ -201,3 +201,58 @@ fn backwards_and_orphaned() {
     assert_eq!(paradox(5),(true,true));
     assert_eq!(paradox(10),(false,true));
 }
+pub fn rhythm(c:&mut Canvas,layer:&mut Canvas,ms:u64,pane:usize) {
+    use crate::{math_art::{draw_osu_gameplay,piano},song_visuals::*,geometry::letters};
+    let w=c.cols-pane-2;
+    let h=(c.rows-3)/2;
+    let t=ms as f32*0.001;
+    layer.resize(w,h);
+    layer.clear(Rgb::BLACK);
+    let center=V(w as f32,h as f32*2.,0.);
+    let r=(h as f32*1.53).min(w as f32*0.62);
+    match ms {
+        88340..91440 | 97320..98930 => {
+            let role=ms>=97320;
+            let a=letters(if role {"S"} else {"F"});
+            let b=letters("M");
+            let form=if role {ramp(ms,97320,97560)} else {ramp(ms,88340,90150)};
+            let p=if role {ramp(ms,97900,98320)} else {ramp(ms,90480,90920)};
+            for i in 0..144 {
+                let angle=TAU*i as f32/144.;
+                let orbit=V(angle.cos(),angle.sin(),(3.*angle+t).cos()).turn(t);
+                let pos=a[i%a.len()].mix(b[i%b.len()],p)*0.36;
+                let q=orbit.mix(pos,form).turn(PI*2.*p).project(center,r,0.22);
+                layer.plot_glow(q.0,q.1,Rgb::CYAN.lerp(Rgb::GOLD,i as f32/144.));
+            }
+            layer.draw_text(1,0,"id 028",Rgb::CYAN,None,false);
+        }
+        91440..93520 => {
+            for i in 0..9 {
+                let a=t+i as f32*TAU/9.;
+                let end=center+V(a.cos(),a.sin(),0.)*r;
+                let q=center.mix(end,ramp(ms,91440,92700));
+                layer.draw_line(center.0,center.1,q.0,q.1,Rgb::VIOLET);
+                layer.plot_glow(q.0,q.1,if i==4 {Rgb::WHITE} else {Rgb::CYAN});
+            }
+        }
+        93520..95280=>draw_am_pm_arc(layer,0,t,ms>=94340),
+        95280..97320=>draw_role_swap(layer,0,t,ramp(ms,95280,97320)),
+        98930..101130=>draw_trance_mandala(layer,0,t),
+        _=> {
+            draw_trance_mandala(layer,0,t);
+            for i in 0..240 {
+                let a=TAU*i as f32/240.;
+                layer.plot_glow(center.0+r*(a*3.+t).sin(),center.1+r*(a*2.).sin(),Rgb::GOLD);
+            }
+        }
+    }
+    c.over(layer,pane+1,0);
+    layer.clear(Rgb::BLACK);
+    draw_osu_gameplay(layer,ms,t,crate::lyrics::BPM);
+    c.over(layer,pane+1,h+1);
+    let y=crate::shell_fs::ShellSandbox::pane_height(c.rows)+1;
+    layer.resize(pane-2,c.rows-y-1);
+    layer.clear(Rgb::BLACK);
+    piano(layer,ms);
+    c.over(layer,2,y);
+}

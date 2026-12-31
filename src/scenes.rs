@@ -3,21 +3,21 @@ use crate::lyrics::{active_word_at, LyricCue, SceneId, BPM};
 use crate::math_art::{
     draw_3d_torus, draw_aizawa_attractor, draw_algebraic_heart, draw_chladni,
     draw_danmaku, draw_double_pendulum, draw_edge_spectrum, draw_fft_bars, draw_fractal_bg,
-    draw_halvorsen_attractor, draw_lorenz, draw_osu_gameplay, draw_red_room_floor,
+    draw_halvorsen_attractor, draw_lorenz,  draw_red_room_floor,
     draw_rossler_attractor, draw_spark_fireworks, draw_tron_grid, GameOfLife, MatrixRain,
 };
 use crate::physics::FluidWorld;
 use crate::shell_fs::ShellSandbox;
 use crate::song_visuals::{
-     draw_am_pm_arc,  draw_boss_deity_vs_illegal,
+       draw_boss_deity_vs_illegal,
       draw_completion_arcs, draw_cracked_heart,
      draw_dizzy_spiral, draw_eggplant_braille, draw_erase_fragments,
-    draw_free_vs_trapped, draw_gender_glyph, draw_ghost_reach, draw_god_proof,
+    draw_free_vs_trapped,  draw_ghost_reach, draw_god_proof,
     draw_happy_face_pulse,  
     draw_parameter_bars,   draw_power_switch,
-    draw_prison_bars_slam, draw_protection_shield, draw_role_swap, draw_simulation_cage,
+    draw_prison_bars_slam, draw_protection_shield,  draw_simulation_cage,
     draw_study_and_questions, draw_synapse_gauge, draw_tabby_cat_braille, draw_tomato_braille,
-    draw_trance_mandala, draw_union_orbits, draw_wireframe_globe,
+     draw_union_orbits, draw_wireframe_globe,
 };
 use crate::sprites::{
     draw_aperture_iris, draw_bad_apple_apple, draw_dino_once,  draw_hal_eye,
@@ -372,20 +372,8 @@ impl SceneEngine {
             }
 
             SceneId::SoloRhythmShred => {
-                if ms < 91_440 {
-                    draw_osu_gameplay(canvas, ms, t, BPM);
-                    draw_gender_glyph(canvas, pane_w, t, ms >= 90_650);
-                } else if ms < 95_280 {
-                    draw_am_pm_arc(canvas, pane_w, t, ms >= 94_340);
-                } else if ms < 98_930 {
-                    draw_osu_gameplay(canvas, ms, t, BPM);
-                    draw_role_swap(canvas, pane_w, t, ms >= 98_080);
-                    if ms < 97_600 {
-                        draw_invader_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(95_280, 97_600), Rgb::MATRIX_GREEN);
-                    }
-                } else {
-                    draw_trance_mandala(canvas, pane_w, t);
-                    draw_osu_gameplay(canvas, ms, t, BPM);
+                if (95280..97600).contains(&ms) {
+                    draw_invader_once(canvas, canvas.rows.saturating_sub(7) as isize, frac(95_280,97_600),Rgb::MATRIX_GREEN);
                 }
             }
 

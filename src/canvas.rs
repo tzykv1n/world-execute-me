@@ -339,6 +339,53 @@ impl Canvas {
             (ch, fg, self.bg_cells[idx], false)
         } else { (' ', Rgb::BLACK, self.bg_cells[idx], false) }
     }
+    // Sparse overlays respect the scene behind every unpainted cell.
+    pub fn uncover(&mut self,x:usize,y:usize) {self.text_layer[y*self.cols+x]=None}
+    pub fn desktop(&mut self, ms:u64) {
+        use crate::timeline::{STYLES,palette};
+        let index=STYLES.partition_point(|s|s.0<=ms)-1;
+        let elapsed=ms-STYLES[index].0;
+        let speed=if ms>=147520 {160} else {580};
+        let palettes=[palette(index.saturating_sub(1)),palette(index)];
+        for y in 0..self.rows-1 {
+            let offset=(elapsed*120/speed) as usize;
+            let edge=if offset>=120 { self.cols } else {
+                (self.cols*offset/100).saturating_sub(y*self.cols/self.rows/5)
+            };
+            for x in 0..self.cols {
+                let i=y*self.cols+x;
+                let (base,accent)=palettes[usize::from(x<edge)];
+                let tint=|v:Rgb| Rgb::new(
+                    (v.r/4*3).saturating_add(base.r/2),
+                    (v.g/4*3).saturating_add(base.g/2),
+                    (v.b/4*3).saturating_add(base.b/2));
+                self.bg_cells[i]=tint(self.bg_cells[i]);
+                if let Some(tc)=&mut self.text_layer[i] {
+                    tc.bg=tc.bg.map(tint);
+                    if !tc.bold {tc.fg=tc.fg.lerp(accent,0.23)}
+                } else if self.braille_bits[i]!=0 {
+                    let n=self.braille_hits[i] as u16;
+                    for (channel,v) in [(&mut self.braille_r[i],accent.r),
+                        (&mut self.braille_g[i],accent.g),(&mut self.braille_b[i],accent.b)] {
+                        *channel=(*channel/8*7).saturating_add((v as u16/8)*n);
+                    }
+                }
+            }
+        }
+    }
+    pub fn over(&mut self, src:&Self, x:usize,y:usize) {
+        for j in 0..src.rows.min(self.rows.saturating_sub(y)) {
+            for i in 0..src.cols.min(self.cols.saturating_sub(x)) {
+                let (ch,mut fg,_,bold)=src.pixel(j*src.cols+i);
+                if ch==' ' {continue}
+                let bg=self.bg_cells[(y+j)*self.cols+x+i];
+                if fg.r.abs_diff(bg.r).max(fg.g.abs_diff(bg.g)).max(fg.b.abs_diff(bg.b))<80 {
+                    fg=if bg.g>150 {Rgb::new(14,18,42)} else {fg.lerp(Rgb::WHITE,0.58)};
+                }
+                self.put_char(x+i,y+j,ch,fg,Some(bg.scale(0.68)),bold);
+            }
+        }
+    }
     pub fn blit(&mut self, src: &Self, x: usize, y: usize) {
         for j in 0..src.rows {
             for i in 0..src.cols {
@@ -377,6 +424,8 @@ impl Canvas {
             for x in 0..self.cols {
                 let idx = row_off + x;
                 let (ch, fg, bg, bold) = self.pixel(idx);
+                // Discard imperceptible background noise before dirty-cell comparison.
+                let bg=if diff {Rgb::new(bg.r & 248,bg.g & 248,bg.b & 248)} else {bg};
                 if diff && idx < self.previous.len() &&
                         self.previous[idx] == (ch, fg, bg, bold) {
                     seek = true;
@@ -399,13 +448,11 @@ impl Canvas {
                     prev_bold = bold;
                 }
                 if prev_bg != Some(bg) {
-                    let _ =
-                        write!(out, "\x1b[48;2;{};{};{}m", bg.r, bg.g, bg.b);
+                    sgr(out,bg,false);
                     prev_bg = Some(bg);
                 }
                 if ch != ' ' && prev_fg != Some(fg) {
-                    let _ =
-                        write!(out, "\x1b[38;2;{};{};{}m", fg.r, fg.g, fg.b);
+                    sgr(out,fg,true);
                     prev_fg = Some(fg);
                 }
                 out.push(ch);
@@ -413,4 +460,13 @@ impl Canvas {
         }
         out.push_str("\x1b[0m");
     }
+}
+
+fn sgr(out:&mut String,c:Rgb,fg:bool) {
+    static DEC:std::sync::OnceLock<[String;256]>=std::sync::OnceLock::new();
+    let decimal=DEC.get_or_init(||std::array::from_fn(|i|i.to_string()));
+    out.push_str(if fg {"\x1b[38;2;"} else {"\x1b[48;2;"});
+    out.push_str(&decimal[c.r as usize]);out.push(';');
+    out.push_str(&decimal[c.g as usize]);out.push(';');
+    out.push_str(&decimal[c.b as usize]);out.push('m');
 }

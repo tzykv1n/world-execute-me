@@ -556,31 +556,6 @@ pub fn draw_god_proof(canvas: &mut Canvas, pane_w: usize, t: f32, show_qed: bool
     }
 }
 
-/// 01:28.34 - 01:31.44 | "Switch my gender / To F, to M"
-/// Giant crisp Venus (`♀`, crimson) morphing/switching with Mars (`♂`, cyan) on exact beat!
-pub fn draw_gender_glyph(canvas: &mut Canvas, pane_w: usize, _t: f32, is_male: bool) {
-    let (cx, cy) = focus_center(canvas, pane_w);
-    let r = stage_scale(canvas, pane_w) * 0.22;
-    let col = if is_male { Rgb::CYAN } else { Rgb::CRIMSON };
-    draw_ellipse_outline(canvas, cx, cy - if is_male { 0.0 } else { r * 0.25 }, r, r, col);
-    draw_ellipse_outline(canvas, cx, cy - if is_male { 0.0 } else { r * 0.25 }, r + 1.5, r + 1.5, Rgb::WHITE.scale(0.7));
-    if !is_male {
-        // Venus `♀` cross below
-        let by = cy + r * 0.75;
-        draw_thick_line(canvas, cx, by, cx, by + r * 1.15, col);
-        draw_thick_line(canvas, cx - r * 0.55, by + r * 0.62, cx + r * 0.55, by + r * 0.62, col);
-    } else {
-        // Mars `♂` arrow up-right
-        let x0 = cx + r * 0.70;
-        let y0 = cy - r * 0.70;
-        let x1 = cx + r * 1.55;
-        let y1 = cy - r * 1.45;
-        draw_thick_line(canvas, x0, y0, x1, y1, col);
-        draw_thick_line(canvas, x1, y1, x1 - r * 0.58, y1, col);
-        draw_thick_line(canvas, x1, y1, x1, y1 + r * 0.58, col);
-    }
-}
-
 /// 01:33.52 - 01:35.28 | "From AM to PM"
 /// Crisp horizon arc with blazing rising sun (`AM`) switching to crescent moon & stars (`PM`)!
 pub fn draw_am_pm_arc(canvas: &mut Canvas, pane_w: usize, t: f32, is_pm: bool) {
@@ -620,9 +595,9 @@ pub fn draw_am_pm_arc(canvas: &mut Canvas, pane_w: usize, t: f32, is_pm: bool) {
 
 /// 01:35.28 - 01:38.93 | "Oh, my switch role / To S, to M"
 /// Two interlocking role emblem rings flipping smoothly with bold `⇄` arrows!
-pub fn draw_role_swap(canvas: &mut Canvas, pane_w: usize, t: f32, is_m: bool) {
+pub fn draw_role_swap(canvas: &mut Canvas, pane_w: usize, t: f32, progress: f32) {
     let (cx, cy) = focus_center(canvas, pane_w);
-    let dx = stage_scale(canvas, pane_w) * 0.24 * (if is_m { -1.0 } else { 1.0 });
+    let dx = stage_scale(canvas, pane_w) * 0.24 * (PI*progress).cos();
     let r = stage_scale(canvas, pane_w) * 0.16;
     draw_ellipse_outline(canvas, cx - dx, cy, r, r, Rgb::CRIMSON);
     draw_ellipse_outline(canvas, cx + dx, cy, r, r, Rgb::CYAN);

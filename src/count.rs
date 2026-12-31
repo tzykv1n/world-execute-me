@@ -24,7 +24,7 @@ fn window(c: &mut Canvas, r: Rect, n: usize, word: &str, progress: f32, active: 
     let ink = INK[n].scale(if active { 1. } else { 0.68 });
     r.border(c, ink.scale(0.65));
     let label = MARKS[n];
-    c.draw_text((r.x+1) as isize, r.y as isize, label, ink, Some(Rgb::BLACK), true);
+    c.draw_text((r.x+1) as isize, r.y as isize, label, ink, None, true);
     let native = n == 3 || n == 5;
     let (w,h) = if native { (9,7) } else { (word.len()*6-1,5) };
     let condensed = !native && r.w-2<w && r.w-2>=word.len()*4-1;
@@ -91,21 +91,13 @@ pub fn draw(c: &mut Canvas, ms: u64, left: usize, width: usize) {
             if (x-left)%w == w-1 { continue }
             let (ch,fg,_,_) = c.pixel(y*c.cols+x);
             if ch != ' ' { debris.push((x,y,ch,fg)) }
-            c.put_char(x,y,' ',Rgb::BLACK,Some(Rgb::BLACK),false);
+            c.uncover(x,y);
         }
     }
     let band = ShellSandbox::pane_height(c.rows)+1;
     let height = (c.rows-2-band).min((c.cols/10).max(5));
     let y0 = band + (c.rows-2-band-height)/2;
     let p = ramp(ms,hit,hit+410);
-    if p > 0.0 {
-        for y in y0..y0+height {
-            for x in 0..c.cols {
-                let (ch,fg,bg,bold) = c.pixel(y*c.cols+x);
-                c.put_char(x,y,ch,fg.scale(1.-0.92*p),Some(bg.scale(1.-0.92*p)),bold);
-            }
-        }
-    }
     let mut k = 0;
     for y in 0..height {
         for x in 0..c.cols {
@@ -120,7 +112,7 @@ pub fn draw(c: &mut Canvas, ms: u64, left: usize, width: usize) {
             let ty = mix(b,y+y0);
             if tx < left && ty < band { continue }
             c.put_char(tx,ty,if p<0.88 { ch } else { '█' },
-                ink.lerp(Rgb::WHITE.lerp(Rgb::CRIMSON,v as f32/5.),p),Some(Rgb::BLACK),true);
+                ink.lerp(Rgb::WHITE.lerp(Rgb::CRIMSON,v as f32/5.),p),None,true);
         }
     }
 }

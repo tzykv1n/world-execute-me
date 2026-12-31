@@ -633,16 +633,16 @@ fn draw_osu_big_number(canvas: &mut Canvas, cx: f32, cy: f32, text: &str, px_sca
 pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     let pw = canvas.px_w as f32;
     let ph = canvas.px_h as f32;
-    let beat_f = t * (bpm / 60.0);
+    let beat_f = ms.saturating_sub(88340) as f32 * (bpm / 60000.0);
     let cur_beat = beat_f.floor() as i64;
     let beat_frac = beat_f.fract();
 
     // Keep circles strictly clear of the top-left code-lyric pane AND open center stage!
     let pos_for = |idx: i64| -> (f32, f32) {
         let f = idx as f32;
-        let side = if idx % 2 == 0 { 0.58 } else { 0.82 };
-        let nx = (side + 0.08 * (f * 1.13).sin()).clamp(0.32, 0.90);
-        let ny = (0.34 + 0.20 * (f * 1.67).cos()).clamp(0.18, 0.66);
+        let side = if idx % 2 == 0 { 0.28 } else { 0.72 };
+        let nx = (side + 0.08 * (f * 1.13).sin()).clamp(0.14, 0.86);
+        let ny = (0.48 + 0.17 * (f * 1.67).cos()).clamp(0.18, 0.66);
         (nx * pw, ny * ph)
     };
 
@@ -650,7 +650,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     let cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::GOLD, Rgb::VIOLET];
 
     // Subtle osu! playfield frame border (right side of code pane)
-    let pf_x0 = (crate::shell_fs::ShellSandbox::pane_width(canvas.cols,ms)+2)as f32*2.;
+    let pf_x0 = 2.;
     let pf_y0 = ph * 0.08;
     let pf_x1 = pw - 4.0;
     let pf_y1 = ph * 0.86;
@@ -698,7 +698,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
         // Reverse arrow at slider tail
         canvas.draw_text((x2 / 2.0) as isize, (y2 / 4.0) as isize, "◀", Rgb::WHITE, None, true);
 
-        let u = beat_frac;
+        let u = crate::timeline::ease(beat_frac);
         let iu = 1.0 - u;
         let ball_x = iu * iu * x0 + 2.0 * iu * u * mx + u * u * x2;
         let ball_y = iu * iu * y0 + 2.0 * iu * u * my + u * u * y2;
@@ -764,8 +764,15 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
         let ease = f * f * (3.0 - 2.0 * f);
         let (x0, y0) = pos_for(b0);
         let (x1, y1) = pos_for(b0 + 1);
-        let arc = (f * std::f32::consts::PI).sin() * ph * 0.05;
-        (x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease - arc)
+        let u=ease;
+        if b0%4==2 {
+            return (x0+(x1-x0)*u,y0+(y1-y0)*u-ph*0.28*u*(1.-u))
+        }
+        let (xp,yp)=pos_for(b0-1);
+        let (xn,yn)=pos_for(b0+2);
+        let spline=|a:f32,b:f32,p:f32,n:f32| a+(b-a)*u+
+            u*(1.-u)*((b-p)*(1.-u)-(n-a)*u)*0.5;
+        (spline(x0,x1,xp,xn),spline(y0,y1,yp,yn))
     };
     let mut prev_c: Option<(f32, f32)> = None;
     for k in 0..18 {
@@ -782,7 +789,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     canvas.plot_glow(cx, cy, Rgb::GOLD);
 
     // Clean combo counter (727x+) & live accuracy / rank badge
-    let combo = (cur_beat.max(0) as u64) + 700;
+    let combo = 1+((ms.saturating_sub(88340) as f32)*bpm/60000.) as u64;
     let combo_str = format!("{}x", combo);
     draw_osu_big_number(canvas, pw * 0.12, ph * 0.81, &combo_str, 1.8, Rgb::WHITE);
     let acc = 99.12 + ((t * 0.7).sin() * 0.45);
@@ -791,160 +798,42 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     canvas.draw_text(hud_x, hud_y, &format!("{:5.2}%", acc), Rgb::WHITE, None, true);
     canvas.draw_text(hud_x + 7, hud_y, if acc >= 99.4 { "SS" } else { " S" }, Rgb::GOLD, None, true);
 
-    // -------------------------------------------------------------------------
-    // 4K OSU!MANIA FALLING PIANO-TILE HIGHWAY (cleanly framed, hold tails, hit beams, beat grid!)
-    // -------------------------------------------------------------------------
-    if canvas.rows >= 14 && canvas.cols >= 52 {
-        let num_lanes = 4usize;
-        let lane_w = 12usize.min((canvas.cols.saturating_sub(18)) / num_lanes);
-        let total_lane_w = lane_w * num_lanes + (num_lanes - 1);
-        let board_x0 = ((canvas.cols as f32 * 0.56) as usize)
-            .saturating_sub(total_lane_w / 2)
-            .clamp(2, canvas.cols.saturating_sub(total_lane_w + 1));
-        let mid_y = (canvas.rows / 2).saturating_sub(1);
-        let receptor_y = canvas.rows.saturating_sub(2);
-        let travel_rows = receptor_y.saturating_sub(mid_y).max(4) as f32;
-        let highway_bg = Rgb::new(4, 6, 13);
+}
 
-        // Dark translucent highway backdrop + crisp outer border
-        for y in mid_y..=receptor_y {
-            for x in board_x0..board_x0 + total_lane_w {
-                canvas.put_char(x, y, ' ', Rgb::WHITE, Some(highway_bg), false);
+pub fn piano(c:&mut Canvas,ms:u64) {
+    let lead=1560.-720.*crate::timeline::ramp(ms,88340,103030);
+    let w=c.cols/4;
+    let y=c.rows-1;
+    let mut active=[false;4];
+    let ink=[Rgb::CYAN,Rgb::VIOLET,Rgb::GOLD,Rgb::CRIMSON];
+    for lane in 0..4 {
+        for j in 0..y { c.put_char(lane*w,j,'│',ink[lane].scale(0.38),None,false) }
+    }
+    for (_,slot) in words_in_window(ms.saturating_sub(950),ms+lead as u64) {
+        if !(88340..103030).contains(&slot.start_ms) {continue}
+        let start=slot.start_ms;
+        let end=if slot.emph {slot.end_ms} else {start+98};
+        if end<=ms {continue}
+        let row=|at:u64| (y as f32*(1.-at.saturating_sub(ms) as f32/lead)).round() as usize;
+        let base=(start/231) as usize%4;
+        let chord=slot.emph && start>=91440;
+        for lane in [base,(base+2)%4].into_iter().take(if chord {2} else {1}) {
+            let x=lane*w+1;
+            for j in row(end)..row(start).min(y) {
+                c.draw_text((x+w/2-2) as isize,j as isize,"▐▌",ink[lane].scale(0.65),None,false)
             }
-            if board_x0 > 0 {
-                canvas.put_char(board_x0 - 1, y, '┃', Rgb::CYAN.scale(0.65), Some(highway_bg), true);
-            }
-            if board_x0 + total_lane_w < canvas.cols {
-                canvas.put_char(board_x0 + total_lane_w, y, '┃', Rgb::CYAN.scale(0.65), Some(highway_bg), true);
-            }
-        }
-
-        // 130 BPM scrolling horizontal measure lines
-        let beat_ms = 60_000.0 / bpm.max(60.0);
-        let lead_ms = 1_520.0 - 680.0*crate::timeline::ramp(ms,88340,103030);
-        let phase = (ms as f32 % beat_ms) / beat_ms;
-        for b in 0..4 {
-            let line_frac = (phase * 0.25 + b as f32 * 0.25).clamp(0.0, 1.0);
-            let gy = (mid_y as f32 + line_frac * travel_rows) as usize;
-            if gy >= mid_y && gy < receptor_y {
-                for x in board_x0..board_x0 + total_lane_w {
-                    canvas.put_char(x, gy, '┄', Rgb::new(34, 48, 76), Some(highway_bg), false);
-                }
+            if ms>=start {active[lane]=true}
+            else {
+                let note=if lane==base {slot.text} else {"◆"};
+                c.draw_text(x as isize,row(start).min(y-1) as isize,
+                    &note.chars().take(w-1).collect::<String>(),ink[lane],None,true)
             }
         }
-
-        // Crisp vertical lane dividers
-        for l in 1..num_lanes {
-            let gx = board_x0 + l * (lane_w + 1) - 1;
-            for y in mid_y..receptor_y {
-                canvas.put_char(gx, y, '│', Rgb::new(42, 60, 96), Some(highway_bg), false);
-            }
-        }
-
-        let slots = words_in_window(ms.saturating_sub(240), ms + lead_ms as u64);
-        let mut lane_flash = [false; 4];
-
-        for (_cue, slot) in slots {
-            let lane = ((slot.start_ms / 190) as usize) % num_lanes;
-            let lx = board_x0 + lane * (lane_w + 1);
-            let dt_to_hit = slot.start_ms as f32 - ms as f32;
-            let frac = (1.0 - (dt_to_hit / lead_ms)).clamp(0.0, 1.04);
-            let tile_y = (mid_y as f32 + frac * travel_rows).round() as isize;
-            let hitting = dt_to_hit <= 85.0 && dt_to_hit >= -190.0;
-            if hitting {
-                lane_flash[lane] = true;
-            }
-
-            let lane_col = match lane {
-                0 => Rgb::CYAN,
-                1 => Rgb::new(190, 120, 255),
-                2 => Rgb::GOLD,
-                _ => Rgb::CRIMSON,
-            };
-
-            // Glowing vertical impact beam shooting up the lane when hit!
-            if hitting {
-                for by in mid_y..receptor_y {
-                    let fade = (by - mid_y) as f32 / travel_rows.max(1.0);
-                    let beam_col = lane_col.scale(0.18 + 0.35 * fade);
-                    for bx in 0..lane_w {
-                        canvas.put_char(lx + bx, by, '▒', beam_col, Some(highway_bg), false);
-                    }
-                }
-            }
-
-            // Long-note hold tail for emphasized words (`slot.emph`)!
-            if slot.emph {
-                let tail_rows = ((slot.end_ms.saturating_sub(slot.start_ms)) as f32 / 140.0).clamp(1.0, 4.0) as isize;
-                for tr in 1..=tail_rows {
-                    let ty = tile_y - tr;
-                    if ty >= mid_y as isize && ty < receptor_y as isize {
-                        let pad = lane_w.saturating_sub(4) / 2;
-                        let tail = format!("{}████{}", " ".repeat(pad), " ".repeat(lane_w.saturating_sub(4 + pad)));
-                        canvas.draw_text(lx as isize, ty, &tail, lane_col.scale(0.65), Some(highway_bg), false);
-                    }
-                }
-            }
-
-            let tile_bg = if hitting {
-                if (ms / 55) % 2 == 0 { Rgb::WHITE } else { lane_col }
-            } else {
-                lane_col.scale(0.45)
-            };
-            let tile_fg = if hitting { Rgb::new(4, 6, 12) } else { Rgb::WHITE };
-
-            let mut label: String = slot.text.chars().take(lane_w).collect();
-            while label.chars().count() < lane_w {
-                if (lane_w - label.chars().count()) % 2 == 0 {
-                    label.insert(0, ' ');
-                } else {
-                    label.push(' ');
-                }
-            }
-            if tile_y >= mid_y as isize && tile_y <= receptor_y as isize {
-                canvas.draw_text(lx as isize, tile_y, &label, tile_fg, Some(tile_bg), true);
-            }
-        }
-
-        // Judgment banner floating cleanly above highway when a key triggers!
-        if lane_flash.iter().any(|&f| f) {
-            let (j_txt, j_col) = match (ms / 240) % 3 {
-                0 => ("MARVELOUS", Rgb::GOLD),
-                1 => ("PERFECT", Rgb::CYAN),
-                _ => ("GREAT", Rgb::MATRIX_GREEN),
-            };
-            let jx = board_x0 + total_lane_w / 2;
-            canvas.draw_text(jx as isize - j_txt.len() as isize / 2, mid_y.saturating_sub(1) as isize, j_txt, j_col, None, true);
-        }
-
-        // Flashing piano key receptors
-        for lane in 0..num_lanes {
-            let lx = board_x0 + lane * (lane_w + 1);
-            let flash = lane_flash[lane];
-            let lcol = match lane {
-                0 => Rgb::CYAN,
-                1 => Rgb::VIOLET,
-                2 => Rgb::GOLD,
-                _ => Rgb::CRIMSON,
-            };
-            let rec_fg = if flash { Rgb::new(4, 6, 14) } else { lcol };
-            let rec_bg = if flash { Rgb::WHITE } else { Rgb::new(10, 14, 26) };
-            let key_label = match lane {
-                0 => "[ D ]",
-                1 => "[ F ]",
-                2 => "[ J ]",
-                _ => "[ K ]",
-            };
-            let box_s = if flash {
-                "▀".repeat(lane_w)
-            } else if lane_w >= 5 {
-                let pad = (lane_w - 5) / 2;
-                format!("{}{}{}", "═".repeat(pad), key_label, "═".repeat(lane_w - 5 - pad))
-            } else {
-                "═".repeat(lane_w)
-            };
-            canvas.draw_text(lx as isize, receptor_y as isize, &box_s, rec_fg, Some(rec_bg), flash);
-        }
+    }
+    for i in 0..4 {
+        let key=["D","F","J","K"][i];
+        let label=if active[i] {format!(">{key}<")} else {format!("[{key}]")};
+        c.draw_text((i*w+w/2-1) as isize,y as isize,&label,if active[i]{Rgb::WHITE}else{ink[i]},None,true);
     }
 }
 

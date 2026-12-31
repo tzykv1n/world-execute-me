@@ -57,7 +57,7 @@ impl World {
                 {
                     if msg.len() + 2 < c.cols - pane {
                         c.draw_text((o.0 as isize - msg.len() as isize) / 2,
-                            c.rows as isize - 4, msg, gold, Some(Rgb::new(4, 10, 22)),
+                            c.rows as isize - 4, msg, gold, None,
                             true)
                     }
                 };
@@ -209,7 +209,7 @@ impl World {
                 c.draw_text(x, 3, " W  ┃ O ", Rgb::MATRIX_GREEN,
                     Some(Rgb::new(4, 48, 25)), true);
                 c.draw_text(x, 4, " 99.1 % ", Rgb::MATRIX_GREEN,
-                    Some(Rgb::BLACK), false)
+                    None, false)
             }
             29280..36770 => {
                 for v in [V(1., 0., 0.), V(0., 1., 0.), V(0., 0., 1.)] {
@@ -350,7 +350,7 @@ fn bridge(c: &mut Canvas, o: V, r: f32, w: f32, t: f32) {
     c.draw_line(o.0, nodes[2].1, o.0, nodes[3].1, Rgb::CYAN);
     for (p, s) in [(nodes[2], "+"), (o, "[R]"), (nodes[3], "-")] {
         c.draw_text((p.0 / 2.) as isize - s.len() as isize / 2,
-            (p.1 / 4.) as isize, s, Rgb::WHITE, Some(Rgb::BLACK), true)
+            (p.1 / 4.) as isize, s, Rgb::WHITE, None, true)
     }
     let mut cap = 0f32;
     for j in (0..160).rev() {

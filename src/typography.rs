@@ -396,8 +396,8 @@ pub fn draw_styled_banner(
                                 if px == '█' {
                                     let x = gx + rx as isize * 2;
                                     if x >= 0 && x + 1 < canvas.cols as isize {
-                                        canvas.put_char(x as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
-                                        canvas.put_char((x + 1) as usize, y as usize, glyph_ch, row_col, Some(Rgb::new(8, 2, 10)), true);
+                                        canvas.put_char(x as usize, y as usize, glyph_ch, row_col, None, true);
+                                        canvas.put_char((x + 1) as usize, y as usize, glyph_ch, row_col, None, true);
                                         if y + 1 < canvas.rows as isize {
                                             canvas.put_char((x + 1) as usize, (y + 1) as usize, '░', shadow, None, false);
                                         }
@@ -530,7 +530,7 @@ pub fn draw_styled_banner(
             }
         } else {
             let spaced: String = text.chars().map(|c| format!("{} ", c)).collect();
-            canvas.draw_text_centered(cy + 2, &spaced, fg, Some(Rgb::new(10, 12, 22)), true);
+            canvas.draw_text_centered(cy + 2, &spaced, fg, None, true);
         }
         return;
     };

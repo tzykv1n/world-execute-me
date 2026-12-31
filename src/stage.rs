@@ -65,7 +65,7 @@ fn execution(c: &mut Canvas, surface: &mut Canvas, ms: u64, pane: usize) {
         if ms - CUES[idx].start_ms > 80 {
             surface.draw_text_centered(9, label, Rgb::WHITE, Some(Rgb::BLACK), true);
         }
-        c.blit(surface, left, y);
+        c.over(surface, left, y);
     }
 }
 struct Fragment {
@@ -205,6 +205,9 @@ impl Show {
         if (147520..169610).contains(&ms) || (171770..173110).contains(&ms) {
             execution(c, &mut self.inset, ms, ShellSandbox::pane_width(c.cols, ms));
         }
+        if (88340..103030).contains(&ms) {
+            crate::memory::rhythm(c,&mut self.inset,ms,ShellSandbox::pane_width(c.cols,ms));
+        }
         self.shell.render_overlay(c, ms);
         if self.windows && !(161510..162230).contains(&ms) && self.shell.vm.live("memory") { self.windows(c, ms) }
         if self.shell.vm.live("time.service") && !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
@@ -214,6 +217,7 @@ impl Show {
         if (59200..63600).contains(&ms) { crate::sprites::draw_pursuit(c, ms) }
         crate::render_bottom_glitch_bar(c, ms, cue, f);
         self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
+        c.desktop(ms);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
         if (147520..169610).contains(&ms) {
