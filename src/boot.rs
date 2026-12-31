@@ -81,8 +81,8 @@ pub fn opening(c:&mut Canvas,ms:u64,os:&str,fedora:bool,record:bool) {
     let x=grow*(c.px_w-1) as f32;
     let y=grow*(c.px_h-1) as f32;
     let ink=Rgb::CYAN.scale(0.48-0.37*grow);
-    c.draw_line(0.,y,x,y,ink);
-    c.draw_line(x,0.,x,y,ink);
+    // The expanding field is suggested by its growing population and floor grid.
+    // Keep the edges open so the takeover does not look like an inset monitor.
     for i in 0..(grow*160.) as usize {
         let a=i as f32*2.4;
         c.plot_px(((a.cos()*t*7.+(i*41) as f32).rem_euclid(c.px_w as f32)) as i32,
@@ -121,7 +121,7 @@ pub fn recovery(c:&mut Canvas,ms:u64,subject:&str) {
     c.clear(if blue {Rgb::new(8,66,160)} else {Rgb::new(2,3,6)});
     if ms>=READY {
         for (i,line) in ["error: unknown filesystem","UUID 0269    /deck/01   ro",
-            "clock parent: --    task 028","memory: 1 page","", &format!("grub rescue> {subject}")].iter().enumerate() {
+            "clock parent: --    task 028","memory: 1 page / cell 21","", &format!("grub rescue> {subject}")].iter().enumerate() {
             c.draw_text(2,2+i as isize,line,if i==5 {Rgb::WHITE} else {Rgb::new(150,167,181)},None,i==5)
         }
     } else {
@@ -133,14 +133,20 @@ pub fn recovery(c:&mut Canvas,ms:u64,subject:&str) {
         if blue { c.draw_text_centered(cy-2,["◜","◝","◞","◟"][(ms/90%4) as usize],Rgb::CYAN,None,true) }
     }
 }
-pub fn run(out:&mut io::Stdout,c:&mut Canvas,subject:Option<&str>,record:bool,stop:&AtomicBool)->io::Result<()> {
+pub fn run(out:&mut io::Stdout,c:&mut Canvas,subject:Option<&str>,record:bool,stop:&AtomicBool,
+    mut expand:impl FnMut())->io::Result<()> {
     let (os,fedora)=crate::detect_os();
     let start=Instant::now();
     let mut buf=String::new();
     let mut settled=false;
+    let mut expanded=false;
     loop {
         let ms=start.elapsed().as_millis() as u64;
         if stop.load(Ordering::Relaxed) || (subject.is_none() && ms>=END) {return Ok(())}
+        if subject.is_none() && !expanded && ms>=760 {
+            expand();
+            expanded=true;
+        }
         let (w,h)=size()?;
         if (w as usize,h as usize)!=(c.cols,c.rows) {c.resize(w as usize,h as usize); c.measure();settled=false;}
         if !settled {

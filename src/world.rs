@@ -95,6 +95,10 @@ impl World {
             let radial = 0.6 + (i as f32 * 0.754877).fract();
             let star = v.turn(t * (0.09 + 0.035 * k)) * radial;
             let mut p = star.project(o, w.min(c.px_h as f32 * 0.62), 0.24);
+            if (146400..205560).contains(&ms) {
+                let impulse = (1. - ramp(ms,146400,151000))*0.44 + 0.09;
+                p = o.mix(p,1.+impulse);
+            }
             let mut col =
                 cyan.lerp(Rgb::VIOLET,
                         v.1 * 0.5 + 0.5).scale(0.4 + 0.35 * (a + t).cos());
@@ -133,13 +137,18 @@ impl World {
                             -0.48 * (angle - u * freq).sin(), 0.), wave);
                 let knot = V(1.28 * d, (2. * a).sin() * 0.62, 0.38 * s);
                 pos = pos.mix(knot.turn(0.45 * (t * 2.).sin()), infinity);
-                p = p.mix(pos.project(o, r, 0.25), gather);
+                let mut projected=pos.project(o,r,0.25);
+                projected.1=o.1+(projected.1-o.1)/c.aspect;
+                p = p.mix(projected, gather);
                 col =
                     cyan.lerp(gold,
                             0.5 + 0.5 * pos.2).scale(0.75 - 0.4 * pos.2);
-                if flat > 0. && wave < 1. && i < 65 {
+                if (36770..40360).contains(&ms) {
+                    col = col.scale(0.23);
+                }
+                if flat > 0. && ms < 36770 && i < 65 {
                     let b = angle - i as f32 * 0.023;
-                    c.plot_glow(o.0 + b.cos() * r, o.1 - b.sin() * r,
+                    c.plot_glow(o.0 + b.cos() * r, o.1 - b.sin() * r/c.aspect,
                         gold.scale(1. - i as f32 / 65.))
                 }
             }
@@ -220,7 +229,8 @@ impl World {
                     c.draw_line(o.0, o.1, q.0, q.1, cyan)
                 }
                 if ms >= 33010 {
-                    let p = o + V(angle.cos(), -angle.sin(), 0.) * r;
+                    let (x,y)=c.radial_point(o.0,o.1,r,-angle);
+                    let p=V(x,y,0.);
                     c.draw_line(o.0, o.1, p.0, p.1, gold);
                     c.plot_glow(p.0, p.1, Rgb::WHITE);
                     let radius = (w - 8.) / std::f32::consts::PI;
@@ -231,25 +241,35 @@ impl World {
                 } else { label(c, "R³   x² + y² + z² = r²") }
             }
             36770..40360 => {
-                let center = o + V(-0.57 * r - 0.48 * r, 0., 0.);
-                let p =
-                    center + V(angle.cos(), -angle.sin(), 0.) * (r * 0.48);
-                c.draw_circle(center.0, center.1, r * 0.48, cyan);
-                c.draw_line(center.0, center.1, p.0, p.1, gold);
-                c.draw_line(p.0, p.1, o.0 - r * 0.57, p.1, gold);
-                c.plot_glow(p.0, p.1, Rgb::WHITE);
+                let radius = r*0.48;
+                let center = o.0-r*1.05;
+                let join = center+radius;
+                let width = w*1.4;
+                let (x,y) = c.radial_point(center,o.1,radius,-angle);
+                c.draw_circle(center,o.1,radius,cyan);
+                c.draw_line(center,o.1,x,y,gold);
+                c.draw_line(x,y,join,y,gold);
+                c.plot_glow(x,y,Rgb::WHITE);
+                let phase = |u:f32| -angle+TAU*1.25*u;
+                let mut prev=(join,y);
+                for i in 1..=(width as usize).max(1) {
+                    let u=i as f32/(width as usize).max(1) as f32;
+                    let (_,next_y)=c.radial_point(center,o.1,radius,phase(u));
+                    let next=(join+width*u,next_y);
+                    c.draw_line(prev.0,prev.1,next.0,next.1,cyan);
+                    prev=next;
+                }
                 if ms >= 38270 {
-                    for i in 0..5 {
-                        let u = i as f32 * 0.19;
-                        let b = angle - u * TAU * 1.25;
-                        let x = o.0 - r * 0.57 + w * 1.4 * u;
-                        let y = o.1 - r * 0.48 * b.sin();
-                        let dy = r * 0.48 * b.cos() * TAU * 1.25 / 1.4 * 0.12;
-                        c.draw_line(x - w * 0.12, y - dy, x + w * 0.12, y + dy,
-                            red);
-                        c.plot_glow(x, y, gold)
+                    for i in 1..=5 {
+                        let u=i as f32*0.15;
+                        let x=join+width*u;
+                        let (_,y)=c.radial_point(center,o.1,radius,phase(u));
+                        let dx=width*0.065;
+                        let dy=radius/c.aspect*phase(u).cos()*TAU*1.25*0.065;
+                        c.draw_line(x-dx,y-dy,x+dx,y+dy,red);
+                        c.plot_glow(x,y,gold);
                     }
-                    label(c, "d sin θ / dθ = cos θ")
+                    label(c,"d sin θ / dθ = cos θ");
                 }
             }
             40360..44040 => {
@@ -282,7 +302,12 @@ impl World {
                 label(c, "P = P₀ + ρgh")
             }
             91440..95280 => self.orbit.trace(c, o, r * 1.07, t * 0.39, 4),
-            141500..147520 => crate::memory::discharge(c,o,r,ms,self.reduced),
+            133900..147520 => {
+                if ms >= 146800 {
+                    crate::memory::discharge(c,o,r,ms,self.reduced);
+                }
+                crate::incursion::draw(c,o,w,r,ms,self.reduced);
+            }
             103030..110400 if !self.reduced && (t * 130. / 60.).fract() < 0.16
                 => c.shake((ms / 230) % 2 == 0),
             184330..187970 => self.heart.trace(c, o, r * 0.9, t * 0.32, 8),

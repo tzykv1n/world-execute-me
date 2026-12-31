@@ -189,32 +189,32 @@ pub fn rewind(c:&mut Canvas,o:V,r:f32,ms:u64) {
 
 pub fn departure(c:&mut Canvas,o:V,r:f32,ms:u64) {
     let t=(ms-110400) as f32*0.001;
-    let travel=ramp(ms,111980,114750);
+    let travel=ramp(ms,110640,111980);
     let phase=t*PI*0.68;
     let ghost=o+V(0.44*r,0.,0.);
     let a=o+V(phase.cos(),phase.sin()*0.7,0.)*r*0.54;
     let b=o*2.-a;
     let me=a.mix(ghost+V(phase.cos(),phase.sin()*0.72,0.)*r*0.64,travel);
-    let you=b.mix(ghost,travel)+V(ramp(ms,114750,115600)*r,0.,0.);
-    c.draw_circle(me.0,me.1,r*0.14,Rgb::CYAN);
+    let you=b.mix(ghost,travel)+V(ramp(ms,111980,112890)*r,0.,0.);
+    c.draw_circle(me.0,me.1,r*0.23,Rgb::CYAN);
     c.plot_glow(me.0,me.1,Rgb::WHITE);
-    let end=if ms<114750 {you} else {ghost};
-    let q=if ms<114750 {1.} else {(t*2.).fract()*0.87};
+    let end=if ms<111980 {you} else {ghost};
+    let q=if ms<111980 {1.} else {(t*2.).fract()*0.87};
     for i in 0..(q*90.) as usize {
         let u=i as f32/90.;
         let v=me.mix(end,u);
         c.plot_px(v.0 as i32,(v.1+r*0.08*(u*PI).sin()*(u*18.-t*8.).sin()) as i32,Rgb::CYAN);
     }
-    if ms<115600 {c.draw_circle(you.0,you.1,r*0.14,Rgb::GOLD)}
-    if ms>=114750 {
+    if ms<112890 {c.draw_circle(you.0,you.1,r*0.23,Rgb::GOLD)}
+    if ms>=111980 {
         for i in 0..48 {
             let f=i as f32*2.4;
-            let d=r*(0.14+0.16*ramp(ms,114750,117950)*(f*3.).sin());
+            let d=r*(0.14+0.16*ramp(ms,111980,117950)*(f*3.).sin());
             c.plot_px((ghost.0+d*f.cos()) as i32,(ghost.1+d*f.sin()) as i32,
-                Rgb::GOLD.scale(1.-ramp(ms,114750,117950)));
+                Rgb::GOLD.scale(1.-ramp(ms,111980,117950)));
         }
         c.draw_text((ghost.0/2.) as isize-6,(ghost.1/4.) as isize+3,
-            if ms<115600 {"SYN ..."} else {"EPIPE  /you"},Rgb::CRIMSON,None,false);
+            if ms<112890 {"SYN ..."} else {"EPIPE  /you"},Rgb::CRIMSON,None,false);
     }
 }
 #[test]

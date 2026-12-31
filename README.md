@@ -32,7 +32,7 @@ The original terminal remains the stage. The player uses its alternate screen. O
 
 **Live runs request desktop capture by default.** This may record other visible applications and system audio. Pass `--no-record` to disable it. The default destination is ~/Videos. Choose a new MP4 path with `--record-out`. Capture needs wf-recorder or grim plus FFmpeg with libopenh264. Recording is best effort. The fallback uses the local audio file and a nominal 24 fps capture rate.
 
-## Performance in v0.20.0
+## Performance in v0.21.0
 
 The 14 scenes follow the original 102 cues. Each of the 98 nonempty lyrics has a distinct language. The editor shows simulated execution and preserves the supplied output. The four other slots carry visual or system events. The stage combines the existing fluid, rhythm, eye and title animation with a depth-buffered mesh, Fourier paths, an electrical bridge, spring-linked bodies and a character collapse.
 
@@ -43,6 +43,8 @@ The three most recent vocal outputs scroll together as the editor changes langua
 Watch the gaps between windows. A small solar system loses gravity, an ant changes its own terrain, and a stray letter tries to leave the screen. Low quality limits these scenes to one secondary animation at a time.
 
 The bottom row tracks **uninstallation** from 0% with one year remaining to 100% with zero seconds remaining. It moves through 46 removal interfaces. Debian and Ubuntu retain fictional configuration files after removing their packages and then show a separate purge. Impossible estimates, dependency errors and apparent damage belong to the simulation. The destructive text is never sent to a shell.
+
+The opening globe carries a wave along its surface. Later, two planets approach and their fields generate opposing beams. A small colony seeded during SIMULATION continues evolving through the removals. The [spatial audit](docs/SPATIAL-AUDIT.md) records the cue review.
 
 ## Terminal density
 

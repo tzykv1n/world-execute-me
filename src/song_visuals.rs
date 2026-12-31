@@ -201,13 +201,14 @@ pub fn draw_wireframe_globe(canvas: &mut Canvas, pane_w: usize, t: f32, build_fr
     let tilt = 0.34f32;
     let (st, ct) = tilt.sin_cos();
 
+    let aspect = canvas.aspect;
     let proj = |lat: f32, lon: f32| -> (f32, f32, f32) {
         let x0 = lat.cos() * (lon + rot_y).sin();
         let y0 = lat.sin();
         let z0 = lat.cos() * (lon + rot_y).cos();
         let y1 = y0 * ct - z0 * st;
         let z1 = y0 * st + z0 * ct;
-        (cx + x0 * r * 1.12, cy - y1 * r, z1)
+        (cx + x0 * r, cy - y1 * r / aspect, z1)
     };
 
     // Latitude rings
@@ -217,6 +218,7 @@ pub fn draw_wireframe_globe(canvas: &mut Canvas, pane_w: usize, t: f32, build_fr
         for s in 0..48 {
             let lon = s as f32 / 48.0 * TAU;
             let (px, py, pz) = proj(lat, lon);
+            if pz < 0.0 { continue; }
             let col = if pz >= 0.0 {
                 Rgb::CYAN.lerp(Rgb::MATRIX_GREEN, sim_lit * 0.5)
             } else {
@@ -233,6 +235,7 @@ pub fn draw_wireframe_globe(canvas: &mut Canvas, pane_w: usize, t: f32, build_fr
         for s in 0..40 {
             let lat = -PI * 0.5 + (s as f32 / 39.0) * PI;
             let (px, py, pz) = proj(lat, lon);
+            if pz < 0.0 { continue; }
             let col = if pz >= 0.0 {
                 Rgb::CYAN.lerp(Rgb::GOLD, sim_lit * 0.4)
             } else {
@@ -251,6 +254,15 @@ pub fn draw_wireframe_globe(canvas: &mut Canvas, pane_w: usize, t: f32, build_fr
             if pz > 0.05 {
                 canvas.plot_glow(px, py, Rgb::GOLD.lerp(Rgb::WHITE, (t * 4.0 + i as f32).sin() * 0.5 + 0.5));
             }
+        }
+    }
+    // A travelling latitude on the same tilted sphere. The horizon clips its far arc.
+    let wave_lat = -PI * 0.5 + PI * ((t - 10.9) / 3.88).clamp(0., 1.);
+    for i in 0..160 {
+        let (x, y, depth) = proj(wave_lat, i as f32 * TAU / 160.);
+        if depth >= 0. {
+            canvas.plot_px(x.round() as i32, y.round() as i32,
+                Rgb::MATRIX_GREEN.lerp(Rgb::WHITE, depth * 0.65));
         }
     }
 }

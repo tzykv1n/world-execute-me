@@ -189,6 +189,7 @@ pub struct Show {
     inset: Canvas,
     finale: Finale,
     margins: crate::micro::Margins,
+    colony: crate::colony::Colony,
     pub windows: bool,
     last: u64,
 }
@@ -200,6 +201,7 @@ impl Show {
             inset: Canvas::new(1, 1),
             finale: Finale::default(),
             margins: Default::default(),
+            colony: Default::default(),
             windows: true,
             last: 0,
         }
@@ -239,7 +241,7 @@ impl Show {
         }
         self.shell.render_overlay(c, ms);
         if self.windows && !(161510..162230).contains(&ms) && self.shell.vm.live("memory") { self.windows(c, ms) }
-        if self.shell.vm.live("time.service") && !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
+        if !(110400..117950).contains(&ms) && self.shell.vm.live("time.service") && !(147520..169610).contains(&ms) && !(60000..65900).contains(&ms) &&
                 !(88340..103030).contains(&ms) {
             crate::notif_ui::render_custom_notification(c, ms)
         }
@@ -247,6 +249,7 @@ impl Show {
         crate::render_bottom_glitch_bar(c, ms, cue, f);
         c.desktop(ms);
         self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
+        self.colony.draw(c,ms,ShellSandbox::pane_width(c.cols,ms));
         self.finale.remember(c,ms);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
@@ -305,6 +308,26 @@ impl Show {
             return
         }
         let Some(r) = Rect::inset(c.cols, c.rows, ms) else { return };
+        if (133900..147520).contains(&ms) {
+            use crate::math_art::*;
+            self.inset.resize(r.w-2,r.h-2);
+            self.inset.clear(Rgb::new(4,7,17));
+            let t=ms as f32*0.001;
+            match ((ms-133900)/2700)%5 {
+                0=>draw_double_pendulum(&mut self.inset,t*1.35),
+                1=>draw_lorenz(&mut self.inset,t*1.2,Rgb::CYAN,Rgb::GOLD),
+                2=>draw_aizawa_attractor(&mut self.inset,t*1.2,Rgb::CRIMSON,Rgb::GOLD),
+                3=>draw_rossler_attractor(&mut self.inset,t*1.2,Rgb::GOLD,Rgb::CYAN),
+                _=>draw_halvorsen_attractor(&mut self.inset,t*1.25,Rgb::MATRIX_GREEN,Rgb::VIOLET),
+            }
+            if ms>=146400 {
+                draw_spark_fireworks(&mut self.inset,t,Rgb::GOLD,Rgb::VIOLET);
+            }
+            r.border(c,Rgb::VIOLET);
+            c.blit(&self.inset,r.x+1,r.y+1);
+            return;
+        }
+        if (110400..117950).contains(&ms) {return;}
         if (128420..133900).contains(&ms) {
             r.border(c, Rgb::CRIMSON);
             for (i, msg) in

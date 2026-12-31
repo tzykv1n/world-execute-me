@@ -241,13 +241,16 @@ impl Canvas {
         }
     }
 
+    pub fn radial_point(&self, cx:f32, cy:f32, radius:f32, angle:f32)->(f32,f32) {
+        (cx+radius*angle.cos(),cy+radius*angle.sin()/self.aspect)
+    }
+
     pub fn draw_circle(&mut self, cx: f32, cy: f32, radius: f32, color: Rgb) {
         if radius < 0.5 { return; }
         let steps = (radius * 6.5).clamp(16.0, 360.0) as usize;
         for i in 0..steps {
             let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
-            let x = cx + a.cos() * radius;
-            let y = cy + a.sin() * radius/self.aspect;
+            let (x,y) = self.radial_point(cx,cy,radius,a);
             self.plot_px(x.round() as i32, y.round() as i32, color);
         }
     }
@@ -485,4 +488,18 @@ fn sgr(out:&mut String,c:Rgb,fg:bool,indexed:bool) {
     out.push_str(&decimal[c.r as usize]);out.push(';');
     out.push_str(&decimal[c.g as usize]);out.push(';');
     out.push_str(&decimal[c.b as usize]);out.push('m');
+}
+
+#[test]
+fn radial_coordinates_respect_cell_metric() {
+    for aspect in [0.6,1.,1.6] {
+        let mut c=Canvas::new(124,36);
+        c.aspect=aspect;
+        for i in 0..360 {
+            let a=i as f32*std::f32::consts::TAU/360.;
+            let (x,y)=c.radial_point(80.,50.,20.,a);
+            assert!(((x-80.).powi(2)+((y-50.)*aspect).powi(2)-400.).abs()<0.001);
+            assert!((y-(50.+20.*a.sin()/aspect)).abs()<0.0001);
+        }
+    }
 }

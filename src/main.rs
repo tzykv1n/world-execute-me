@@ -1,3 +1,5 @@
+mod incursion;
+mod colony;
 mod profile;
 mod memory;
 mod desktop;
@@ -302,14 +304,16 @@ fn main() -> io::Result<()> {
         cli.seek_ms.or_else(||
                         cli.scene.and_then(SceneId::from_index).map(scene_start_ms)).unwrap_or(0).min(duration
                 - 1);
-    let _desktop = desktop::Desktop::enter(!cli.no_desktop_theme);
+    let mut desktop = None;
     let _terminal = TerminalGuard::enter()?;
     let mut stdout = io::stdout();
     let (w, h) = size()?;
     let record = !cli.no_record && !cli.no_desktop_theme;
     let mut canvas = Canvas::new(w as usize, h as usize);
     canvas.measure();
-    boot::run(&mut stdout,&mut canvas,None,record,&stop)?;
+    boot::run(&mut stdout,&mut canvas,None,record,&stop,|| {
+        desktop = Some(desktop::Desktop::enter(!cli.no_desktop_theme));
+    })?;
     if stop.load(std::sync::atomic::Ordering::Relaxed) { return Ok(()) }
     let mut buf = String::with_capacity(131072);
     let frame = Duration::from_secs_f64(1. / cli.fps.clamp(15, 120) as f64);
@@ -378,7 +382,7 @@ fn main() -> io::Result<()> {
     }
     let subject: String =
         cli.subject.chars().filter(|c| !c.is_control()).take(40).collect();
-    boot::run(&mut stdout,&mut canvas,Some(&subject),false,&stop)?;
+    boot::run(&mut stdout,&mut canvas,Some(&subject),false,&stop,|| {})?;
     drop(_terminal);
     if cli.profile {stats.report(true)}
     Ok(())

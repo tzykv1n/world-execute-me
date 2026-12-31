@@ -271,7 +271,7 @@ fn overlay_preserves_negative_space_and_palette_moves() {
 fn departure_follows_endpoint_loss() {
     let mut c=Canvas::new(124,36);
     let mut s=stage::Show::new(124);
-    for (ms,state) in [(114760,"SYN"),(115601,"EPIPE")] {
+    for (ms,state) in [(112000,"SYN"),(113000,"EPIPE")] {
         s.frame(&mut c,ms);
         assert!((0..c.rows).any(|y|row(&c,y).contains(state)));
     }

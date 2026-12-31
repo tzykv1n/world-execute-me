@@ -1,10 +1,10 @@
 use crate::canvas::{Canvas, Rgb};
 use crate::lyrics::{active_word_at, LyricCue, SceneId, BPM};
 use crate::math_art::{
-    draw_3d_torus, draw_aizawa_attractor, draw_algebraic_heart, draw_chladni,
-    draw_danmaku, draw_double_pendulum, draw_edge_spectrum, draw_fft_bars, draw_fractal_bg,
-    draw_halvorsen_attractor, draw_lorenz,  draw_red_room_floor,
-    draw_rossler_attractor, draw_spark_fireworks, draw_tron_grid, GameOfLife, MatrixRain,
+    draw_3d_torus, draw_algebraic_heart, draw_chladni,
+    draw_danmaku, draw_edge_spectrum, draw_fft_bars,
+    draw_red_room_floor,
+    draw_tron_grid, GameOfLife, MatrixRain,
 };
 use crate::physics::FluidWorld;
 use crate::shell_fs::ShellSandbox;
@@ -181,7 +181,7 @@ impl SceneEngine {
         }
 
         let wave_tint = match cue.scene {
-            SceneId::VibrationComplete | SceneId::YouHaveLeft => Some(col_a.scale(0.6)),
+            SceneId::VibrationComplete => Some(col_a.scale(0.6)),
             _ => None,
         };
         canvas.clear(base_bg);
@@ -392,7 +392,7 @@ impl SceneEngine {
 
             SceneId::YouHaveLeft => {
                 // "Though you have left (x5) / You have left me in isolation"
-                self.rain.render(canvas, Rgb::new(110, 145, 195), Rgb::new(35, 52, 78), 4, frame);
+                // The broken connection owns this visual field.
             }
 
             SceneId::ChallengeIllegal => {
@@ -416,17 +416,7 @@ impl SceneEngine {
             }
 
             SceneId::ToggleTrance => {
-                // Guitar & Synth Solo — showcase rotating chaos attractors cleanly!
-                draw_fractal_bg(canvas, t * 0.7, true);
-                let sub = ((ms.saturating_sub(133_900)) / 2700) % 5;
-                match sub {
-                    0 => draw_double_pendulum(canvas, t * 1.35),
-                    1 => draw_lorenz(canvas, t * 1.2, Rgb::CYAN, Rgb::GOLD),
-                    2 => draw_aizawa_attractor(canvas, t * 1.2, Rgb::CRIMSON, Rgb::GOLD),
-                    3 => draw_rossler_attractor(canvas, t * 1.2, Rgb::GOLD, Rgb::CYAN),
-                    _ => draw_halvorsen_attractor(canvas, t * 1.25, Rgb::MATRIX_GREEN, Rgb::VIOLET),
-                }
-                draw_spark_fireworks(canvas, t * 1.1, Rgb::GOLD, Rgb::CRIMSON);
+                // The planetary collision owns the main field. Attractors continue in the inset.
                 glitch = beat_pulse * 0.28;
             }
 
@@ -521,7 +511,7 @@ impl SceneEngine {
             }
         }
         // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & Bad Apple!)
-        if !bad_apple_now && ms < 161_510 {
+        if !bad_apple_now && ms < 161_510 && !(133900..147520).contains(&ms) {
             self.fluid.render_glyphs(canvas);
             if ms<158_790{draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);}
             if ms<152_430{draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);}
