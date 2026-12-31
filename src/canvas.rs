@@ -93,6 +93,7 @@ pub struct Canvas {
     pub px_w: usize,
     pub px_h: usize,
     pub aspect: f32,
+    indexed:bool,
     braille_bits: Vec<u8>,
     braille_r: Vec<u16>,
     braille_g: Vec<u16>,
@@ -122,6 +123,7 @@ impl Canvas {
             px_w: cols * 2,
             px_h: rows * 4,
             aspect: 1.,
+            indexed:false,
             braille_bits: vec![0; len],
             braille_r: vec![0; len],
             braille_g: vec![0; len],
@@ -132,6 +134,15 @@ impl Canvas {
         }
     }
 
+    pub fn measure(&mut self) {
+        if let Ok(ws)=crossterm::terminal::window_size() {
+            if ws.width>0 && ws.height>0 && ws.rows>0 && ws.columns>0 {
+                self.aspect=(ws.height as f32*ws.columns as f32/(2.*ws.width as f32*ws.rows as f32)).clamp(0.6,1.6);
+            }
+        }
+        self.indexed=std::env::var("TERM").is_ok_and(|s|s.ends_with("256color"))
+            && !std::env::var("COLORTERM").is_ok_and(|s|s=="truecolor" || s=="24bit");
+    }
     pub fn resize(&mut self, cols: usize, rows: usize) {
         let cols = cols.max(1);
         let rows = rows.max(1);
@@ -236,7 +247,7 @@ impl Canvas {
         for i in 0..steps {
             let a = (i as f32 / steps as f32) * std::f32::consts::TAU;
             let x = cx + a.cos() * radius;
-            let y = cy + a.sin() * radius;
+            let y = cy + a.sin() * radius/self.aspect;
             self.plot_px(x.round() as i32, y.round() as i32, color);
         }
     }
@@ -448,11 +459,11 @@ impl Canvas {
                     prev_bold = bold;
                 }
                 if prev_bg != Some(bg) {
-                    sgr(out,bg,false);
+                    sgr(out,bg,false,self.indexed);
                     prev_bg = Some(bg);
                 }
                 if ch != ' ' && prev_fg != Some(fg) {
-                    sgr(out,fg,true);
+                    sgr(out,fg,true,self.indexed);
                     prev_fg = Some(fg);
                 }
                 out.push(ch);
@@ -462,7 +473,13 @@ impl Canvas {
     }
 }
 
-fn sgr(out:&mut String,c:Rgb,fg:bool) {
+fn sgr(out:&mut String,c:Rgb,fg:bool,indexed:bool) {
+    if indexed {
+        let channel=|v:u8| if v<48 {0} else {((v as u16+5)/40).saturating_sub(1).min(5)};
+        let code=16+36*channel(c.r)+6*channel(c.g)+channel(c.b);
+        let _=write!(out,"\x1b[{};5;{code}m",if fg {38} else {48});
+        return
+    }
     static DEC:std::sync::OnceLock<[String;256]>=std::sync::OnceLock::new();
     let decimal=DEC.get_or_init(||std::array::from_fn(|i|i.to_string()));
     out.push_str(if fg {"\x1b[38;2;"} else {"\x1b[48;2;"});

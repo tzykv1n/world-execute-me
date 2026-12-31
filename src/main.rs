@@ -1,3 +1,4 @@
+mod profile;
 mod memory;
 mod desktop;
 mod boot;
@@ -109,8 +110,14 @@ struct Cli {
     /// Suppress tearing, shake and the final spiral
     #[arg(long)]
     reduced_motion: bool,
-    #[arg(long,default_value="auto",value_parser=["auto","low","high"])]
+    #[arg(long,default_value="auto",value_parser=["auto","low","standard","high","dense","4k"])]
     quality: String,
+    /// Report simulation, encoding and frame statistics on stderr
+    #[arg(long)]
+    profile: bool,
+    /// Headless terminal dimensions (columns x rows)
+    #[arg(long,default_value="124x36")]
+    grid: String,
     /// Start at an absolute song timestamp in milliseconds
     #[arg(long)]
     seek_ms: Option<u64>,
@@ -301,11 +308,13 @@ fn main() -> io::Result<()> {
     let (w, h) = size()?;
     let record = !cli.no_record && !cli.no_desktop_theme;
     let mut canvas = Canvas::new(w as usize, h as usize);
+    canvas.measure();
     boot::run(&mut stdout,&mut canvas,None,record,&stop)?;
     if stop.load(std::sync::atomic::Ordering::Relaxed) { return Ok(()) }
     let mut buf = String::with_capacity(131072);
     let frame = Duration::from_secs_f64(1. / cli.fps.clamp(15, 120) as f64);
     let mut offset = start;
+    let mut stats=profile::Profile::default();
     loop {
         let mut show = configured(&cli, canvas.cols);
         let mut audio =
@@ -325,7 +334,7 @@ fn main() -> io::Result<()> {
             while event::poll(Duration::ZERO)? {
                 match event::read()? {
                     Event::Resize(w, h) =>
-                        canvas.resize(w as usize, h as usize),
+                        {canvas.resize(w as usize, h as usize);canvas.measure()},
                     Event::Key(k) if quit(k) => return Ok(()),
                     _ => {}
                 }
@@ -340,22 +349,27 @@ fn main() -> io::Result<()> {
                 };
             if ms >= duration.max(timeline::RESCUE) { break }
             show.frame(&mut canvas, ms);
+            let draw=now.elapsed();
             buf.clear();
             buf.push_str("\x1b[?2026h");
             canvas.diff(&mut buf);
             buf.push_str("\x1b[?2026l");
+            let encode=now.elapsed()-draw;
+            if cli.profile && ms<timeline::FAILURE {
+                stats.record(ms,now,draw,encode,if buf.len()>20 {buf.len()} else {0},true);
+            }
             if buf.len() > 20 {
                 stdout.write_all(buf.as_bytes())?;
                 stdout.flush()?
             }
             let cost = now.elapsed();
-            if cli.quality == "auto" {
+            if cli.quality != "low" {
                 if cost > frame {
                     slow = (slow + 4).min(64)
                 } else { slow = slow.saturating_sub(1) }
                 if slow > 28 {
                     show.engine.world.quality = 1
-                } else if slow == 0 { show.engine.world.quality = 2 }
+                } else if slow == 0 { show.engine.world.quality = detail(&cli,canvas.cols) }
             }
             std::thread::sleep(frame.saturating_sub(cost))
         }
@@ -364,25 +378,48 @@ fn main() -> io::Result<()> {
     }
     let subject: String =
         cli.subject.chars().filter(|c| !c.is_control()).take(40).collect();
-    boot::run(&mut stdout,&mut canvas,Some(&subject),false,&stop)
+    boot::run(&mut stdout,&mut canvas,Some(&subject),false,&stop)?;
+    drop(_terminal);
+    if cli.profile {stats.report(true)}
+    Ok(())
 }
 fn quit(k: event::KeyEvent) -> bool {
     matches!(k.code,KeyCode::Esc|KeyCode::Char('q')) ||
         (k.code == KeyCode::Char('c') &&
                 k.modifiers.contains(KeyModifiers::CONTROL))
 }
+fn detail(cli:&Cli,cols:usize)->usize {
+    match cli.quality.as_str() {
+        "low"=>1,"4k"=>4,"dense"|"high"=>3,"auto" if cols>=280=>4,
+        "auto" if cols>=180=>3,_=>2,
+    }
+}
 fn configured(cli: &Cli, cols: usize) -> stage::Show {
     let mut s = stage::Show::new(cols);
     s.windows = !cli.no_popups;
     s.engine.world.reduced = cli.reduced_motion;
-    s.engine.world.quality = if cli.quality == "low" { 1 } else { 2 };
+    s.engine.world.quality = detail(cli,cols);
     s
 }
 fn replay(cli: &Cli) -> io::Result<()> {
-    let mut c = Canvas::new(124, 36);
-    let mut s = configured(cli, 124);
+    let (cols,rows)=cli.grid.split_once('x').and_then(|(a,b)|Some((a.parse::<usize>().ok()?,b.parse::<usize>().ok()?)))
+        .filter(|&(x,y)|(64..=640).contains(&x)&&(20..=240).contains(&y))
+        .ok_or_else(||io::Error::other("grid must be 64x20 through 640x240"))?;
+    let mut c = Canvas::new(cols,rows);
+    let mut s = configured(cli,cols);
+    let mut stats=profile::Profile::default();
     let mut out = String::new();
     if let Some(dir) = &cli.replay { std::fs::create_dir(dir)? }
+    if let Some(dir)=&cli.replay {
+        for t in (0..5200).step_by(200) {
+            boot::opening(&mut c,t,"Fedora Linux",true,false);
+            out.clear();c.render_into(&mut out,0,0);
+            std::fs::write(dir.join(format!("intro-{t}")),&out)?;
+            boot::recovery(&mut c,t,"me");
+            out.clear();c.render_into(&mut out,0,0);
+            std::fs::write(dir.join(format!("boot-{t}")),&out)?;
+        }
+    }
     let n = cli.smoke_frames.unwrap_or(2124);
     let mut bytes = 0;
     let mut worst = (0, 0);
@@ -395,9 +432,11 @@ fn replay(cli: &Cli) -> io::Result<()> {
             } else { f * TRACK_DURATION_MS / n };
         let start = Instant::now();
         s.frame(&mut c, ms);
+        let draw=start.elapsed();
         out.clear();
         c.diff(&mut out);
         bytes += out.len();
+        if cli.profile {stats.record(ms,start,draw,start.elapsed()-draw,out.len(),false)}
         let cost = start.elapsed().as_micros();
         worst = worst.max((cost, ms));
         if (147520..176960).contains(&ms) { exec = exec.max((cost, ms)) }
@@ -409,6 +448,7 @@ fn replay(cli: &Cli) -> io::Result<()> {
             }
         }
     }
+    if cli.profile {stats.report(false)}
     println!("SMOKE_OK frames={n} bytes={bytes} time={:?} worst_us_ms={worst:?} execution_us_ms={exec:?}",now.elapsed());
     Ok(())
 }

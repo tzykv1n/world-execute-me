@@ -17,9 +17,9 @@ pub struct World {
 impl World {
     pub fn new() -> Self {
         let points =
-            (0..840).map(|i|
+            (0..1680).map(|i|
                         {
-                            let z = (i as f32 + 0.5) / 420. - 1.;
+                            let z = ((i*641%1680) as f32 + 0.5) / 840. - 1.;
                             let r = (1. - z * z).sqrt();
                             V(r, z, 0.).turn(i as f32 * 2.399963)
                         }).collect();
@@ -73,6 +73,7 @@ impl World {
                 10900..14780 => 0.52,
                 54740..58650 => 0.85,
                 88000..110400 => 0.42,
+                141500..147520 => 1.,
                 110400..117950 => 1. - ramp(ms, 110400, 117950),
                 147520..169610 => 1. - ramp(ms, 161510, 169610),
                 _ => 0.,
@@ -89,7 +90,7 @@ impl World {
                 420 * self.quality
             } else { (remaining * (60. + k * 100.)) as usize };
         let angle = t * 3.4 + infinity * (t - 40.36) * 4.;
-        for (i, &v) in self.points.iter().take(count.min(840)).enumerate() {
+        for (i, &v) in self.points.iter().take(count.min(1680)).enumerate() {
             let a = i as f32 * 2.399963;
             let radial = 0.6 + (i as f32 * 0.754877).fract();
             let star = v.turn(t * (0.09 + 0.035 * k)) * radial;
@@ -281,6 +282,7 @@ impl World {
                 label(c, "P = P₀ + ρgh")
             }
             91440..95280 => self.orbit.trace(c, o, r * 1.07, t * 0.39, 4),
+            141500..147520 => crate::memory::discharge(c,o,r,ms,self.reduced),
             103030..110400 if !self.reduced && (t * 130. / 60.).fract() < 0.16
                 => c.shake((ms / 230) % 2 == 0),
             184330..187970 => self.heart.trace(c, o, r * 0.9, t * 0.32, 8),

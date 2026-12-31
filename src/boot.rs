@@ -137,7 +137,7 @@ pub fn run(out:&mut io::Stdout,c:&mut Canvas,subject:Option<&str>,record:bool,st
         let ms=start.elapsed().as_millis() as u64;
         if stop.load(Ordering::Relaxed) || (subject.is_none() && ms>=END) {return Ok(())}
         let (w,h)=size()?;
-        c.resize(w as usize,h as usize);
+        if (w as usize,h as usize)!=(c.cols,c.rows) {c.resize(w as usize,h as usize); c.measure();settled=false;}
         if !settled {
             if let Some(s)=subject {recovery(c,ms,s);settled=ms>=READY}
             else {opening(c,ms,&os,fedora,record)}
