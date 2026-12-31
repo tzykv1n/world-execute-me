@@ -1,3 +1,5 @@
+mod desktop;
+mod boot;
 mod micro;
 mod count;
 mod audio;
@@ -28,7 +30,7 @@ use std::time::{Duration, Instant};
 use clap::Parser;
 use crossterm::{
     cursor::{Hide, Show},
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{self, Event, KeyCode, KeyModifiers},
     execute,
     terminal::{
         disable_raw_mode, enable_raw_mode, size, EnterAlternateScreen,
@@ -37,7 +39,8 @@ use crossterm::{
 };
 
 use crate::audio::AudioController;
-use crate::canvas::{Canvas, Rgb};
+use crate::canvas::Canvas;
+#[cfg(test)] use crate::canvas::Rgb;
 #[cfg(test)]
 use crate::lyrics::cue_at;
 use crate::lyrics::{scene_start_ms, LyricCue, SceneId, TRACK_DURATION_MS};
@@ -116,8 +119,7 @@ struct Cli {
     /// Restore terminal defaults after an uncatchable interruption
     #[arg(long)]
     recover: bool,
-    #[arg(long,hide=true)]
-    inside: bool,
+
     /// Run N frames headless to verify physics/rendering and exit
     #[arg(long, hide = true)]
     smoke_frames: Option<u64>,
@@ -249,262 +251,6 @@ fn detect_os() -> (String, bool) {
     ("Linux Workstation".to_string(), false)
 }
 
-/// Lush, slightly longer initialization with OS detection + animated tipping-fedora ASCII art!
-fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize,
-    recording: bool, stop: &std::sync::atomic::AtomicBool)
-    -> io::Result<bool> {
-    let (os_name, is_fedora) = detect_os();
-    let os_line = format!("OS DETECTED: {}", os_name);
-    let steps: Vec<(String, u64)> =
-        vec![(os_line, 520),
-            ("polyglot code engine: 102 langs (bf..dfy)".to_string(), 380),
-            ("free will ... permission pending".to_string(), 360),
-            ("mount /dev/reality   UUID 0269".to_string(), 380),
-            ("navier-stokes 64x36 + falling glyph splash".to_string(), 360),
-            ("fourier epicycles + chaos attractors armed".to_string(), 340),
-            ("fsociety connected   /   hood on".to_string(), 360),
-            (if recording { "recording requested".to_string() } else
-            { "recorder skipped (--no-record)".to_string() }, 340,),
-            ("DANGER TO MANIFOLD   130 BPM".to_string(), 520),];
-
-    // Tipping-fedora ASCII art frames (hat gently tilts down & tips back with sparkle!)
-    const HAT_IDLE: &[&str] =
-        &["          .-''''-.          ", "        .'  _  _  '.        ",
-                    "       /   (f)(o)   \\       ",
-                    "    __.|____________|.__    ",
-                    "  .'______[fedora]______'.  ",
-                    "    '--..__________..--'    ",
-                    "        \\  ^    ^  /        ",
-                    "         |  ----  |         ",
-                    "          \\______/          "];
-    const HAT_TIP: &[&str] =
-        &["             .-''''-.    ✦  ", "           .'  _  _  '.     ",
-                    "          /   (f)(o)   \\    ",
-                    "       __.|____________|.__ ",
-                    "     .'______[fedora]_____'.",
-                    "       '--..__________..--' ",
-                    "        \\  ^    ~  /  *tip* ",
-                    "         |  ----  |         ",
-                    "          \\______/          "];
-    const HAT_TIP2: &[&str] =
-        &["                .-''''-. ✧  ", "              .'  _  _  '.  ",
-                    "             /   (f)(o)   \\ ",
-                    "          __.|____________|.",
-                    "        .'______[fedora]___'",
-                    "       / '--..________..--' ",
-                    "      | \\  ^    v  /        ",
-                    "         |  ----  |   m'OS  ",
-                    "          \\______/          "];
-    const SPINNER: &[char] =
-        &['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇',
-                    '⠏'];
-
-    let cols = cols.max(1);
-    let rows = rows.max(1);
-    let mut canvas = Canvas::new(cols, rows);
-    let mut buf = String::with_capacity(24_576);
-    let fedora_blue = Rgb::new(81, 162, 218);
-    let left_x =
-        if cols >= 96 && is_fedora {
-            6isize
-        } else { (cols as isize / 2 - 24).max(2) };
-    let art_x = (cols as isize - 32).max(left_x + 48);
-    let cy = (rows / 2) as isize - (steps.len() as isize / 2) - 1;
-    let total = steps.len();
-
-    for (idx, &(_, wait_ms)) in steps.iter().enumerate() {
-        let sub_ticks = (wait_ms / 80).max(2);
-        for sub in 0..sub_ticks {
-            if stop.load(std::sync::atomic::Ordering::Relaxed) || exit_key()?
-                {
-                return Ok(false)
-            }
-            let tick = idx * 6 + sub as usize;
-            canvas.clear(Rgb::new(2, 4, 11));
-
-            let t = tick as f32 * 0.08;
-            math_art::draw_tron_grid(&mut canvas, t, Rgb::CYAN.scale(0.24));
-            for n in 0..220 {
-                let a = n as f32 * 2.39996 + t * 0.35;
-                let d = (n as f32 * 0.618 + t * 0.22).fract().powi(2);
-                canvas.plot_px((cols as f32 * (1. + d * a.cos())) as i32,
-                    (rows as f32 * (2. + d * 2. * a.sin())) as i32,
-                    Rgb::VIOLET.scale(d));
-            }
-            // Soft diagonal shimmer starfield
-            for s in 0..24 {
-                let sx = ((s * 37 + tick * 2) % cols.max(1)) as usize;
-                let sy = ((s * 17 + tick / 2) % rows.max(1)) as usize;
-                canvas.put_char(sx, sy, if s % 3 == 0 { '·' } else { '˙' },
-                    fedora_blue.scale(0.35), None, false);
-            }
-
-            // Sleek frame header
-            let title = "╔═══ world.execute(me); ═══╗";
-            canvas.draw_text(left_x, cy - 3, title, fedora_blue, None, true);
-
-            for (j, (label, _)) in steps.iter().enumerate().take(idx + 1) {
-                let done = j < idx;
-                let prefix =
-                    if done {
-                        "✔ ".to_string()
-                    } else { format!("{} ", SPINNER[tick % SPINNER.len()]) };
-                let col =
-                    if done {
-                        if j == 0 { fedora_blue } else { Rgb::MATRIX_GREEN }
-                    } else { Rgb::GOLD };
-                canvas.draw_text(left_x, cy + j as isize, &prefix, col, None,
-                    true);
-                canvas.draw_text(left_x + 2, cy + j as isize, label,
-                    if done { Rgb::WHITE.scale(0.85) } else { Rgb::GOLD }, None,
-                    !done);
-            }
-
-            // Tipping-fedora ASCII art on the right side (shown when Fedora detected!)
-            if is_fedora && cols >= 88 && rows >= 18 {
-                let hat =
-                    match (idx + (sub as usize / 2)) % 4 {
-                        0 => HAT_IDLE,
-                        1 => HAT_TIP,
-                        2 => HAT_TIP2,
-                        _ => HAT_TIP,
-                    };
-                let hy = (rows / 2) as isize - 4;
-                for (li, ln) in hat.iter().enumerate() {
-                    let c =
-                        if li <= 5 {
-                            fedora_blue.lerp(Rgb::CYAN, li as f32 / 6.0)
-                        } else { Rgb::WHITE };
-                    canvas.draw_text(art_x, hy + li as isize, ln, c, None,
-                        li == 4);
-                }
-            }
-
-            // Smooth TrueColor gradient progress bar
-            let bar_w = (cols.saturating_sub(14)).clamp(20, 56);
-            let frac_all =
-                ((idx as f32) + (sub as f32 / sub_ticks as f32)) /
-                    total as f32;
-            let fill = (frac_all * bar_w as f32).round() as usize;
-            let bar_y = cy + total as isize + 2;
-            for i in 0..bar_w {
-                let fx = i as f32 / bar_w.max(1) as f32;
-                let (ch, col) =
-                    if i < fill {
-                        ('█', fedora_blue.lerp(Rgb::CYAN, fx))
-                    } else { ('─', Rgb::new(34, 48, 72)) };
-                canvas.put_char((left_x as usize + i).min(cols - 1),
-                    bar_y as usize, ch, col, None, i < fill);
-            }
-            let pct_txt = format!(" POST {:02}", idx+1);
-            canvas.draw_text(left_x + bar_w as isize, bar_y, &pct_txt,
-                Rgb::CYAN, None, true);
-
-            // Hidden ARG hex memory line (decodes: "MILI LOVE" + 0x0269=617 + 0x0E6B=3691)
-            if bar_y + 2 < rows as isize {
-                canvas.draw_text(left_x, bar_y + 2,
-                    "MEM: 4D 49 4C 49 20 4C 4F 56 45  02 69 0E 6B  ?v=ESx_hy1n7HA",
-                    Rgb::new(66, 98, 138), None, false);
-            }
-
-            buf.clear();
-            buf.push_str("\x1b[?2026h");
-            canvas.render_into(&mut buf, 0, 0);
-            buf.push_str("\x1b[?2026l");
-            stdout.write_all(buf.as_bytes())?;
-            stdout.flush()?;
-            std::thread::sleep(Duration::from_millis(80));
-        }
-    }
-    std::thread::sleep(Duration::from_millis(260));
-    Ok(true)
-}
-
-/// Timed rescue sequence. Enter and emergency keys dismiss it early.
-fn run_boot_error_end_screen(stdout: &mut io::Stdout, canvas: &mut Canvas,
-    subject: &str, stop: &std::sync::atomic::AtomicBool) -> io::Result<()> {
-    let mut buf = String::with_capacity(16_384);
-    let lines: &[(&str, Rgb, bool)] =
-        &[("American Megatrends BIOS (C) 2016-2026  Rev. 0x0269",
-                        Rgb::new(190, 198, 214), true),
-                    ("CPU : x86_64 Neural Core @ 130.0 BPM   RAM : 16384M OK",
-                        Rgb::new(165, 175, 195), false),
-                    ("NVMe0: /dev/nvme0n1p2  [WIPED BY rm -fr /*]",
-                        Rgb::CRIMSON, true), ("", Rgb::BLACK, false),
-                    ("PXE-E61: Media test failure, check cable", Rgb::GOLD,
-                        true),
-                    ("PXE-M0F: Exiting Intel Boot Agent.",
-                        Rgb::new(180, 188, 204), false),
-                    ("error: file '/boot/vmlinuz-linux' not found.", Rgb::WHITE,
-                        true),
-                    ("error: file '/usr/share/locale/fr' not found.",
-                        Rgb::new(220, 130, 145), false),
-                    ("UUID 0269 missing / residual tasks = 1",
-                        Rgb::new(170, 180, 200), false), ("", Rgb::BLACK, false),
-                    ("DUMP : 4D 49 4C 49 20 4C 4F 56 45 20 46 41 52 45 57 45 4C 4C",
-                        Rgb::CYAN.scale(0.8), false),
-                    ("HEX  : 0x02690E6B  0x00000727  0x5F3759DF  0xCAFEBABE",
-                        Rgb::new(98, 128, 168), false),
-                    ("META : b64:dGhlX2NhZ2U=   youtu.be/ESx_hy1n7HA",
-                        Rgb::new(98, 128, 168), false),
-                    ("STOP : 0x000000ED  UNMOUNTABLE_BOOT_VOLUME", Rgb::CRIMSON,
-                        true)];
-    let started = Instant::now();
-    loop {
-        if stop.load(std::sync::atomic::Ordering::Relaxed) ||
-                started.elapsed().as_secs() >= 8 {
-            return Ok(())
-        }
-        while event::poll(Duration::from_millis(0))? {
-            match event::read()? {
-                Event::Resize(nw, nh) =>
-                    canvas.resize(nw as usize, nh as usize),
-                Event::Key(k) if k.kind == KeyEventKind::Press =>
-                    match k.code {
-                        KeyCode::Enter | KeyCode::Char('q') | KeyCode::Esc =>
-                            return Ok(()),
-                        KeyCode::Char('c') if
-                            k.modifiers.contains(KeyModifiers::CONTROL) => {
-                            return Ok(());
-                        }
-                        _ => {}
-                    },
-                _ => {}
-            }
-        }
-        canvas.clear(Rgb::new(2, 3, 6));
-        let start_y = 2isize;
-        for (i, &(txt, col, bold)) in
-            lines.iter().take(1 +
-                        started.elapsed().as_millis() as usize / 145).enumerate() {
-            let y = start_y + i as isize;
-            if y >= canvas.rows.saturating_sub(3) as isize { break; }
-            canvas.draw_text(2, y, txt, col, None, bold);
-        }
-        if started.elapsed().as_millis() > 2200 {
-            let cursor_on = (started.elapsed().as_millis() / 420) % 2 == 0;
-            let prompt_y =
-                (start_y + lines.len() as isize +
-                            1).min(canvas.rows.saturating_sub(2) as isize);
-            let prompt =
-                format!("grub rescue> {}{}", subject, if cursor_on { "█" }
-                    else { " " });
-            canvas.draw_text(2, prompt_y, &prompt, Rgb::WHITE, None, true);
-            if canvas.rows >= 20 {
-                canvas.draw_text(2, canvas.rows.saturating_sub(1) as isize,
-                    "[ENTER] EXIT", Rgb::new(110, 125, 150), None, false);
-            }
-        }
-        buf.clear();
-        buf.push_str("\x1b[?2026h");
-        canvas.render_into(&mut buf, 0, 0);
-        buf.push_str("\x1b[?2026l");
-        stdout.write_all(buf.as_bytes())?;
-        stdout.flush()?;
-        std::thread::sleep(Duration::from_millis(90));
-    }
-}
-
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
 
@@ -536,30 +282,6 @@ fn main() -> io::Result<()> {
                 signal_hook::consts::SIGINT, signal_hook::consts::SIGQUIT] {
         signal_hook::flag::register(sig, stop.clone())?;
     }
-    if !cli.inside && !cli.no_desktop_theme &&
-            std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        let live =
-            std::process::Command::new("hyprctl").arg("version").output().is_ok_and(|r|
-                    r.status.success());
-        if live {
-            // Disposable client. Fullscreen and opacity are properties of this client only.
-            let mut cmd = std::process::Command::new("kitty");
-            cmd.args(["--start-as=fullscreen", "--override",
-                                    "background_opacity=1.0", "--class",
-                                    "world-execute-me"]).arg(std::env::current_exe()?).arg("--inside").args(std::env::args_os().skip(1));
-            if let Ok(mut child) = cmd.spawn() {
-                while child.try_wait()?.is_none() {
-                    if stop.load(std::sync::atomic::Ordering::Relaxed) {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break
-                    }
-                    std::thread::sleep(Duration::from_millis(100))
-                }
-                return Ok(())
-            }
-        }
-    }
     let path = cli.audio.clone().or_else(auto_discover_audio);
     let duration =
         if cli.mute {
@@ -572,16 +294,14 @@ fn main() -> io::Result<()> {
         cli.seek_ms.or_else(||
                         cli.scene.and_then(SceneId::from_index).map(scene_start_ms)).unwrap_or(0).min(duration
                 - 1);
+    let _desktop = desktop::Desktop::enter(!cli.no_desktop_theme);
     let _terminal = TerminalGuard::enter()?;
     let mut stdout = io::stdout();
     let (w, h) = size()?;
     let record = !cli.no_record && !cli.no_desktop_theme;
-    if !run_init_sequence(&mut stdout, w as usize, h as usize, record, &stop)?
-        {
-        return Ok(())
-    }
-    let (w, h) = size()?;
     let mut canvas = Canvas::new(w as usize, h as usize);
+    boot::run(&mut stdout,&mut canvas,None,record,&stop)?;
+    if stop.load(std::sync::atomic::Ordering::Relaxed) { return Ok(()) }
     let mut buf = String::with_capacity(131072);
     let frame = Duration::from_secs_f64(1. / cli.fps.clamp(15, 120) as f64);
     let mut offset = start;
@@ -643,20 +363,12 @@ fn main() -> io::Result<()> {
     }
     let subject: String =
         cli.subject.chars().filter(|c| !c.is_control()).take(40).collect();
-    run_boot_error_end_screen(&mut stdout, &mut canvas, &subject, &stop)
+    boot::run(&mut stdout,&mut canvas,Some(&subject),false,&stop)
 }
 fn quit(k: event::KeyEvent) -> bool {
     matches!(k.code,KeyCode::Esc|KeyCode::Char('q')) ||
         (k.code == KeyCode::Char('c') &&
                 k.modifiers.contains(KeyModifiers::CONTROL))
-}
-fn exit_key() -> io::Result<bool> {
-    while event::poll(Duration::ZERO)? {
-        if let Event::Key(k) = event::read()? {
-            if quit(k) { return Ok(true) }
-        }
-    }
-    Ok(false)
 }
 fn configured(cli: &Cli, cols: usize) -> stage::Show {
     let mut s = stage::Show::new(cols);

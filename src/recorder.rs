@@ -49,7 +49,7 @@ impl ScreenRecorder {
             }
         }
 
-        // Reliable Fedora-compatible recorder: grim PPM frames piped into ffmpeg libopenh264 (CFR 12fps)
+        // Reliable Fedora-compatible recorder: grim PPM frames piped into ffmpeg libopenh264 (CFR 24fps)
         if !cmd_exists("grim") || !cmd_exists("ffmpeg") { return None; }
 
         let stop = Arc::new(AtomicBool::new(false));
@@ -61,14 +61,14 @@ impl ScreenRecorder {
             thread::spawn(
 
 
-                // ~12 CFR
+                // ~24 CFR
 
 
                 move ||
                     {
                         let mut ff = Command::new("ffmpeg");
                         ff.args(["-n", "-loglevel", "error", "-f", "image2pipe",
-                                    "-framerate", "12", "-c:v", "ppm", "-i", "-"]);
+                                    "-framerate", "24", "-c:v", "ppm", "-i", "-"]);
                         if let Some(ref ap) = audio_bg {
                             ff.arg("-ss").arg(format!("{:.3}",offset as
                                             f64/1000.)).arg("-i").arg(ap);
@@ -88,7 +88,7 @@ impl ScreenRecorder {
                                 let _ = child.wait();
                                 return;
                             };
-                        let frame_interval = Duration::from_millis(83);
+                        let frame_interval = Duration::from_secs_f64(1.0 / 24.0);
                         let mut last_frame: Vec<u8> = Vec::new();
                         let mut next_tick = Instant::now();
                         while !stop_bg.load(Ordering::Relaxed) {
