@@ -1,13 +1,13 @@
 use crate::{canvas::{Canvas,Rgb},geometry::{V,Fourier,Model},timeline::{ramp,intensity},typography::{draw_styled_banner_at,BannerStyle}};
 use std::f32::consts::TAU;
 pub struct World{
- model:Model, points:Vec<V>,orbit:Fourier,heart:Fourier,pub reduced:bool,pub quality:usize,
+ chain:crate::orbits::Chain,model:Model, points:Vec<V>,orbit:Fourier,heart:Fourier,pub reduced:bool,pub quality:usize,
 }
 impl World{
  pub fn new()->Self{
  let points=(0..840).map(|i|{let z=(i as f32+0.5)/420.-1.;let r=(1.-z*z).sqrt();V(r,z,0.).turn(i as f32*2.399963)}).collect();
  let series=|f:fn(f32)->V|Fourier::new(&(0..96).map(|i|f(i as f32*TAU/96.)).collect::<Vec<_>>());
- Self{model:Model::default(),points,orbit:series(|a|V((2.*a).cos()*0.65+(5.*a).cos()*0.35,(3.*a).sin()*0.68+(7.*a).sin()*0.32,0.)),
+ Self{chain:Default::default(),model:Model::default(),points,orbit:series(|a|V((2.*a).cos()*0.65+(5.*a).cos()*0.35,(3.*a).sin()*0.68+(7.*a).sin()*0.32,0.)),
  heart:series(|a|V(a.sin().powi(3),(-13.*a.cos()+5.*(2.*a).cos()+2.*(3.*a).cos()+(4.*a).cos())/16.,0.)),reduced:false,quality:2}
  }
  pub fn draw(&mut self,c:&mut Canvas,ms:u64,pane:usize,remaining:f32){
@@ -17,6 +17,16 @@ impl World{
  let label=|c:&mut Canvas,msg:&str|{if msg.len()+2<c.cols-pane{c.draw_text((o.0 as isize-msg.len()as isize)/2,c.rows as isize-4,msg,gold,Some(Rgb::new(4,10,22)),true)}};
  if ms<230{c.clear(Rgb::BLACK);c.plot_glow(o.0,o.1,cyan);return}
  if (67990..70020).contains(&ms){return}
+ let weight=match ms{
+ 1330..3580=>ramp(ms,1330,2200),
+ 10900..14780=>0.52,
+ 54740..58650=>0.85,
+ 88000..110400=>0.42,
+ 110400..117950=>1.-ramp(ms,110400,117950),
+ 147520..169610=>1.-ramp(ms,161510,169610),
+ _=>0.
+ };
+ self.chain.draw(c,o,r,ms,weight);
  let burst=ramp(ms,10900,11700);let gather=ramp(ms,29280,30890);
  let flat=ramp(ms,33010,34540);let wave=ramp(ms,35900,37400);let infinity=ramp(ms,40360,41920);
  let math=(29280..44040).contains(&ms);
@@ -55,6 +65,7 @@ impl World{
  if ms>=1330{shield(c,o,r,t);label(c,"RX / W^X   0x002A  DENY  ⏚")}
  },
  5160..7190=>{self.model.draw(c,o,r,(t-5.16)/2.03);label(c,match ms{0..5470=>"* Cube.001   [G] Z",5470..5990=>"E / extrude   S / bevel",5990..6130=>"X delete?  ^Z",_=>"Subdivide × 3  /  apply"})},
+ 9750..10900=>crate::geometry::lens(c,o,r*(1.-ramp(ms,10200,10900)),t),
  10900..14780=>{
  for j in [-1.,1.]{let mut p=o+V(j*w*0.92,r,0.);for n in 1..80{let u=n as f32/80.;let b=o+V(j*w*(0.92-0.72*u),r*(1.-u+0.13*(u*16.+t*3.).sin()),0.);c.draw_line(p.0,p.1,b.0,b.1,if (u-t*2.).rem_euclid(1.)<0.1{gold}else{cyan});p=b}}
  if ms>=12470{let y=c.rows as isize-9;for x in pane+2..c.cols{for j in y..y+5{c.set_bg(x,j as usize,Rgb::new(13,48,130).lerp(Rgb::new(18,135,111),(x-pane)as f32/w))}}
@@ -74,7 +85,10 @@ impl World{
  },
  40360..44040=>{for n in 1..9{let x=o.0+w*0.94*(1.-2f32.powi(-n));c.draw_line(x,o.1-r/n as f32,x,o.1+r/n as f32,red)}label(c,"1 - 2⁻ⁿ    n → ∞")},
  44040..47270=>bridge(c,o,r,w,t),
- 47270..50950=>self.orbit.trace(c,o,r*0.44,t*0.6,4),
+ 47270..50950=>{
+ self.orbit.trace(c,o,r*0.54,t*0.6,4);
+ crate::geometry::lens(c,o,r*(0.29+0.1*(t*6.).cos()),t)
+ },
  50950..54740=>{let n=((ms-50950)/422)as usize;label(c,["GPU / 2026","PC / 1986","IC / 1958","BJT / 1947","ENIAC / 1946","ENGINE / 1837","PASCAL / 1642","ASTROLABE","ANTIKYTHERA"][n]);self.orbit.trace(c,o,r,t*-0.35,4)},
  54740..58650=>{let d=ramp(ms,54740,58650);for i in 0..48{let u=(t*0.33+i as f32*0.618).fract();let x=o.0+(i as f32*4.).sin()*w*0.8+(t*2.+u*9.).cos()*6.;c.draw_circle(x,c.px_h as f32*(1.-u*u),1.+u*2.,cyan.scale(0.5))}
  for side in [-1.,1.]{c.draw_circle(o.0+side*r*(1.-d),o.1+r*(d-0.5),r*0.22,if side<0.{gold}else{cyan})}label(c,"P = P₀ + ρgh")},
@@ -103,7 +117,7 @@ fn bridge(c:&mut Canvas,o:V,r:f32,w:f32,t:f32){
  if on{let p=p.mix(q,(t*4.).fract());c.plot_glow(p.0,p.1,Rgb::WHITE)}
  }
  c.draw_line(o.0,nodes[2].1,o.0,nodes[3].1,Rgb::CYAN);for (p,s)in [(nodes[2],"+"),(o,"[R]"),(nodes[3],"-")]{c.draw_text((p.0/2.)as isize-s.len()as isize/2,(p.1/4.)as isize,s,Rgb::WHITE,Some(Rgb::BLACK),true)}
- let mut cap=0f32;for j in 0..160{let u=j as f32/160.;let v=(phase-u*TAU*2.).sin();cap=v.abs().max(cap*0.993);
+ let mut cap=0f32;for j in (0..160).rev(){let u=j as f32/160.;let v=(phase-u*TAU*2.).sin();cap=v.abs().max(cap*0.993);
  let x=o.0-w*0.88+u*w*1.76;for (y,col)in [(-0.98-v*0.16,Rgb::CYAN),(1.04-v.abs()*0.21,Rgb::GOLD),(1.04-cap*0.21,Rgb::CRIMSON)]{c.plot_px(x as i32,(o.1+r*y)as i32,col)}}
  c.draw_text((o.0/2.)as isize-11,c.rows as isize-4," FULL BRIDGE RECTIFIER ",Rgb::BLACK,Some(Rgb::GOLD),true);
 }

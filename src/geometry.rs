@@ -89,3 +89,39 @@ impl Fourier{
 #[cfg(test)]mod tests{use super::*;
 #[test]fn transforms(){let a=V(2.,3.,4.);let b=a.spin(V(0.,1.,0.),1.2)-a.turn(1.2);assert!(b.dot(b)<1e-9);assert!(a.project(V::default(),1.,0.1).0<a.0);let mut m=Mesh::cube();m.subdivide();assert_eq!(m.faces.len(),24);m.extrude(0,1.);assert_eq!(m.faces.len(),28);assert_eq!(m.vertices[m.faces[0][0]].2,-2.)}
 #[test]fn reconstruct(){let pts=letters("CODE");let f=Fourier::new(&pts);for(i,p)in pts.iter().enumerate(){let e=f.sample(i as f32/pts.len()as f32,pts.len())-*p;assert!(e.dot(e)<1e-6)}}}
+
+// Smooth union of an iris ring and optical core. A conservative step keeps
+// grazing rays from skipping the thin torus on the way to the lens.
+fn field(p:V,tilt:f32)->f32{
+ let p=p.spin(V(1.,0.,0.),tilt);
+ let tube=((p.0.hypot(p.1)-0.72).hypot(p.2))-0.13;
+ let core=p.dot(p).sqrt()-0.43;
+ let h=(0.5+0.5*(core-tube)/0.24).clamp(0.,1.);
+ core+(tube-core)*h-0.24*h*(1.-h)
+}
+pub fn lens(c:&mut Canvas,center:V,r:f32,t:f32){
+ if r<1.{return}
+ let tilt=0.85*(t*2.4).sin();
+ let light=V(-0.45,-0.65,-0.8).turn(t*1.5).unit();
+ let ramp=b" .:;+iX%#@";
+ for y in ((center.1-r)/4.)as usize..=((center.1+r)/4.)as usize{
+ for x in ((center.0-r)/2.)as usize..=((center.0+r)/2.)as usize{
+ let eye=V(0.,0.,-3.);
+ let ray=V((2.*x as f32+1.-center.0)/r,(4.*y as f32+2.-center.1)/r,3.).unit();
+ let mut d=1.97;
+ for _ in 0..32{
+ let p=eye+ray*d;let dist=field(p,tilt);
+ if dist<0.004{
+ let grad=|a|field(p+a,tilt)-field(p-a,tilt);
+ let n=V(grad(V(0.005,0.,0.)),grad(V(0.,0.005,0.)),grad(V(0.,0.,0.005))).unit();
+ let rim=(1.+ray.dot(n)).clamp(0.,1.).powi(3);
+ let highlight=n.dot((light-ray).unit()).max(0.).powi(30);
+ let brightness=(0.17+0.66*n.dot(light).max(0.)+rim+highlight).min(1.);
+ let hue=if p.dot(p)<0.25{Rgb::CRIMSON}else{Rgb::CYAN};
+ c.put_char(x,y,ramp[(brightness*9.)as usize]as char,hue.lerp(Rgb::WHITE,brightness),Some(hue.scale(brightness*0.35)),true);break
+ }
+ d+=dist*0.93;if d>4.1{break}
+ }
+ }}
+}
+#[test]fn lens_distance(){assert!(field(V(0.,0.,0.),0.)<0.);assert!(field(V(0.72,0.,0.),0.)<0.);assert!(field(V(0.,0.,2.),0.)>1.)}

@@ -14,6 +14,7 @@ mod sprites;
 mod geometry;
 mod timeline;
 mod world;
+mod orbits;
 mod stage;
 mod typography;
 
@@ -318,7 +319,7 @@ fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recordin
     ];
     const SPINNER: &[char] = &['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-    let mut canvas = Canvas::new(cols, rows);
+    let cols=cols.max(1);let rows=rows.max(1);let mut canvas = Canvas::new(cols, rows);
     let mut buf = String::with_capacity(24_576);
     let fedora_blue = Rgb::new(81, 162, 218);
     let left_x = if cols >= 96 && is_fedora { 6isize } else { (cols as isize / 2 - 24).max(2) };
@@ -393,7 +394,7 @@ fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recordin
                 };
                 canvas.put_char((left_x as usize + i).min(cols - 1), bar_y as usize, ch, col, None, i < fill);
             }
-            let pct_txt = format!(" {:3}%", (frac_all * 100.0).round() as u32);
+            let pct_txt = format!(" POST {:02}", idx+1);
             canvas.draw_text(left_x + bar_w as isize, bar_y, &pct_txt, Rgb::CYAN, None, true);
 
             // Hidden ARG hex memory line (decodes: "MILI LOVE" + 0x0269=617 + 0x0E6B=3691)
@@ -421,7 +422,7 @@ fn run_init_sequence(stdout: &mut io::Stdout, cols: usize, rows: usize, recordin
     Ok(true)
 }
 
-/// Authentic UEFI / BIOS / GRUB Rescue boot error screen held until Enter, q, Esc, or Ctrl+C!
+/// Timed rescue sequence. Enter and emergency keys dismiss it early.
 fn run_boot_error_end_screen(
     stdout: &mut io::Stdout,
     canvas: &mut Canvas,
@@ -658,7 +659,7 @@ mod tests {
         assert!(ShellSandbox::pane_width(140, 18_000) > 0);
 
         for (cols, rows) in [(100usize, 28usize), (160usize, 44usize)] {
-            let mut canvas = Canvas::new(cols, rows);
+            let cols=cols.max(1);let rows=rows.max(1);let mut canvas = Canvas::new(cols, rows);
             let mut engine = SceneEngine::new(cols);
             let sandbox = ShellSandbox::new();
             let ms = 18_000u64;

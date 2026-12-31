@@ -164,7 +164,10 @@ impl SceneEngine {
             }
         }
 
-        self.fluid.step(dt, cue.energy * 0.8, attraction, you_alive);
+        let substeps=(dt/0.018).ceil().max(1.)as usize;
+        for _ in 0..substeps{
+            self.fluid.step(dt/substeps as f32, cue.energy * 0.8, attraction, you_alive);
+        }
         self.fluid.step_glyphs(dt);
         self.rain.step(dt, canvas.rows);
         self.gol_acc += dt;
@@ -457,7 +460,7 @@ impl SceneEngine {
                     self.fire.render_bottom(canvas, (canvas.rows / 3).max(6));
 
                     // Extra chaotic radial shockwave & cross-slashes on every EXECUTION hit!
-                    let beat_burst = ((ms.saturating_sub(147_520)) % 923) as f32 / 923.0;
+                    let beat_burst = (ms-cue.start_ms) as f32/(cue.end_ms-cue.start_ms)as f32;
                     if beat_burst < 0.35 {
                         let cx_px = canvas.px_w as f32 * 0.52;
                         let cy_px = canvas.px_h as f32 * 0.48;
@@ -531,9 +534,9 @@ impl SceneEngine {
             }
         }
         // Falling lyric letters splashing into lower open fluid (paused during 1..6 grid & Bad Apple!)
-        if !bad_apple_now && ms < 158_790 {
-            if ms<161_510{self.fluid.render_glyphs(canvas);}
-            draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);
+        if !bad_apple_now && ms < 161_510 {
+            self.fluid.render_glyphs(canvas);
+            if ms<158_790{draw_edge_spectrum(canvas, ms, cue.energy, col_a, col_b);}
             if ms<152_430{draw_fft_bars(canvas, ms, cue.energy, col_a, col_b);}
         }
 

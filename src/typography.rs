@@ -396,7 +396,8 @@ pub fn draw_styled_banner(
 
     // Custom 9x7 multi-script bitmap path
     if chars.iter().any(|c| glyph_9x7_script(*c).is_some()) {
-        let valid: Vec<char> = chars.iter().copied().filter(|c| glyph_9x7_script(*c).is_some()).collect();
+        let mut valid: Vec<char> = chars.iter().copied().filter(|c| glyph_9x7_script(*c).is_some()).collect();
+        if text=="إعدام"{valid.reverse()}
         if !valid.is_empty() {
             let cell_w = 10isize;
             let total_w = valid.len() as isize * cell_w - 1;
@@ -738,20 +739,7 @@ pub fn draw_styled_banner_at(
     }
 }
 
-/// 28+ languages/scripts for EXECUTION — ZERO language captions/labels!
-pub fn draw_exec_multilang_art(canvas: &mut Canvas, cy: isize, variant_idx: usize, ms: u64) {
-    draw_exec_multilang_art_at(canvas, None, cy, variant_idx, ms);
-}
-
-/// Positioned multilingual EXECUTION banner moving dynamically around open stage (no black bar!)
-pub fn draw_exec_multilang_art_at(
-    canvas: &mut Canvas,
-    center_x: Option<isize>,
-    cy: isize,
-    variant_idx: usize,
-    ms: u64,
-) {
-    let variants: &[(&str, BannerStyle)] = &[
+pub const EXECUTIONS: &[(&str, BannerStyle)] = &[
         ("EXÉCUTION", BannerStyle::LaserScan),
         ("処刑", BannerStyle::HalfBlock3D),
         ("HINRICHTUNG", BannerStyle::CrossHatch),
@@ -779,8 +767,21 @@ pub fn draw_exec_multilang_art_at(
         ("HALT", BannerStyle::LaserScan),
     ];
 
-    let (word, style) = variants[variant_idx % variants.len()];
-    let fg = Rgb::hsv(((variant_idx as f32 * 0.11) + (ms as f32 / 2600.0)) % 1.0, 0.74, 1.0);
+/// 28+ languages/scripts for EXECUTION — ZERO language captions/labels!
+pub fn draw_exec_multilang_art(canvas: &mut Canvas, cy: isize, variant_idx: usize, ms: u64) {
+    draw_exec_multilang_art_at(canvas, None, cy, variant_idx, ms);
+}
+
+/// Positioned multilingual EXECUTION banner moving dynamically around open stage (no black bar!)
+pub fn draw_exec_multilang_art_at(
+    canvas: &mut Canvas,
+    center_x: Option<isize>,
+    cy: isize,
+    variant_idx: usize,
+    ms: u64,
+) {
+    let (word, style) = EXECUTIONS[variant_idx % EXECUTIONS.len()];
+    let fg = Rgb::hsv(((variant_idx as f32 * 0.11) + (ms as f32 / 2600.0)) % 1.0, 0.58, 1.0).lerp(Rgb::WHITE,0.23);
     let sh = Rgb::CRIMSON;
     let shift = if (ms / 420) % 2 == 0 { 1 } else { 0 };
     if let Some(cx) = center_x {

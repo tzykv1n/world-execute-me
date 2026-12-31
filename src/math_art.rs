@@ -640,7 +640,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     // Keep circles strictly clear of the top-left code-lyric pane AND open center stage!
     let pos_for = |idx: i64| -> (f32, f32) {
         let f = idx as f32;
-        let side = if idx % 2 == 0 { 0.40 } else { 0.84 };
+        let side = if idx % 2 == 0 { 0.58 } else { 0.82 };
         let nx = (side + 0.08 * (f * 1.13).sin()).clamp(0.32, 0.90);
         let ny = (0.34 + 0.20 * (f * 1.67).cos()).clamp(0.18, 0.66);
         (nx * pw, ny * ph)
@@ -650,7 +650,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     let cols = [Rgb::CYAN, Rgb::CRIMSON, Rgb::GOLD, Rgb::VIOLET];
 
     // Subtle osu! playfield frame border (right side of code pane)
-    let pf_x0 = pw * 0.28;
+    let pf_x0 = (crate::shell_fs::ShellSandbox::pane_width(canvas.cols,ms)+2)as f32*2.;
     let pf_y0 = ph * 0.08;
     let pf_x1 = pw - 4.0;
     let pf_y1 = ph * 0.86;
@@ -784,7 +784,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     // Clean combo counter (727x+) & live accuracy / rank badge
     let combo = (cur_beat.max(0) as u64) + 700;
     let combo_str = format!("{}x", combo);
-    draw_osu_big_number(canvas, pw * 0.12, ph * 0.84, &combo_str, 1.8, Rgb::WHITE);
+    draw_osu_big_number(canvas, pw * 0.12, ph * 0.81, &combo_str, 1.8, Rgb::WHITE);
     let acc = 99.12 + ((t * 0.7).sin() * 0.45);
     let hud_x = (canvas.cols.saturating_sub(14)) as isize;
     let hud_y = 2isize;
@@ -796,7 +796,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
     // -------------------------------------------------------------------------
     if canvas.rows >= 14 && canvas.cols >= 52 {
         let num_lanes = 4usize;
-        let lane_w = 12usize.min((canvas.cols.saturating_sub(14)) / num_lanes);
+        let lane_w = 12usize.min((canvas.cols.saturating_sub(18)) / num_lanes);
         let total_lane_w = lane_w * num_lanes + (num_lanes - 1);
         let board_x0 = ((canvas.cols as f32 * 0.56) as usize)
             .saturating_sub(total_lane_w / 2)
@@ -821,7 +821,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
 
         // 130 BPM scrolling horizontal measure lines
         let beat_ms = 60_000.0 / bpm.max(60.0);
-        let lead_ms = 1_350.0f32;
+        let lead_ms = 1_520.0 - 680.0*crate::timeline::ramp(ms,88340,103030);
         let phase = (ms as f32 % beat_ms) / beat_ms;
         for b in 0..4 {
             let line_frac = (phase * 0.25 + b as f32 * 0.25).clamp(0.0, 1.0);

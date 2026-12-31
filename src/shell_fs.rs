@@ -115,7 +115,7 @@ pub fn registry()-> &'static [Program] {
  let source=match body{
  "!bf"=>{let mut cell=0i16;let mut s=String::new();for byte in text.bytes(){let delta=byte as i16-cell;s.push_str(&if delta>0{"+"}else{"-"}.repeat(delta.unsigned_abs() as usize));s.push('.');cell+=delta;}
  cell=0;for ch in s.bytes(){match ch {b'+'=>cell+=1,b'-'=>cell-=1,_=>output.push(cell as u8 as char)}}s},
- "!unl"=>{let mut s=String::new();for c in text.chars(){s.push_str(&format!("`.{c}i"));}s.push('i');output=text.into();format!("{}{}","`".repeat(text.len()),s)},
+ "!unl"=>{let mut s=String::new();for c in text.chars().rev(){s.push_str(&format!("`.{c}"));}s.push('i');output=text.into();s},
  "!ws"=>{let mut s=String::new();for c in text.bytes(){s.push_str("   ");for j in (0..7).rev(){s.push(if (c>>j)&1==1{'\t'}else{' '})}s.push_str("\n\t\n  ");output.push(c as char)}s+"\n\n\n"},
  _=>{output=if body.contains("{rev}"){reverse.chars().rev().collect()}else if body.contains('^'){[a,b].concat()}else{assert!(body.contains('@'));text.into()};
  let mut s=body.replace("{rev}",&reverse).replace('^',a).replace('~',b).replace("{xor}","^").replace("{join}","~").replace('@',text);
@@ -173,9 +173,17 @@ impl ShellSandbox {
  if cols<64 || (67990..70020).contains(&ms)||ms>=205560{0}else{(cols*39/100).clamp(30,64)}
  }
  pub fn pane_height(rows:usize)->usize{(rows*38/100).clamp(10,17)}
+ pub fn last_program(&self,c:&mut Canvas){
+ let p=&registry()[100];let bg=Rgb::new(6,11,23);
+ for y in 1..=Self::pane_height(c.rows){for x in 1..=Self::pane_width(c.cols,205559){c.put_char(x,y,' ',Rgb::WHITE,Some(bg),false)}}
+ c.draw_text(2,1,p.name,Rgb::CRIMSON,Some(bg),true);
+ draw_code_highlighted(c,2,3,&p.source,Self::pane_width(c.cols,205559)-2,false,bg,1.);
+ c.draw_text(2,5,&p.output,Rgb::WHITE,Some(bg),true)
+ }
  pub fn render_overlay(&self,c:&mut Canvas,ms:u64){
  let w=Self::pane_width(c.cols,ms);let i=CUES.partition_point(|q|q.start_ms<=ms)-1;let q=&CUES[i];let p=&registry()[i];
- if w==0||c.rows<14 {if c.cols>=44&&ms<205560 {c.draw_text_centered(0,&p.output,Rgb::WHITE,Some(Rgb::BLACK),true)}return}
+ if w==0||c.rows<14 {if c.cols>=44&&ms<205560 {c.draw_text_centered(0,&p.output,Rgb::WHITE,Some(Rgb::BLACK),true);
+ if ms>=67990&&ms<70020{c.draw_text_centered(1,&format!("{}  {}",p.name,p.source),Rgb::CYAN,Some(Rgb::BLACK),true)}}return}
  let h=Self::pane_height(c.rows);let age=ms-q.start_ms;let duration=q.end_ms-q.start_ms;
  let chaos=crate::timeline::intensity(ms);
  let warn=ms>45000&&age%900<(chaos*320.) as u64;
