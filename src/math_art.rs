@@ -732,7 +732,7 @@ pub fn draw_osu_gameplay(canvas: &mut Canvas, ms: u64, t: f32, bpm: f32) {
 
         // Smooth shrinking AR approach circle
         if time_until >= -0.05 {
-            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.78);
+            let approach_r = circle_r * (1.0 + time_until.max(0.0) * 0.48);
             canvas.draw_circle(hx, hy, approach_r, col.lerp(Rgb::WHITE, 0.72));
         }
 

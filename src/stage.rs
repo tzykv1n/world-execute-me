@@ -245,8 +245,8 @@ impl Show {
         }
         if (59200..63600).contains(&ms) { crate::sprites::draw_pursuit(c, ms) }
         crate::render_bottom_glitch_bar(c, ms, cue, f);
-        self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
         c.desktop(ms);
+        self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
         self.finale.remember(c,ms);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {

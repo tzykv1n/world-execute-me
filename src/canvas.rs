@@ -350,8 +350,6 @@ impl Canvas {
             (ch, fg, self.bg_cells[idx], false)
         } else { (' ', Rgb::BLACK, self.bg_cells[idx], false) }
     }
-    // Sparse overlays respect the scene behind every unpainted cell.
-    pub fn uncover(&mut self,x:usize,y:usize) {self.text_layer[y*self.cols+x]=None}
     pub fn desktop(&mut self, ms:u64) {
         use crate::timeline::{STYLES,palette};
         let index=STYLES.partition_point(|s|s.0<=ms)-1;
@@ -389,6 +387,7 @@ impl Canvas {
             for i in 0..src.cols.min(self.cols.saturating_sub(x)) {
                 let (ch,mut fg,_,bold)=src.pixel(j*src.cols+i);
                 if ch==' ' {continue}
+                if bold {fg=fg.lerp(Rgb::WHITE,0.14)}
                 let bg=self.bg_cells[(y+j)*self.cols+x+i];
                 if fg.r.abs_diff(bg.r).max(fg.g.abs_diff(bg.g)).max(fg.b.abs_diff(bg.b))<80 {
                     fg=if bg.g>150 {Rgb::new(14,18,42)} else {fg.lerp(Rgb::WHITE,0.58)};

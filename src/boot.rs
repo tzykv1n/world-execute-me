@@ -11,8 +11,8 @@ fn performer(c:&mut Canvas,ms:u64) {
     let t=ms as f32*0.001;
     let form=ramp(ms,420,1460)*(1.-ramp(ms,4210,5140));
     let lift=ramp(ms,1450,2400)-ramp(ms,3550,4370);
-    let tip=0.18-0.15*ramp(ms,1950,2350)+0.74*ramp(ms,2350,3100)
-        -0.84*ramp(ms,3100,3700)+0.1*ramp(ms,3700,4050);
+    let tip=0.18-0.15*ramp(ms,1950,2350)+0.54*ramp(ms,2350,3100)
+        -0.64*ramp(ms,3100,3700)+0.1*ramp(ms,3700,4050);
     let r=(c.px_w as f32*0.084).min(c.px_h as f32*0.16);
     let o=V(c.px_w as f32*0.765,c.px_h as f32*0.49,0.);
     let teal=Rgb::CYAN.scale(form);
@@ -44,6 +44,11 @@ fn performer(c:&mut Canvas,ms:u64) {
     c.draw_line(elbow.0,elbow.1,hand.0,hand.1,teal);
     // A pinched felt shell, recessed crease and curled oval brim.
     let mut depth=vec![f32::INFINITY;c.cols*c.rows];
+    for j in 0..16 {
+        let a=j as f32/16.;
+        let (x,y)=at(0.,0.81+a);
+        c.draw_line(x-a*r*0.52,y,x+a*r*0.52,y,teal.scale(0.65-a*0.4));
+    }
     let origin=V(o.0+r*0.24*lift,hand.1,0.);
     for j in 0..38 {
         let brim=j<10;
@@ -53,7 +58,7 @@ fn performer(c:&mut Canvas,ms:u64) {
             let (sn,cs)=a.sin_cos();
             let radius=if brim {0.87+u*0.62} else {0.94-0.19*u-0.17*u*sn.abs().powi(8)};
             let y=if brim {u*u*(0.17*sn-0.19*cs*cs)} else {-u+0.18*u*u*sn*sn};
-            let v=V(cs*radius,y,sn*radius*0.81).spin(V(1.,0.,0.),-tip)
+            let v=V(cs*radius,y,sn*radius*0.81).spin(V(1.,0.,0.),tip)
                 .turn(0.32*lift).project(origin,r,0.15);
             let (x,y)=((v.0/2.) as usize,(v.1/4.) as usize);
             if x>=c.cols || y>=c.rows {continue}
@@ -63,7 +68,7 @@ fn performer(c:&mut Canvas,ms:u64) {
             let band=!brim && u<0.3;
             let light=(0.56+0.34*(a+t).cos()+u*0.1).clamp(0.,1.);
             let color=if band {teal} else {Rgb::new(95,145,255).lerp(Rgb::WHITE,light).scale(form)};
-            c.put_char(x,y,if band {'='} else if brim {'━'} else {b".:+x%#@"[(light*6.) as usize] as char},
+            c.put_char(x,y,if band {'='} else if brim && u>0.83 {'━'} else if brim {'▒'} else {b".:+x%#@"[(light*6.) as usize] as char},
                 color,None,true);
         }
     }

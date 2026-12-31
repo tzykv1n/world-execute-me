@@ -229,3 +229,50 @@ fn rossler_reaches_the_fold_in_an_inset() {
         assert!((0..44*14).filter(|&i| !c.vacant(i)).count()>45);
     }
 }
+
+#[test]
+fn rhythm_regions_and_independent_vocals() {
+    let mut tile = Canvas::new(1,1);
+    for (w,h) in [(64,20),(124,36),(384,108)] {
+        let mut signatures=HashSet::new();
+        for q in CUES.iter().filter(|q|(88340..103030).contains(&q.start_ms)) {
+            let mut c=Canvas::new(w,h);
+            let ms=q.start_ms+(q.end_ms-q.start_ms)/2;
+            let pane=ShellSandbox::pane_width(w,ms);
+            memory::rhythm(&mut c,&mut tile,ms,pane);
+            let split=(h-3)/2;
+            let marks=|a,b,x,y| (a..b).map(|j|row(&c,j).chars().skip(x).take(y-x).collect::<String>()).collect::<String>();
+            let lyric=marks(0,split,pane,w);
+            assert!(!lyric.trim().is_empty() && signatures.insert(lyric));
+            assert!(!marks(split+1,h-2,pane,w).trim().is_empty());
+            assert!(marks(0,ShellSandbox::pane_height(h)+1,0,pane).trim().is_empty());
+            assert!(row(&c,h-3).contains('[') || row(&c,h-3).contains('>'));
+            assert!(row(&c,h-1).trim().is_empty());
+        }
+        assert_eq!(signatures.len(),8);
+    }
+}
+#[test]
+fn overlay_preserves_negative_space_and_palette_moves() {
+    let mut c=Canvas::new(124,36);
+    let mut layer=Canvas::new(80,9);
+    c.clear(Rgb::GOLD);
+    c.put_char(55,4,'*',Rgb::WHITE,None,false);
+    layer.draw_text(7,4,"x",Rgb::CYAN,None,false);
+    c.over(&layer,44,0);
+    assert_eq!(c.pixel(4*124+55).0,'*');
+    assert_eq!(c.pixel(4*124+51).0,'x');
+    assert_eq!(STYLES.len(),46);
+    c.clear(Rgb::BLACK);
+    c.desktop(103280);
+    assert_ne!(c.pixel(0).2,c.pixel(123).2);
+}
+#[test]
+fn departure_follows_endpoint_loss() {
+    let mut c=Canvas::new(124,36);
+    let mut s=stage::Show::new(124);
+    for (ms,state) in [(114760,"SYN"),(115601,"EPIPE")] {
+        s.frame(&mut c,ms);
+        assert!((0..c.rows).any(|y|row(&c,y).contains(state)));
+    }
+}

@@ -79,7 +79,12 @@ pub fn eye(c:&mut Canvas,o:V,r:f32,ms:u64,reduced:bool) {
                         .scale(0.62+f*0.23+0.14*(d*90.+t*4.).sin())
                 } else {Rgb::new(156,196,221).scale(z*z*0.83)};
             let shear=if reduced {0.} else {failure*(j as f32*0.21+t*9.).sin()*4.};
-            c.plot_px((at+shear) as i32,o.1 as i32+j,col);
+            let px=(at+shear) as i32;
+            let py=o.1 as i32+j;
+            c.plot_px(px,py,col);
+            if px>=0 && py>=0 && px%2==0 && py%4==0 {
+                c.set_bg(px as usize/2,py as usize/4,col.scale(if d<pupil {0.4} else {0.34}));
+            }
             if failure>0. && !reduced && (d-0.44).abs()<0.025 {
                 c.plot_px((at+failure*r*0.36) as i32,o.1 as i32+j,Rgb::CRIMSON);
             }
@@ -164,6 +169,15 @@ pub fn rewind(c:&mut Canvas,o:V,r:f32,ms:u64) {
         }
         c.plot_glow(o.0+r*(f-25.),y+r*(25.-f),Rgb::WHITE);
     }
+    // A parallel ribbon of tools transforms as their epochs cross the axis.
+    let relics=["[∑]","@://","◉╲","╱▲╲","≡▣≡","─┤>","(Ω)","[01]","mc²","∇×E","{B₇}","GM/r²",
+        "Aa","◷","x²","∩∩∩","⚙","△","╱╲","‹‹","Ψ","···","⋀","⋀","∩","☄","λ","λ","λ","≈≈"];
+    for (i,icon) in relics.iter().enumerate() {
+        let x=center+((i as f32-f)*pitch).round() as isize;
+        if x>left+5 && x+5<c.cols as isize {
+            c.draw_text(x-1,base-1,icon,if i==k {Rgb::WHITE} else {Rgb::VIOLET},None,true)
+        }
+    }
     let (parent,traveller)=paradox(k);
     if parent {c.draw_text(left,base-2,"028",Rgb::CYAN,None,true)}
     if traveller {
@@ -234,7 +248,9 @@ pub fn rhythm(c:&mut Canvas,layer:&mut Canvas,ms:u64,pane:usize) {
                 let ink=Rgb::CYAN.lerp(Rgb::GOLD,i as f32/144.);
                 layer.plot_glow(q.0,q.1,ink);
                 if form>0.85 {
-                    layer.draw_text((q.0/2.) as isize,(q.1/4.) as isize,"▓",ink,None,true);
+                    let thick=((r*0.16) as usize).max(1);
+                    layer.draw_text((q.0/2.) as isize-(thick/2) as isize,(q.1/4.) as isize,
+                        &"█".repeat(thick),ink,None,true);
                 }
             }
             layer.draw_text(1,0,"id 028",Rgb::CYAN,None,false);
@@ -264,7 +280,7 @@ pub fn rhythm(c:&mut Canvas,layer:&mut Canvas,ms:u64,pane:usize) {
     draw_osu_gameplay(layer,ms,t,crate::lyrics::BPM);
     c.over(layer,pane+1,h+1);
     let y=crate::shell_fs::ShellSandbox::pane_height(c.rows)+1;
-    layer.resize(pane-2,c.rows-y-1);
+    layer.resize(pane-2,c.rows-y-2);
     layer.clear(Rgb::BLACK);
     piano(layer,ms);
     c.over(layer,2,y);

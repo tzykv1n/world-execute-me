@@ -77,26 +77,32 @@ pub fn draw(c: &mut Canvas, ms: u64, left: usize, width: usize) {
     let w = width/3;
     let h = ((c.rows-10)/2).min(11);
     let top = 8+(c.rows-10-2*h)/2;
+    let hit=CUES[82].start_ms;
+    let mut plate=(ms>=hit).then(||Canvas::new(width,2*h));
     for (i, slot) in CUES[79..82].iter().flat_map(|q| q.words).enumerate() {
         if ms < slot.start_ms { break }
         let r = Rect { x:left+i%3*w, y:top+i/3*h, w:w-1, h };
         let p = ramp(ms,slot.start_ms,slot.start_ms+200-i as u64*15);
-        window(c,r,i,slot.text.trim_end_matches(','),p,ms<slot.end_ms);
+        let word=slot.text.trim_end_matches(',');
+        if let Some(ref mut surface)=plate {
+            window(surface,Rect{x:r.x-left,y:r.y-top,..r},i,word,p,false)
+        } else {
+            window(c,r,i,word,p,ms<slot.end_ms)
+        }
     }
-    let hit = CUES[82].start_ms;
-    if ms < hit { return }
+    let Some(surface)=plate else {return};
     let mut debris = Vec::with_capacity(6*w*h);
     for y in top..top+2*h {
         for x in left..left+3*w {
             if (x-left)%w == w-1 { continue }
-            let (ch,fg,_,_) = c.pixel(y*c.cols+x);
+            let (ch,fg,_,_) = surface.pixel((y-top)*width+x-left);
             if ch != ' ' { debris.push((x,y,ch,fg)) }
-            c.uncover(x,y);
+
         }
     }
     let band = ShellSandbox::pane_height(c.rows)+1;
-    let height = (c.rows-2-band).min((c.cols/10).max(5));
-    let y0 = band + (c.rows-2-band-height)/2;
+    let height = (c.rows-2-band).min((c.cols/12).max(5));
+    let y0 = band + (c.rows-2-band-height)/6;
     let p = ramp(ms,hit,hit+410);
     let mut k = 0;
     for y in 0..height {
@@ -138,4 +144,12 @@ fn six_exposures_stay_in_their_lane() {
             }
         }
     }
+}
+
+#[test]
+fn convergence_preserves_fire_outside_the_letters() {
+    let mut c=Canvas::new(124,36);
+    for x in 51..122 { c.put_char(x,31,'^',Rgb::CRIMSON,None,true) }
+    draw(&mut c,162000,50,73);
+    assert!((51..122).all(|x| c.pixel(31*124+x).0=='^'));
 }

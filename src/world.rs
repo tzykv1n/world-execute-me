@@ -19,7 +19,7 @@ impl World {
         let points =
             (0..1680).map(|i|
                         {
-                            let z = ((i*641%1680) as f32 + 0.5) / 840. - 1.;
+                            let z = (((i%420)*4+i/420) as f32 + 0.5) / 840. - 1.;
                             let r = (1. - z * z).sqrt();
                             V(r, z, 0.).turn(i as f32 * 2.399963)
                         }).collect();

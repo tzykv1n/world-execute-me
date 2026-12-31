@@ -65,6 +65,8 @@ impl Margins {
             for j in 0..slots.len() {
                 let (x,y) = slots[(j+lane)%slots.len()];
                 let r = Rect {x,y,w,h};
+                if (5160..7190).contains(&ms) && x>pane && y+h>6 {continue}
+                if (88340..103030).contains(&ms) && (x<pane || y>5) {continue}
                 if y>bottom || x>right || placed.iter().flatten().any(|&a| overlaps(a,r)) { continue }
                 // Exclude opaque window padding as well as actual glyphs.
                 let mut blocked = 0;
@@ -257,7 +259,7 @@ fn paint(c:&mut Canvas, kind:Kind, t:u64, duration:u64, ms:u64, vm:&Machine) {
             let x=(u*11.) as isize;
             put(x,1,"╲│ >",Rgb::WHITE);
             put(x+1,2,"◉",amber);
-            if u<0.75 {put(0,3,"1977 / 16 rpm",amber)}
+            if u<0.75 {put(0,3,"1977 / 16⅔ rpm",amber)}
         }
         Archive => {
             let name=["/451/books","/babel/∞","/1984/101","/www/410","/irc/last","/save/01"][(u*6.) as usize%6];
