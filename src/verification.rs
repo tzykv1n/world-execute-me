@@ -59,3 +59,43 @@ fn row(c:&Canvas,y:usize)->String{(0..c.cols).map(|x|c.pixel(y*c.cols+x).0).coll
  for i in 0..320{f.drop_wave(0.5,0.5,1.);f.step(0.02,0.8,1.,i<150);f.step_glyphs(0.02)}
  assert_eq!(count,f.particles.len());assert!(f.particles.iter().all(|p|p.x.is_finite()&&p.y.is_finite()&&p.vx.is_finite()&&p.vy.is_finite()))
 }
+
+// Explicit developer check. No interpreters are run by the live player.
+// Only reviewed index/language pairs are eligible, with a read-only /usr
+// and disposable /tmp. The host home and application paths are absent.
+#[test]
+#[ignore = "requires bubblewrap and optional language tools"]
+fn isolated_sources(){
+ use std::process::{Command,Stdio};
+ let mut passed=0;
+ for(i,p)in registry().iter().enumerate(){
+ let src=&p.source;
+ let mut cmd=Command::new("bwrap");
+ cmd.env_clear().env("PATH","/usr/bin").args(["--die-with-parent","--unshare-pid","--ro-bind","/usr","/usr","--symlink","/usr/lib64","/lib64","--symlink","/usr/lib","/lib","--symlink","/usr/bin","/bin","--tmpfs","/tmp","--dev","/dev","--proc","/proc","--chdir","/tmp"]);
+ let mut input=None;
+ match (i,p.language){
+ (0,"Python")=>{cmd.args(["python3","-I","-c",src]);}
+ (2,"C")=>{cmd.args(["bash","-c","cc -fuse-ld=bfd -x c -o /tmp/test - && /tmp/test"]);input=Some(format!("#include <stdio.h>\nint main(void){{{src}}}"))}
+ (23,"SQL")=>{cmd.args(["python3","-I","-c","import sqlite3,sys; print(sqlite3.connect(':memory:').execute(sys.argv[1]).fetchone()[0],end='')",src]);}
+ (25,"JavaScript")=>{cmd.args(["node","-e",src]);}
+ (30,"Bash")=>{cmd.args(["bash","--norc","-c",src]);}
+ (37,"Perl")=>{cmd.args(["perl","-e",src]);}
+ (38,"Tcl")=>{cmd.arg("tclsh");input=Some(src.to_string())}
+ (42,"AWK")=>{cmd.args(["awk",src]);}
+ (66,"PostScript")=>{cmd.args(["gs","-q","-dSAFER","-dNODISPLAY","-dBATCH","-c",src]);}
+ (77,"dc")=>{cmd.args(["dc","-e",src]);}
+ (78,"bc")=>{cmd.arg("bc");input=Some(format!("{src}\n"))}
+ _=>continue,
+ }
+ let mut child=cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+ if let Some(s)=input{child.stdin.take().unwrap().write_all(s.as_bytes()).unwrap()}
+ let result=child.wait_with_output().unwrap();assert!(result.status.success(),"{}",p.language);assert_eq!(result.stdout,p.output.as_bytes(),"{}",p.language);
+ eprintln!("verified {}",p.language);passed+=1;
+ }
+ assert_eq!(passed,11)
+}
+#[test]fn distinct_scripts(){
+ let mut seen=HashSet::new();
+ for(word,_)in &typography::EXECUTIONS[..18]{assert!(seen.insert(word));assert!(!word.chars().any(|ch|('\u{d00}'..='\u{d7f}').contains(&ch)))}
+ assert_eq!(typography::EXECUTIONS[0].0,"EXÉCUTION");
+}
