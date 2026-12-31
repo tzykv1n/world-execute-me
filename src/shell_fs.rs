@@ -447,3 +447,28 @@ impl ShellSandbox {
 pub fn remaining(ms: u64) -> f32 {
     1. - crate::timeline::ramp(ms, 155200, 158790)
 }
+
+#[test]
+fn history_is_seekable_and_preserves_duplicate_vocals() {
+    for (i,q) in CUES.iter().enumerate().rev() {
+        let current = History::at(q.start_ms);
+        if i>0 {
+            let prior = History::at(q.start_ms-1);
+            if q.text.is_empty() {
+                assert_eq!(current.recent,prior.recent);
+            } else {
+                assert_eq!(current.recent,[Some(i),prior.recent[0],prior.recent[1]]);
+            }
+        }
+    }
+    let mut c = Canvas::new(64,20);
+    let shell = ShellSandbox::new();
+    for age in [0,60,105,189,240] {
+        let ms = CUES[79].start_ms+age;
+        shell.render_overlay(&mut c,ms);
+        let markers = (1..ShellSandbox::pane_height(20)).filter(|&y| {
+            "│▁▂▃▄▅▆▇›".contains(c.pixel(y*c.cols+1).0)
+        }).count();
+        assert_eq!(markers,3);
+    }
+}

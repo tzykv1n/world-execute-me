@@ -159,6 +159,7 @@ pub struct Show {
     pub shell: ShellSandbox,
     inset: Canvas,
     finale: Finale,
+    margins: crate::micro::Margins,
     pub windows: bool,
     last: u64,
 }
@@ -169,6 +170,7 @@ impl Show {
             shell: ShellSandbox::new(),
             inset: Canvas::new(1, 1),
             finale: Finale::default(),
+            margins: Default::default(),
             windows: true,
             last: 0,
         }
@@ -211,6 +213,7 @@ impl Show {
         }
         if (59200..63600).contains(&ms) { crate::sprites::draw_pursuit(c, ms) }
         crate::render_bottom_glitch_bar(c, ms, cue, f);
+        self.margins.draw(c, ms, &self.shell.vm, self.engine.world.reduced, self.engine.world.quality);
     }
     fn windows(&mut self, c: &mut Canvas, ms: u64) {
         if (147520..169610).contains(&ms) {
@@ -298,4 +301,13 @@ impl Show {
             c.blit(&self.inset, r.x + 1, r.y + 1)
         }
     }
+}
+
+#[test]
+fn escaped_glyph_enters_final_mask() {
+    let mut show = Show::new(124);
+    let mut c = Canvas::new(124,36);
+    show.frame(&mut c,FINAL);
+    let escaped = show.finale.dust.iter().find(|f| f.ch=='e' && f.color==Rgb::CYAN.scale(0.83));
+    assert!(escaped.is_some_and(|f| f.start.1>ShellSandbox::pane_height(36) as f32));
 }

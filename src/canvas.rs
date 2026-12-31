@@ -318,7 +318,10 @@ impl Canvas {
         }
     }
 
-    /// Render the canvas into an ANSI string buffer starting at terminal `(origin_x, origin_y)` (0-indexed)
+    /// An opaque space in a window is occupied, even when it looks blank.
+    pub fn vacant(&self, i: usize) -> bool {
+        self.text_layer[i].is_none() && self.braille_bits[i] == 0
+    }
     pub fn pixel(&self, idx: usize) -> Pixel {
         if let Some(tc) = self.text_layer[idx] {
             (tc.ch, tc.fg, tc.bg.unwrap_or(self.bg_cells[idx]), tc.bold)

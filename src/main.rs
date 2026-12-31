@@ -1,3 +1,4 @@
+mod micro;
 mod count;
 mod audio;
 mod canvas;
