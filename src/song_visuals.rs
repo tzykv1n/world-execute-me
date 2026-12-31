@@ -159,64 +159,6 @@ pub fn draw_protection_shield(canvas: &mut Canvas, pane_w: usize, t: f32, frac: 
     }
 }
 
-/// 00:03.58 - 00:05.16 | "Lay down your pieces"
-/// Perspective chessboard assembling with silhouette pieces dropping onto squares.
-pub fn draw_chess_pieces(canvas: &mut Canvas, pane_w: usize, _t: f32, frac: f32) {
-    let (cx, cy) = focus_center(canvas, pane_w);
-    let s = stage_scale(canvas, pane_w);
-    let top_y = cy - s * 0.08;
-    let bot_y = cy + s * 0.30;
-    let top_w = s * 0.38;
-    let bot_w = s * 0.78;
-    let rows = 5usize;
-    let cols = 6usize;
-
-    // Perspective grid
-    for r in 0..=rows {
-        let v = r as f32 / rows as f32;
-        let p = v * v;
-        let y = top_y + (bot_y - top_y) * p;
-        let hw = top_w + (bot_w - top_w) * p;
-        canvas.draw_line(cx - hw, y, cx + hw, y, Rgb::CYAN.scale(0.35 + 0.3 * v));
-    }
-    for c in 0..=cols {
-        let u = (c as f32 / cols as f32) * 2.0 - 1.0;
-        canvas.draw_line(cx + u * top_w, top_y, cx + u * bot_w, bot_y, Rgb::CYAN.scale(0.45));
-    }
-
-    // 6 pieces dropping onto squares sequentially
-    let placements: &[(f32, f32, bool, Rgb)] = &[
-        (-0.65, 0.25, true, Rgb::CYAN),
-        (-0.20, 0.55, false, Rgb::WHITE),
-        (0.20, 0.25, true, Rgb::CRIMSON),
-        (0.62, 0.55, false, Rgb::GOLD),
-        (-0.42, 0.80, false, Rgb::CYAN),
-        (0.42, 0.80, true, Rgb::CRIMSON),
-    ];
-    for (i, &(u, v, is_tall, col)) in placements.iter().enumerate() {
-        let appear = ((frac * 6.5) - i as f32 * 0.85).clamp(0.0, 1.0);
-        if appear <= 0.01 {
-            continue;
-        }
-        let p = v * v;
-        let base_y = top_y + (bot_y - top_y) * p;
-        let hw = top_w + (bot_w - top_w) * p;
-        let px = cx + u * hw;
-        let drop_off = (1.0 - appear) * (1.0 - appear) * s * 0.32;
-        let py = base_y - drop_off;
-        let h = if is_tall { s * 0.14 } else { s * 0.095 };
-        // Base disc + stem + crown/head
-        fill_ellipse(canvas, px, py, 4.2, 1.6, col);
-        canvas.draw_line(px - 2.2, py, px - 1.2, py - h * 0.72, col);
-        canvas.draw_line(px + 2.2, py, px + 1.2, py - h * 0.72, col);
-        fill_ellipse(canvas, px, py - h * 0.82, if is_tall { 2.6 } else { 2.2 }, if is_tall { 2.6 } else { 2.2 }, col.lerp(Rgb::WHITE, 0.4));
-        if is_tall {
-            canvas.draw_line(px, py - h - 2.0, px, py - h + 2.0, Rgb::WHITE);
-            canvas.draw_line(px - 2.0, py - h, px + 2.0, py - h, Rgb::WHITE);
-        }
-    }
-}
-
 /// 00:07.19 - 00:09.75 | "Fill in my data parameters"
 /// Crisp parameter sliders/gauges filling sequentially toward target calibration values.
 pub fn draw_parameter_bars(canvas: &mut Canvas, pane_w: usize, _t: f32, frac: f32) {
@@ -309,38 +251,6 @@ pub fn draw_wireframe_globe(canvas: &mut Canvas, pane_w: usize, t: f32, build_fr
             if pz > 0.05 {
                 canvas.plot_glow(px, py, Rgb::GOLD.lerp(Rgb::WHITE, (t * 4.0 + i as f32).sin() * 0.5 + 0.5));
             }
-        }
-    }
-}
-
-/// 00:47.27 - 00:49.11 | "And then blind my vision"
-/// Crisp glowing eye struck by clamping blackout shutter bars / flashout!
-pub fn draw_blinded_eye(canvas: &mut Canvas, pane_w: usize, t: f32, frac: f32) {
-    let (cx, cy) = focus_center(canvas, pane_w);
-    let rx = stage_scale(canvas, pane_w) * 0.42;
-    let ry = rx * 0.42 * (1.0 - (frac * 1.15).clamp(0.0, 0.92));
-
-    // Upper & lower eyelids closing
-    for i in 0..=80 {
-        let u = (i as f32 / 80.0) * 2.0 - 1.0;
-        let x = cx + u * rx;
-        let curve = (1.0 - u * u).max(0.0).sqrt() * ry;
-        canvas.plot_glow(x, cy - curve, Rgb::WHITE);
-        canvas.plot_glow(x, cy + curve, Rgb::WHITE);
-    }
-    if ry > 3.5 {
-        let ir = ry * 0.72;
-        draw_ellipse_outline(canvas, cx, cy, ir, ir, Rgb::CYAN);
-        fill_ellipse(canvas, cx, cy, ir * 0.4, ir * 0.4, Rgb::CRIMSON);
-    }
-    // Blinding horizontal flash beam slicing across eye!
-    if frac > 0.3 {
-        let beam = ((frac - 0.3) * 1.5).clamp(0.0, 1.0);
-        let half = rx * 1.35 * beam;
-        draw_thick_line(canvas, cx - half, cy, cx + half, cy, Rgb::WHITE);
-        if beam > 0.6 {
-            let jitter = (t * 40.0).sin() * 2.0;
-            canvas.draw_line(cx - half, cy + jitter, cx + half, cy - jitter, Rgb::GOLD);
         }
     }
 }
@@ -764,40 +674,6 @@ pub fn draw_completion_arcs(canvas: &mut Canvas, pane_w: usize, _t: f32, frac: f
     }
     if frac > 0.88 {
         draw_ellipse_outline(canvas, cx, cy, r + 3.0, r + 3.0, Rgb::WHITE);
-    }
-}
-
-/// 01:50.40 - 01:57.95 | "Though you have left (x5) / You have left me in isolation"
-/// Vanishing silhouette of `you` dissolving into pixel ash + concentric shrinking isolation rings around `me`.
-pub fn draw_isolation_fade(canvas: &mut Canvas, pane_w: usize, t: f32, left_count: usize, frac: f32) {
-    let (cx, cy) = focus_center(canvas, pane_w);
-    let s = stage_scale(canvas, pane_w);
-
-    // Concentric shrinking isolation rings around lonely dot `me`
-    let rings = left_count.clamp(1, 6);
-    for i in 0..rings {
-        let r = s * (0.12 + i as f32 * 0.065) * (1.0 - frac * 0.35);
-        draw_ellipse_outline(canvas, cx - s * 0.14, cy, r, r * 0.82, Rgb::new(75, 110, 165).scale(1.0 - i as f32 * 0.13));
-    }
-    // Lonely small cyan core (`me`)
-    fill_ellipse(canvas, cx - s * 0.14, cy, 2.8, 2.8, Rgb::CYAN);
-
-    // Dissolving ghost silhouette of `you` drifting away to the right into dust!
-    let gx = cx + s * 0.24 + frac * s * 0.16;
-    let gy = cy;
-    let density = (1.0 - frac * 0.82).clamp(0.08, 1.0);
-    for i in 0..90 {
-        let fi = i as f32;
-        if ((i * 37) % 100) as f32 / 100.0 > density {
-            // Particle drifting away
-            let dx = frac * (18.0 + (fi * 1.7).sin().abs() * 26.0);
-            let dy = (fi * 2.3).sin() * 14.0 - frac * 12.0;
-            canvas.plot_px((gx + dx + t * 2.0) as i32, (gy + dy) as i32, Rgb::new(110, 130, 175).scale(0.55));
-        } else {
-            let a = fi * 2.39996;
-            let rad = (fi / 90.0).sqrt() * s * 0.14;
-            canvas.plot_px((gx + a.cos() * rad) as i32, (gy + a.sin() * rad * 1.35) as i32, Rgb::CRIMSON.scale(density));
-        }
     }
 }
 

@@ -72,7 +72,7 @@ pub fn story_progress(ms: u64) -> f32 {
     1.
 }
 pub const PACKAGES: &[(u64, &str)] =
-    &[(0, "cursor.bak"), (5160, "cube.undo"), (9750, "grid.cache"),
+    &[(0, "cursor.bak"), (5160, "deck.01"), (9750, "grid.cache"),
                 (14780, "temp/manifest"), (22000, "demo.avi"),
                 (29280, "tooltips"), (36770, "plotter"),
                 (44040, "mesh-editor"), (50950, "old-drivers"),

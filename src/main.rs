@@ -1,3 +1,4 @@
+mod memory;
 mod desktop;
 mod boot;
 mod micro;

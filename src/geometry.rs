@@ -59,10 +59,12 @@ pub fn letters(word: &str) -> Vec<V> {
     }
     out
 }
+#[cfg(test)]
 struct Mesh {
     vertices: Vec<V>,
     faces: Vec<[usize; 4]>,
 }
+#[cfg(test)]
 impl Mesh {
     fn cube() -> Self {
         Self {
@@ -104,57 +106,77 @@ impl Mesh {
         }
     }
 }
-#[derive(Default)]
-pub struct Model {
-    depth: Vec<f32>,
+// Each face retains its frame member's serial. Amber originals cross the
+// water, while cyan replacements take the vacated stations in order.
+const MEMBERS:usize=13;
+struct Yard {
+    faces:Vec<(usize,[V;4])>,
+    depth:Vec<f32>,
 }
-impl Model {
-    pub fn draw(&mut self, c: &mut Canvas, center: V, r: f32, p: f32) {
-        let mut mesh = Mesh::cube();
-        let morph = ease((p - 0.43) * 3.1);
-        let mut targets = letters("OBJECT");
-        for v in &mut targets { v.1 -= 3.5 }
-        targets.extend(letters("CREATION").into_iter().map(|v|
-                    v + V(0., 3.5, 0.)));
-        for _ in 0..3 { mesh.subdivide() }
-        let ext = ease((p - 0.16) * 5.);
-        for i in [0, 2, 4, 6, 8, 10, 12, 14] { mesh.extrude(i, ext * 0.86) }
-        self.depth.resize(c.cols * c.rows, f32::INFINITY);
-        self.depth.fill(f32::INFINITY);
-        let sc = (c.px_w as f32 - center.0 - 3.) / 24.;
-        let light = V(-0.4, -0.65, -1.).turn(p * 1.5 - 0.8).unit();
-        for (i, face) in mesh.faces.iter().enumerate() {
-            let target = targets[i % targets.len()];
-            let layer = (i / targets.len()) as f32;
-            let vs =
-                std::array::from_fn::<_, 4,
-                        _>(|j|
-                        {
-                            let mut v = mesh.vertices[face[j]];
-                            v.1 -= (1. - ease(p * 6.)) * ((face[j] % 9) as f32 * 0.33);
-                            let end =
-                                target +
-                                    V([-0.51, -0.51, 0.51, 0.51][j],
-                                        [-0.51, 0.51, 0.51, -0.51][j] * 1.6 + target.1 * 0.6,
-                                        layer * 0.8);
-                            (v * r *
-                                                0.65).mix(end * sc,
-                                        morph).spin(V(0.45, 1., 0.16),
-                                    (1. - morph) * (p * 3. + 0.4) +
-                                        0.11).project(center, 1., 0.003)
-                        });
-            let [a, b, d, _] = vs;
-            let n = (b - a).cross(d - a).unit();
-            let lum = (0.24 + 0.76 * n.dot(light).max(0.)).clamp(0., 1.);
-            let color =
-                if i < 16 && morph < 0.7 {
-                    Rgb::GOLD
-                } else { Rgb::CYAN.lerp(Rgb::WHITE, lum * 0.8) };
-            if p < 0.17 {
-                if i % 8 == 0 { c.plot_glow(a.0, a.1, color) }
-                if p > 0.08 { c.draw_line(a.0, a.1, b.0, b.1, color) }
-                continue
+fn transfer(serial:usize,p:f32)->(f32,f32) {
+    let step=(p-0.21)*MEMBERS as f32/0.52-serial as f32;
+    (ease(step/2.1),ease((step-0.24)/0.76))
+}
+impl Default for Yard {
+    fn default()->Self {
+        let mut faces=vec![];
+        let mut strip=|id, a:V,b:V,width:V|faces.push((id,[a,b,b+width,a+width]));
+        for i in 0..5 {
+            let x=i as f32*0.4-1.;
+            let bow=|x:f32|0.21-0.19*x*x;
+            for side in [-1.,1.] {
+                let hull=|x:f32|V(x,bow(x),side*0.37*(1.-x*x));
+                strip(i,hull(x),hull(x+0.4),V(-x*0.12,0.23,-side*0.15));
             }
+            strip(5,V(x,bow(x),-0.25),V(x+0.4,bow(x+0.4),-0.25),V(0.,0.,0.5));
+        }
+        strip(6,V(-0.06,-1.13,0.),V(-0.06,0.24,0.),V(0.052,0.,0.));
+        strip(7,V(-0.77,-0.83,0.),V(0.47,-0.83,0.),V(0.,0.055,0.));
+        strip(8,V(-0.94,0.06,0.),V(-1.05,0.45,0.),V(0.12,0.,0.));
+        for side in [-1.,1.] {
+            strip(9,V(-0.04,-1.,0.),V(side*0.9,0.11,0.),V(0.025,0.,0.));
+        }
+        strip(12,V(-0.04,-1.13,0.),V(0.32,-1.09,0.),V(0.,0.1,0.));
+        for j in 0..12 {
+            let u=j as f32/12.;
+            let z=-0.1-0.24*(u*std::f32::consts::PI).sin();
+            strip(10,V(-0.71+u*0.18,-0.77+u*0.86,z),V(-0.09,-0.77+u*0.86,z),V(0.,0.077,0.));
+            strip(11,V(0.01,-0.93+u, z),V(0.05+0.71*u,-0.93+u,z),V(0.,0.09,0.));
+        }
+        Self {faces,depth:vec![]}
+    }
+}
+#[derive(Default)]
+pub struct Model(Yard);
+impl Model {
+    pub fn draw(&mut self,c:&mut Canvas,center:V,r:f32,p:f32) {
+        let yard=&mut self.0;
+        yard.depth.resize(c.cols*c.rows,f32::INFINITY);
+        yard.depth.fill(f32::INFINITY);
+        let span=if p>1. {center.0} else {c.px_w as f32-center.0};
+        let pair=ease((p-0.14)*4.);
+        let rise=ease((p-0.66)*5.);
+        let size=r*(1.-pair*0.39-rise*0.08);
+        for &(id,face) in &yard.faces {
+            let (cross,fit)=transfer(id,p);
+            for replacement in [false,true] {
+                if replacement && fit==0. {continue}
+                let q=if replacement {0.} else {cross};
+                let flight=4.*q*(1.-q);
+                let seed=id as f32*2.4;
+                let gather=1.-ease((p-id as f32*0.005)*7.);
+                let shift=V(span*(pair*0.48-q*0.96)+r*gather*seed.cos(),
+                    -r*(rise*0.47+flight*0.85)+r*gather*seed.sin()
+                    +if replacement {(1.-fit)*r*0.65} else {0.},0.);
+                let vs=face.map(|v|v.turn(0.48*(p*5.).cos()+q*0.34+flight*2.)
+                    .spin(V(1.,0.,0.),0.28).project(center+shift,size,0.21));
+                let [a,b,d,_]=vs;
+                let n=(b-a).cross(d-a).unit();
+                let lum=0.4+0.6*n.dot(V(-0.4,-0.65,-1.).turn(p*2.).unit()).abs();
+                let color=if replacement {Rgb::CYAN} else {Rgb::GOLD};
+                let color=color.lerp(Rgb::WHITE,lum*0.43).scale(if replacement {fit} else {1.});
+                if gather>0.64 { c.plot_glow(a.0,a.1,color); continue }
+                c.draw_line(a.0,a.1,b.0,b.1,color);
             for [j, k, l] in [[0, 1, 2], [2, 3, 0]] {
                 let [a, b, d] = [vs[j], vs[k], vs[l]];
                 let u = b - a;
@@ -173,20 +195,39 @@ impl Model {
                         let s = w.cross(v).2 / det;
                         let t = u.cross(w).2 / det;
                         let z = a.2 + s * u.2 + t * v.2;
-                        let old = &mut self.depth[y * c.cols + x];
+                        let old = &mut yard.depth[y * c.cols + x];
                         if s >= 0. && t >= 0. && s + t <= 1. && z < *old {
                             *old = z;
-                            let ch = b" .:i+*#%@"[(lum * 8.).round() as usize] as char;
+                            let ch = b".:i+*#%#@"[(lum * 8.).round() as usize] as char;
                             c.put_char(x, y, ch, color,
-                                Some(color.scale(0.08 + lum * 0.34)), true);
+                                None, true);
                         }
                     }
                 }
             }
-            if p < 0.46 && i % 4 == 0 {
-                c.draw_line(a.0, a.1, b.0, b.1, color)
             }
         }
+        if rise>0. && p<=1. {
+            let sx=(span-3.)/48.;
+            let sy=(r*0.45/20.).min(sx*0.42);
+            for (i,v) in letters("OBJECT CREATION").into_iter().enumerate() {
+                let a=center+V(if i%2==0 {-span*0.48} else {span*0.48},0.,0.);
+                let end=center+V(v.0*sx,r*0.46+v.1*sy*4.,0.);
+                let point=a.mix(end,rise);
+                c.draw_line(point.0,point.1,point.0+sx*0.8,point.1,
+                    if i%2==0 {Rgb::GOLD} else {Rgb::CYAN});
+            }
+        }
+    }
+}
+#[test]
+fn original_members_are_conserved() {
+    let yard=Yard::default();
+    for i in 0..MEMBERS {
+        assert!(yard.faces.iter().any(|(id,_)| *id==i));
+        assert_eq!(transfer(i,0.),(0.,0.));
+        assert_eq!(transfer(i,1.),(1.,1.));
+        if i>0 {assert!(transfer(i,0.5).0<=transfer(i-1,0.5).0)}
     }
 }
 pub struct Fourier(Vec<(i32, V)>);

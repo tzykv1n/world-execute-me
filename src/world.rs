@@ -164,13 +164,11 @@ impl World {
             }
             5160..7190 => {
                 self.model.draw(c, o, r, (t - 5.16) / 2.03);
-                label(c,
-                    match ms {
-                        0..5470 => "* Cube.001   [G] Z",
-                        5470..5990 => "E / extrude   S / bevel",
-                        5990..6130 => "X delete?  ^Z",
-                        _ => "Subdivide × 3  /  apply",
-                    })
+            }
+            193460..205560 => {
+                let fade = ramp(ms,193460,198000)*(1.-0.78*ramp(ms,199200,205560));
+                let origin = V(pane as f32, c.px_h as f32*0.72,0.);
+                self.model.draw(c,origin,(pane as f32*0.36)*fade,1.1);
             }
             9750..10900 =>
                 crate::geometry::lens(c, o, r * (1. - ramp(ms, 10200, 10900)),
@@ -262,19 +260,9 @@ impl World {
                 label(c, "1 - 2⁻ⁿ    n → ∞")
             }
             44040..47270 => bridge(c, o, r, w, t),
-            47270..50950 => {
-                self.orbit.trace(c, o, r * 0.54, t * 0.6, 4);
-                crate::geometry::lens(c, o, r * (0.29 + 0.1 * (t * 6.).cos()),
-                    t)
-            }
-            50950..54740 => {
-                let n = ((ms - 50950) / 422) as usize;
-                label(c,
-                    ["GPU / 2026", "PC / 1986", "IC / 1958", "BJT / 1947",
-                                "ENIAC / 1946", "ENGINE / 1837", "PASCAL / 1642",
-                                "ASTROLABE", "ANTIKYTHERA"][n]);
-                self.orbit.trace(c, o, r, t * -0.35, 4)
-            }
+            47270..50950 => crate::memory::eye(c,o,r,ms,self.reduced),
+            50950..54740 => crate::memory::rewind(c,o,r,ms),
+            110400..117950 => crate::memory::departure(c,o,r,ms),
             54740..58650 => {
                 let d = ramp(ms, 54740, 58650);
                 for i in 0..48 {

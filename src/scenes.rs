@@ -9,11 +9,11 @@ use crate::math_art::{
 use crate::physics::FluidWorld;
 use crate::shell_fs::ShellSandbox;
 use crate::song_visuals::{
-     draw_am_pm_arc, draw_blinded_eye, draw_boss_deity_vs_illegal,
-    draw_chess_pieces,  draw_completion_arcs, draw_cracked_heart,
+     draw_am_pm_arc,  draw_boss_deity_vs_illegal,
+      draw_completion_arcs, draw_cracked_heart,
      draw_dizzy_spiral, draw_eggplant_braille, draw_erase_fragments,
     draw_free_vs_trapped, draw_gender_glyph, draw_ghost_reach, draw_god_proof,
-    draw_happy_face_pulse,  draw_isolation_fade,
+    draw_happy_face_pulse,  
     draw_parameter_bars,   draw_power_switch,
     draw_prison_bars_slam, draw_protection_shield, draw_role_swap, draw_simulation_cage,
     draw_study_and_questions, draw_synapse_gauge, draw_tabby_cat_braille, draw_tomato_braille,
@@ -21,7 +21,7 @@ use crate::song_visuals::{
 };
 use crate::sprites::{
     draw_aperture_iris, draw_bad_apple_apple, draw_dino_once,  draw_hal_eye,
-    draw_invader_once, draw_konami_flash, draw_matrix_skull, draw_nixie_tube, draw_nyan_once,
+    draw_invader_once, draw_konami_flash, draw_matrix_skull,  draw_nyan_once,
     draw_red_blue_pill,  draw_twitch_chat,
     draw_youtube_bar, DoomFire,
 };
@@ -210,7 +210,7 @@ impl SceneEngine {
                 } else if ms < 3_580 {
                     draw_protection_shield(canvas, pane_w, t, frac(1_330, 3_580));
                 } else if ms < 5_160 {
-                    draw_chess_pieces(canvas, pane_w, t, frac(3_580, 5_160));
+                    crate::memory::chess(canvas, pane_w, frac(3_580, 5_160));
                 } else if ms < 7_190 {
                     // The persistent mesh is composited after the grid.
                 } else if ms < 9_750 {
@@ -309,7 +309,7 @@ impl SceneEngine {
             SceneId::PolarityTimeTravel => {
                 if ms < 47_270 {} else if ms < 49_110 {
                     // "And then blind my vision"
-                    draw_blinded_eye(canvas, pane_w, t, frac(47_270, 49_110));
+
                     glitch = 0.25;
                 } else if ms < 50_950 {
                     // "So dizzy, so dizzy" + brief single-pass Nyan Cat streak (once & exits!)
@@ -319,14 +319,6 @@ impl SceneEngine {
                     }
                     glitch = 0.32;
                 } else if ms < 54_740 {
-                    // "Oh, we can travel / To AD, to BC" (transparent moving neon banner!)
-                    let is_bc = ms >= 53_770 || (ms < 52_990 && (ms / 340) % 2 == 1);
-                    let era_str = if is_bc { "3691 BC" } else { "0617 AD" };
-                    let div = if is_bc { "1.048596" } else { "0.571024" };
-                    let era_x = stage_x_slot(canvas.cols, pane_w, if is_bc { 1 } else { 2 });
-                    let era_y = ((canvas.rows / 2) as isize - 4).max(min_banner_y);
-                    draw_styled_banner_at(canvas, era_x, era_y, era_str, BannerStyle::HalfBlock3D, Rgb::GOLD, Rgb::new(90, 40, 10), 1);
-                    draw_nixie_tube(canvas, era_x, era_y + 7, div);
                 } else if ms < 56_790 {
                     // "And we can unite"
                     draw_union_orbits(canvas, pane_w, t, frac(54_740, 56_790), false);
@@ -412,15 +404,6 @@ impl SceneEngine {
             SceneId::YouHaveLeft => {
                 // "Though you have left (x5) / You have left me in isolation"
                 self.rain.render(canvas, Rgb::new(110, 145, 195), Rgb::new(35, 52, 78), 4, frame);
-                let left_count = match ms {
-                    0..=111_980 => 1,
-                    111_981..=112_890 => 2,
-                    112_891..=113_750 => 3,
-                    113_751..=114_750 => 4,
-                    114_751..=115_600 => 5,
-                    _ => 6,
-                };
-                draw_isolation_fade(canvas, pane_w, t, left_count, frac(110_400, 117_950));
             }
 
             SceneId::ChallengeIllegal => {
